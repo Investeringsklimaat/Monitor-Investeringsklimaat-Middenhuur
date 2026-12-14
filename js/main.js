@@ -8,7 +8,7 @@ import { defaultValues } from './modules/parameters.js';
 import { ParameterSlider } from './modules/sliders.js';
 import { CurveEditor } from './modules/curve-editor.js';
 import { initializeChart, updateChart, destroyChart, getView, setView, setAverage,
-         setCloud } from './modules/chart.js';
+         setCloudBases } from './modules/chart.js';
 import {
   calculateIRR,
   calculateRequiredReturn,
@@ -108,6 +108,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (elements.chartContainer && stateManager.yearsData.length > 0) {
     initializeChart(elements.chartContainer, stateManager.yearsData, stateManager.irrData,
       stateManager.requiredReturnData, stateManager.averageIrrData);
+    // The three lines the average is made of, for the cloud the average's tab
+    // draws around them.
+    setCloudBases(first.legs, activeType() === D.AVERAGE_TYPE);
     stateManager.baselineIrr = updateIRRDisplays(
       stateManager.irrData,
       stateManager.yearsData,
@@ -183,6 +186,7 @@ function firstPaint() {
     years: active.inputs.years,
     irr: active.values.map(v => (Number.isFinite(v) ? v : 0)),
     average: average.values.map(v => (Number.isFinite(v) ? v : 0)),
+    legs: average.legs,
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
@@ -199,8 +203,11 @@ function firstPaint() {
 function publishAverage() {
   const type = activeType();
   const onAverage = type === D.AVERAGE_TYPE;
-  const { values } = averageCurve(currentSettings(), undefined, onAverage ? null : type);
+  const { values, legs } = averageCurve(currentSettings(), undefined, onAverage ? null : type);
   setAverage(values.map(v => (Number.isFinite(v) ? v : 0)), !onAverage);
+  // The average's tab draws its cloud around the three lines the average is
+  // made of; elsewhere the cloud belongs to the line in force.
+  setCloudBases(legs, onAverage);
 }
 
 /**
@@ -208,27 +215,18 @@ function publishAverage() {
  *
  * The average has no loan share, rate spread or holding period of its own — each
  * of the three keeps its own — so those three controls are out of the panel
- * there. The dot cloud is the spread of individual investors around one type's
- * line, and what the average's tab draws besides its two lines is not settled,
- * so the cloud, the line/box toggle and the note about the cloud are out too.
+ * there. Everything else the tab shows it shows as the type tabs do: the dot
+ * cloud is drawn the same way, around each of the three lines the average is
+ * made of, and the line/box toggle works on those same dots.
+ *
+ * The lines themselves arrive with the next recalculation; this only says which
+ * of the ones already held to draw, so a click on a tab lands at once.
  */
 function applyTypeView(type) {
   const onAverage = type === D.AVERAGE_TYPE;
   document.querySelectorAll('#dcf-modal .dcf-per-type')
     .forEach(group => { group.hidden = onAverage; });
-  const toggle = document.querySelector('.chart-type-toggle');
-  if (toggle) toggle.hidden = onAverage;
-  const note = document.querySelector('.chart-note');
-  if (note) note.hidden = onAverage;
-  // The box plot is the cloud in another shape; the average's tab has neither.
-  if (onAverage && getView() !== 'line') {
-    setView('line');
-    const lineBtn = document.getElementById('line-chart-btn');
-    const boxBtn = document.getElementById('boxplot-btn');
-    if (lineBtn) lineBtn.classList.add('active');
-    if (boxBtn) boxBtn.classList.remove('active');
-  }
-  setCloud(!onAverage);
+  setCloudBases(null, onAverage);
   // On the average's own tab the solid line already is the average, so the
   // dashed one is off. Its values are left as they are; only drawing changes.
   setAverage(null, !onAverage);

@@ -89,7 +89,9 @@ export function irrCurve(settings, investorType, held = edits) {
  * on the sliders, so that a change made in one type moves its own leg of the
  * average; the other two keep theirs.
  *
- * A year one of the three cannot be priced in has no average.
+ * A year one of the three cannot be priced in has no average. `legs` carries
+ * the three lines themselves, which the average's tab draws its dot cloud
+ * around — the three types' dots together.
  */
 export function averageCurve(settings, held = edits, active = null) {
   const legs = D.AVERAGE_OF.map(type => {
@@ -106,7 +108,7 @@ export function averageCurve(settings, held = edits, active = null) {
     if (!each.every(Number.isFinite)) return null;
     return each.reduce((a, b) => a + b, 0) / each.length;
   });
-  return { inputs, values };
+  return { inputs, values, legs: legs.map(leg => leg.values) };
 }
 
 export async function calculateIRR(ltv, opCost, period, rentSpread = DEFAULTS.rent_spread,

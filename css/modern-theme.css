@@ -346,8 +346,8 @@ body {
     border: 1px solid #333;
 }
 
-/* The average's tab has neither cloud nor box plot, so neither toggle. */
-.chart-type-toggle[hidden] { display: none; }
+/* The average has no loan share, spread or period of its own, so the panel
+   leaves those three out on its tab. */
 .modal-control-group[hidden] { display: none; }
 
 .toggle-btn {

@@ -34,11 +34,11 @@ their average, on two tabs:
 - **Historie / Main analysis** — the expected return per purchase year with its
   spread of individual investors, the CAPM norm, and the average of the three
   types as a dotted line. The page opens on **Gemiddeld / Average**, which draws
-  that average against the CAPM norm; the three type buttons beside it draw one
-  type each. A box plot in place of the dots, the quick DCF panel, and the
-  per-year editor above the chart, where the mortgage rate, the rent, inflation,
-  the transaction price and the transfer tax can be moved year by year and the
-  chart follows.
+  that average against the CAPM norm, with the three types' dots together around
+  it; the three type buttons beside it draw one type each. A box plot in place of
+  the dots, the quick DCF panel, and the per-year editor above the chart, where
+  the mortgage rate, the rent, inflation, the transaction price and the transfer
+  tax can be moved year by year and the chart follows.
 - **Data** — the investor types side by side for a chosen purchase year, every
   series the model reads with its publisher and what kind of figure each year's
   value is, and a spreadsheet of both tables.

@@ -5,8 +5,8 @@
 // cloud.
 //
 // On the average's own tab the blue line is the average itself, so the dashed
-// copy of it is not drawn and neither is the dot cloud: what else that tab
-// shows is not settled yet (setCloud below).
+// copy of it is not drawn, and the cloud is the three types' dots together
+// rather than one type's (setCloudBases below).
 
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
@@ -50,9 +50,12 @@ let capmValues = [];
 // says so by passing shown=false.
 let averageValues = null;
 let averageIsShown = true;
-// The dot cloud and the box plot it turns into. The page turns them off on the
-// average's tab, which draws the two lines and nothing else.
-let cloudShown = true;
+// What the dot cloud is drawn around. Empty, or not in use, it is the line in
+// force; on the average's tab the page hands over the three types' own lines,
+// and each gets a cloud of its own, so the tab shows the three types' dots
+// together.
+let cloudBases = [];
+let cloudBasesInUse = false;
 // Lines drawn beside the settled defaults, never in place of them: the market
 // once events are in force, and the Plan tab's own investment. Same colours and
 // styles, at a lower opacity, and without the dot cloud.
@@ -92,8 +95,8 @@ function mulberry32(seed) {
 // line. The only change is the seeded generator. Per-dot size, shape and a
 // small horizontal dodge in pixels are drawn here too, so the dots keep their
 // look while their values move.
-function buildLayers(yearCount) {
-  const rand = mulberry32(CLOUD_SEED);
+function buildLayers(yearCount, seed = CLOUD_SEED) {
+  const rand = mulberry32(seed);
   const n = CLOUD_LAYERS;
 
   return Array.from({ length: n }, (_, i) => {
@@ -115,17 +118,32 @@ function buildLayers(yearCount) {
   });
 }
 
+// The lines the cloud is drawn around: the three types' own on the average's
+// tab, the line in force anywhere else.
+function cloudLines() {
+  return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
+}
+
+// One layer set per line, each seeded from its own place in the list, so the
+// three clouds of the average's tab are three draws rather than one cloud
+// copied to three heights.
 function ensureLayers() {
-  if (!layers || layers.length === 0 || layers[0].offsets.length !== years.length) {
-    layers = buildLayers(years.length);
+  const n = cloudLines().length;
+  if (!layers || layers.length !== n || layers[0][0].offsets.length !== years.length) {
+    layers = Array.from({ length: n }, (_, i) => buildLayers(years.length, CLOUD_SEED + i * 7919));
   }
   return layers;
 }
 
-// samples[yearIndex][layerIndex]
+// samples[yearIndex][lineIndex * CLOUD_LAYERS + layerIndex] — the lines' dots
+// one after another, so a dot's place says which line and layer it came from.
 function cloudSamples() {
-  const ls = ensureLayers();
-  return years.map((_, y) => ls.map(layer => irrValues[y] + CLOUD_SCALE * layer.offsets[y]));
+  const sets = ensureLayers();
+  const lines = cloudLines();
+  return years.map((_, y) => lines.flatMap((values, b) => sets[b].map(layer => {
+    const base = values ? values[y] : undefined;
+    return Number.isFinite(base) ? base + CLOUD_SCALE * layer.offsets[y] : NaN;
+  })));
 }
 
 function quantile(sorted, p) {
@@ -138,7 +156,9 @@ function quantile(sorted, p) {
 // Box statistics come from the same 50 cloud points, so the boxes describe the
 // dots the user just saw instead of a second, unrelated random draw.
 function stats(values) {
-  const s = [...values].sort((a, b) => a - b);
+  // A year one of the lines cannot be priced in contributes no dots to it.
+  const s = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!s.length) return { min: null, q1: null, med: null, q3: null, max: null };
   return {
     min: s[0],
     q1: quantile(s, 0.25),
@@ -188,7 +208,10 @@ function yMax() {
   const lineValues = [
     ...irrValues.filter(v => Number.isFinite(v)),
     ...capmValues.filter(v => Number.isFinite(v)),
-    ...(averageValues || []).filter(v => Number.isFinite(v))
+    ...(averageValues || []).filter(v => Number.isFinite(v)),
+    // On the average's tab the cloud is drawn around the three types' own
+    // lines, which the axis has to hold too, or their dots would be clipped.
+    ...cloudLines().flat().filter(v => Number.isFinite(v))
     // The plan's line and the lines with events are additions. They are clipped
     // by the axis the default lines set rather than rescaling it: the chart the
     // page has always drawn stays where it is.
@@ -272,7 +295,7 @@ function cloudSeries(samples) {
       emphasis: { scale: false, itemStyle: { opacity: 0.8 } },
       animationDelay: i => 250 + y * 45 + i * 3,
       data: samples[y].map((v, i) => {
-        const layer = layers[i % layers.length];
+        const layer = layers[Math.floor(i / CLOUD_LAYERS)][i % CLOUD_LAYERS];
         const k = mid > 0 ? Math.abs(rank[i] - mid) / mid : 0;
         return {
           value: [y, v],
@@ -412,16 +435,19 @@ function boxSeries(samples) {
 }
 
 function buildOption() {
-  const isBox = cloudShown && view === 'boxplot';
+  const isBox = view === 'boxplot';
   const samples = cloudSamples();
 
-  // Box whiskers may run below 0%; the line view keeps the 0% floor
-  const yMin = isBox
-    ? Math.min(0, Math.floor(Math.min(...samples.flat()) / 2) * 2)
+  // Box whiskers may run below 0%; the line view keeps the 0% floor. A year one
+  // of the cloud's lines cannot be priced in has no dot of its own there, so
+  // those are left out of the floor rather than making it nothing.
+  const drawn = samples.flat().filter(Number.isFinite);
+  const yMin = isBox && drawn.length
+    ? Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2)
     : 0;
 
   const series = isBox ? boxSeries(samples)
-    : [...(cloudShown ? cloudSeries(samples) : []), ...lineSeries()];
+    : [...cloudSeries(samples), ...lineSeries()];
 
   const legendData = isBox
     ? [
@@ -519,7 +545,7 @@ function buildOption() {
 // Hovering a year lifts that year's column of dots.
 function bindAxisPointer() {
   chart.on('updateAxisPointer', event => {
-    if (!cloudShown || view === 'boxplot') return;
+    if (view === 'boxplot') return;
     const info = event.axesInfo && event.axesInfo.find(a => a.axisDim === 'x');
     const year = info ? years[info.value] : null;
     if (String(year) === String(highlightedYear)) return;
@@ -641,15 +667,39 @@ export function setAverage(values, shown = true) {
   renderedView = view;
 }
 
-/** Whether the dot cloud (and the box plot it becomes) is drawn at all. */
-export function setCloud(shown) {
-  const next = Boolean(shown);
-  if (next === cloudShown) return;
-  cloudShown = next;
+/**
+ * The lines the dot cloud is drawn around.
+ *
+ * values null keeps the ones already held, for a caller that is only turning
+ * them on or off; inUse false keeps them and draws the cloud around the line in
+ * force, which is what every tab but the average's does.
+ */
+export function setCloudBases(values, inUse = true) {
+  const next = Array.isArray(values) && values.length
+    ? values.map(line => [...line])
+    : null;
+  // What is drawn, not what is held: while the lines are not in use the cloud
+  // belongs to the line in force whatever they are, so taking in a fresh set
+  // for the average's tab changes no dot and must not redraw. A redraw here
+  // would be a rebuild, which undoes the merge the chart has just glided
+  // through, and a type's tab takes in a fresh set on every recalculation.
+  const drawn = () => (cloudBasesInUse ? JSON.stringify(cloudBases) : 'the line in force');
+  const before = drawn();
+  const linesBefore = cloudLines().length;
+  if (next) cloudBases = next;
+  cloudBasesInUse = Boolean(inUse);
+  if (before === drawn()) return;
+  // One line more or fewer is one set of cloud series more or fewer, so those
+  // are replaced rather than merged and the layers are drawn again for the new
+  // number. The same number of lines with new values glides, as every other
+  // change of the figures does.
+  const rebuild = cloudLines().length !== linesBefore;
+  if (rebuild) {
+    layers = null;
+    highlightedYear = null;
+  }
   if (!chart) return;
-  // The cloud is a set of series of its own, so it comes and goes as a rebuild.
-  highlightedYear = null;
-  chart.setOption(buildOption(), true);
+  chart.setOption(buildOption(), rebuild);
   renderedView = view;
 }
 
