@@ -7,7 +7,8 @@
 import { defaultValues } from './modules/parameters.js';
 import { ParameterSlider } from './modules/sliders.js';
 import { CurveEditor } from './modules/curve-editor.js';
-import { initializeChart, updateChart, destroyChart, getView, setView } from './modules/chart.js';
+import { initializeChart, updateChart, destroyChart, getView, setView, setAverage,
+         setCloud } from './modules/chart.js';
 import {
   calculateIRR,
   calculateRequiredReturn,
@@ -15,6 +16,7 @@ import {
   applyParameterChanges,
   resetToDefaults as apiResetToDefaults,
   irrCurve,
+  averageCurve,
 } from './modules/api.js';
 import {
   debounce,
@@ -40,7 +42,6 @@ import {
   applyInvestorDefaults,
   updateTaxRegimeReadout,
 } from './modules/investor-type.js';
-import * as ThreeYearWindow from './modules/three-year-window.js';
 import {
   initInvestorPanel,
   showInvestorPanel,
@@ -64,13 +65,11 @@ const controls = {};
 let investorSettingsConfig = {};
 let investorTaxRates = {};
 
-// Which type this tab is on, for the 3-year window, which asks the page.
-window.HV = { investorType: activeType };
-
 // The sensitivity readouts read the same references and the active type.
 initSensitivity({ elements, controls, stateManager, investorType: activeType });
 initTabs({ elements, controls, stateManager });
-initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData });
+initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData,
+                   applyTypeView });
 initDcfModal({ elements, controls, stateManager, updateIRRData, updateTaxRegimeReadout,
                resetDcf: resetDcfPanel });
 
@@ -97,18 +96,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   // The active investor type's defaults, before anything recalculates from them.
   applyInvestorDefaults(activeType());
 
-  // The first chart: the active type at its defaults, the CAPM norm the
-  // published figures give, and the default type's line as the dashed
-  // reference the other types are read against.
+  // The first chart: the type in force at its defaults, the CAPM norm the
+  // published figures give, and the average of the three types as the dashed
+  // line each of them is read against.
   const first = firstPaint();
   stateManager.yearsData = first.years;
   stateManager.irrData = first.irr;
   stateManager.requiredReturnData = first.norm;
-  stateManager.benchmarkIrrData = first.benchmark;
+  stateManager.averageIrrData = first.average;
 
   if (elements.chartContainer && stateManager.yearsData.length > 0) {
     initializeChart(elements.chartContainer, stateManager.yearsData, stateManager.irrData,
-      stateManager.requiredReturnData, stateManager.benchmarkIrrData);
+      stateManager.requiredReturnData, stateManager.averageIrrData);
     stateManager.baselineIrr = updateIRRDisplays(
       stateManager.irrData,
       stateManager.yearsData,
@@ -178,15 +177,61 @@ function firstPaint() {
       longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
   };
   const active = irrCurve(settingsFor(type), type);
-  const benchmark = irrCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), D.DEFAULT_INVESTOR_TYPE);
+  const average = averageCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), undefined, null);
   const market = D.marketData();
   return {
     years: active.inputs.years,
     irr: active.values.map(v => (Number.isFinite(v) ? v : 0)),
-    benchmark: benchmark.values.map(v => (Number.isFinite(v) ? v : 0)),
+    average: average.values.map(v => (Number.isFinite(v) ? v : 0)),
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
+}
+
+/**
+ * The average of the three types, for the dashed line, worked out from the
+ * settings as they stand.
+ *
+ * On a type's own tab that type's leg uses the settings the reader is holding;
+ * on the average's tab there is no such type and every leg uses its own. The
+ * line is only drawn where it is not already the solid one.
+ */
+function publishAverage() {
+  const type = activeType();
+  const onAverage = type === D.AVERAGE_TYPE;
+  const { values } = averageCurve(currentSettings(), undefined, onAverage ? null : type);
+  setAverage(values.map(v => (Number.isFinite(v) ? v : 0)), !onAverage);
+}
+
+/**
+ * What the page shows for the type chosen.
+ *
+ * The average has no loan share, rate spread or holding period of its own — each
+ * of the three keeps its own — so those three controls are out of the panel
+ * there. The dot cloud is the spread of individual investors around one type's
+ * line, and what the average's tab draws besides its two lines is not settled,
+ * so the cloud, the line/box toggle and the note about the cloud are out too.
+ */
+function applyTypeView(type) {
+  const onAverage = type === D.AVERAGE_TYPE;
+  document.querySelectorAll('#dcf-modal .dcf-per-type')
+    .forEach(group => { group.hidden = onAverage; });
+  const toggle = document.querySelector('.chart-type-toggle');
+  if (toggle) toggle.hidden = onAverage;
+  const note = document.querySelector('.chart-note');
+  if (note) note.hidden = onAverage;
+  // The box plot is the cloud in another shape; the average's tab has neither.
+  if (onAverage && getView() !== 'line') {
+    setView('line');
+    const lineBtn = document.getElementById('line-chart-btn');
+    const boxBtn = document.getElementById('boxplot-btn');
+    if (lineBtn) lineBtn.classList.add('active');
+    if (boxBtn) boxBtn.classList.remove('active');
+  }
+  setCloud(!onAverage);
+  // On the average's own tab the solid line already is the average, so the
+  // dashed one is off. Its values are left as they are; only drawing changes.
+  setAverage(null, !onAverage);
 }
 
 /**
@@ -203,6 +248,7 @@ async function resetDcfPanel() {
   if (controls.rentSpreadSlider) controls.rentSpreadSlider.setValue(1.0);
   if (controls.longtermInflationSlider) controls.longtermInflationSlider.setValue(2.2);
   if (elements.useCpbExitCheckbox) elements.useCpbExitCheckbox.checked = true;
+  if (elements.rfFollowsMortgage) elements.rfFollowsMortgage.checked = true;
   if (controls.betaSlider) controls.betaSlider.setValue(defaultValues.beta / 100);
   if (controls.liqPremiumSlider) controls.liqPremiumSlider.setValue(defaultValues.liqPremium / 100);
 
@@ -220,12 +266,6 @@ async function resetDcfPanel() {
 async function recalculateForInvestorType() {
   await updateIRRData();
   await updateTaxRegimeReadout();
-
-  // The buttons stay visible on the 3-year tab; bring it up to date too.
-  const threeYearTab = document.getElementById('three-year');
-  if (threeYearTab && threeYearTab.style.display !== 'none') {
-    ThreeYearWindow.refresh(stateManager, controls);
-  }
 }
 
 // Initialize chart type toggle
@@ -304,6 +344,7 @@ function getUIReferences() {
   elements.longtermInflationSlider = document.getElementById('modal-longterm-inflation-slider');
   elements.longtermInflationValue = document.getElementById('modal-longterm-inflation-value');
   elements.useCpbExitCheckbox = document.getElementById('use-cpb-exit-checkbox');
+  elements.rfFollowsMortgage = document.getElementById('rf-follows-mortgage-checkbox');
   elements.betaSlider = document.getElementById('modal-beta-slider');
   elements.betaValue = document.getElementById('modal-beta-value');
   elements.liqPremiumSlider = document.getElementById('modal-liq-premium-slider');
@@ -392,6 +433,12 @@ function initializeControls() {
     );
   }
 
+  // The switch under the CAPM sliders acts the way they do: the norm is drawn
+  // again at once, without waiting for Apply Changes.
+  if (elements.rfFollowsMortgage) {
+    elements.rfFollowsMortgage.addEventListener('change', () => updateRequiredReturnData());
+  }
+
   // Per-year values of the selected parameter, edited on a line chart. It
   // keeps the sliders' interface, so every edit takes the same path.
   controls.verticalSliders = new CurveEditor(
@@ -476,6 +523,12 @@ async function loadParameterData(paramType) {
   }
 }
 
+// Whether the risk-free rate is set to follow the mortgage rate (the switch in
+// the CAPM Norm section of the panel). On unless the reader says otherwise.
+function rfFollowsMortgage() {
+  return elements.rfFollowsMortgage ? elements.rfFollowsMortgage.checked : true;
+}
+
 // The settings the sliders and the state manager hold right now.
 function currentSettings() {
   const dcf = stateManager.getDCFParams();
@@ -512,6 +565,7 @@ async function updateIRRData() {
 
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
+    publishAverage();
 
     // Update yearsData if needed
     if (data.years
@@ -542,7 +596,7 @@ async function updateRequiredReturnData() {
     const liqPremium = controls.liqPremiumSlider
       ? controls.liqPremiumSlider.getValue() : defaultValues.liqPremium / 100;
 
-    const data = await calculateRequiredReturn(beta, liqPremium);
+    const data = await calculateRequiredReturn(beta, liqPremium, rfFollowsMortgage());
 
     // Store required return data
     stateManager.requiredReturnData = data.required_return_values;
@@ -605,6 +659,11 @@ async function applyParameterChangesNow() {
 
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
+    publishAverage();
+
+    // The norm answers a change in the mortgage rate while the switch in the
+    // panel is on, so it is worked out again after an edit to that series.
+    if (param === 'mortgage_rate') await updateRequiredReturnData();
 
     // Update sensitivities
     calculateTVPSensitivity();
@@ -651,6 +710,7 @@ async function handleResetToDefaults() {
     if (controls.rentSpreadSlider) controls.rentSpreadSlider.setValue(1.0);
     if (controls.longtermInflationSlider) controls.longtermInflationSlider.setValue(2.2);
     if (elements.useCpbExitCheckbox) elements.useCpbExitCheckbox.checked = true;
+    if (elements.rfFollowsMortgage) elements.rfFollowsMortgage.checked = true;
     if (controls.betaSlider) controls.betaSlider.setValue(defaultValues.beta / 100);
     if (controls.liqPremiumSlider) controls.liqPremiumSlider.setValue(defaultValues.liqPremium / 100);
 
@@ -678,7 +738,9 @@ async function handleResetToDefaults() {
     // Force complete chart redraw after reset
     destroyChart();
     initializeChart(elements.chartContainer, data.years, data.irr_values,
-      data.required_return_values, stateManager.benchmarkIrrData);
+      data.required_return_values, stateManager.averageIrrData);
+
+    publishAverage();
 
     // Box 3 is quoted at the LTV, which the reset may have changed
     updateTaxRegimeReadout();

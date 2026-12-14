@@ -1,13 +1,12 @@
 // chart.js - Main IRR chart, drawn with ECharts.
 //
-// Same elements as before: the blue IRR line with its points, the red CAPM
-// norm, the grey dashed reference (the default investor type at its defaults,
-// shown only once the IRR line departs from it), the legend, the line/box
-// toggle and the dot cloud. Only the drawing changed; every number comes from
-// the engine exactly as it did with Chart.js.
+// The blue IRR line with its points, the red CAPM norm, the grey dashed average
+// of the three investor types, the legend, the line/box toggle and the dot
+// cloud.
 //
-// The 3-year window tab draws with the same colours and font (COLORS, MONO,
-// in theme.js).
+// On the average's own tab the blue line is the average itself, so the dashed
+// copy of it is not drawn and neither is the dot cloud: what else that tab
+// shows is not settled yet (setCloud below).
 
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
@@ -46,7 +45,14 @@ let chart = null;
 let years = [];
 let irrValues = [];
 let capmValues = [];
-let originalIRRData = null;
+// The average of the three investor types, drawn dashed beside the line of the
+// type in force. On the average's own tab the line is the average, and the page
+// says so by passing shown=false.
+let averageValues = null;
+let averageIsShown = true;
+// The dot cloud and the box plot it turns into. The page turns them off on the
+// average's tab, which draws the two lines and nothing else.
+let cloudShown = true;
 // Lines drawn beside the settled defaults, never in place of them: the market
 // once events are in force, and the Plan tab's own investment. Same colours and
 // styles, at a lower opacity, and without the dot cloud.
@@ -142,11 +148,11 @@ function stats(values) {
   };
 }
 
-// The dashed benchmark is shown only once the IRR line departs from it, which
-// is the rule the Chart.js version used.
-function referenceShown() {
-  if (!originalIRRData || !originalIRRData.length) return false;
-  return irrValues.some((val, idx) => Math.abs(val - (originalIRRData[idx] || 0)) > 0.01);
+// The dashed average is drawn beside the line of the type in force, and not on
+// the average's own tab, where it is that line.
+function averageShown() {
+  return averageIsShown && Array.isArray(averageValues)
+    && averageValues.some(v => Number.isFinite(v));
 }
 
 // A side line is drawn only once there is something to draw that is not
@@ -182,7 +188,7 @@ function yMax() {
   const lineValues = [
     ...irrValues.filter(v => Number.isFinite(v)),
     ...capmValues.filter(v => Number.isFinite(v)),
-    ...(originalIRRData || []).filter(v => Number.isFinite(v))
+    ...(averageValues || []).filter(v => Number.isFinite(v))
     // The plan's line and the lines with events are additions. They are clipped
     // by the axis the default lines set rather than rescaling it: the chart the
     // page has always drawn stays where it is.
@@ -223,9 +229,9 @@ function tooltipHtml(index) {
   if (Number.isFinite(capm)) {
     lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, fmt(capm)));
   }
-  if (referenceShown()) {
-    lines.push(row(`<span>${marker(COLORS.ref, true)}${i18n.t('Reference IRR')}</span>`,
-      fmt(originalIRRData[index])));
+  if (averageShown() && Number.isFinite(averageValues[index])) {
+    lines.push(row(`<span>${marker(COLORS.ref, true)}${i18n.t('Average')}</span>`,
+      fmt(averageValues[index])));
   }
   const custom = customIrr();
   if (custom && Number.isFinite(custom.values[index])) {
@@ -282,7 +288,7 @@ function cloudSeries(samples) {
 }
 
 function lineSeries() {
-  const refShown = referenceShown();
+  const avgShown = averageShown();
   const custom = customIrr();
 
   return [
@@ -317,13 +323,13 @@ function lineSeries() {
       // Kept in the option even when hidden, so a type switch is a plain merge
       // and the line glides instead of being torn down and rebuilt.
       id: 'ref',
-      name: i18n.t('Reference IRR'),
+      name: i18n.t('Average'),
       type: 'line',
       z: 3,
-      data: originalIRRData || [],
+      data: averageValues || [],
       symbol: 'none',
       silent: true,
-      lineStyle: { width: 2, type: [6, 5], color: COLORS.ref, opacity: refShown ? 0.95 : 0 },
+      lineStyle: { width: 2, type: [6, 5], color: COLORS.ref, opacity: avgShown ? 0.95 : 0 },
       itemStyle: { color: COLORS.ref }
     },
     {
@@ -406,7 +412,7 @@ function boxSeries(samples) {
 }
 
 function buildOption() {
-  const isBox = view === 'boxplot';
+  const isBox = cloudShown && view === 'boxplot';
   const samples = cloudSamples();
 
   // Box whiskers may run below 0%; the line view keeps the 0% floor
@@ -414,7 +420,8 @@ function buildOption() {
     ? Math.min(0, Math.floor(Math.min(...samples.flat()) / 2) * 2)
     : 0;
 
-  const series = isBox ? boxSeries(samples) : [...cloudSeries(samples), ...lineSeries()];
+  const series = isBox ? boxSeries(samples)
+    : [...(cloudShown ? cloudSeries(samples) : []), ...lineSeries()];
 
   const legendData = isBox
     ? [
@@ -426,8 +433,8 @@ function buildOption() {
         { name: i18n.t('CAPM Norm'), icon: 'circle' },
         // A stroke-only path draws nothing in the legend, so the dashed icon is
         // three filled segments instead.
-        ...(referenceShown()
-          ? [{ name: i18n.t('Reference IRR'), icon: 'path://M0,3h7v2h-7z M10,3h7v2h-7z M20,3h7v2h-7z' }]
+        ...(averageShown()
+          ? [{ name: i18n.t('Average'), icon: 'path://M0,3h7v2h-7z M10,3h7v2h-7z M20,3h7v2h-7z' }]
           : []),
         // The reader's own line keeps its place in the legend whether it is
         // drawn or not: the checkbox on it is how it is brought back.
@@ -512,7 +519,7 @@ function buildOption() {
 // Hovering a year lifts that year's column of dots.
 function bindAxisPointer() {
   chart.on('updateAxisPointer', event => {
-    if (view === 'boxplot') return;
+    if (!cloudShown || view === 'boxplot') return;
     const info = event.axesInfo && event.axesInfo.find(a => a.axisDim === 'x');
     const year = info ? years[info.value] : null;
     if (String(year) === String(highlightedYear)) return;
@@ -554,15 +561,15 @@ export function destroyChart() {
   stopWatchingSize = null;
 }
 
-// Initialize chart. referenceData is the dotted benchmark line (the default
-// investor type at its defaults); without it the initial IRR line is used.
-export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null) {
+// Initialize chart. averageData is the dashed average of the three investor
+// types; without it the initial IRR line is used.
+export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, averageData = null) {
   if (!chartContainer) return null;
 
   years = [...yearsData];
   irrValues = [...irrData];
   capmValues = [...(requiredReturnData || [])];
-  originalIRRData = [...(referenceData && referenceData.length ? referenceData : irrData)];
+  averageValues = [...(averageData && averageData.length ? averageData : irrData)];
   layers = null;
 
   // The container may still hold a disposed instance after a reset.
@@ -615,6 +622,35 @@ export function setSideCurves({ plan = undefined, eventIrr = undefined, eventCap
 
 export function setPlanCurve(values) {
   setSideCurves({ plan: values });
+}
+
+/**
+ * The dashed average, and whether it is drawn.
+ *
+ * The page works it out after every recalculation, so the dashed line moves
+ * with the settings instead of standing where the page opened. shown is false
+ * on the average's own tab, where the solid line is already the average.
+ */
+export function setAverage(values, shown = true) {
+  const next = Array.isArray(values) && values.length ? [...values] : null;
+  const before = JSON.stringify([averageValues, averageIsShown]);
+  if (next) averageValues = next;
+  averageIsShown = Boolean(shown);
+  if (!chart || before === JSON.stringify([averageValues, averageIsShown])) return;
+  chart.setOption(buildOption(), view === 'boxplot');
+  renderedView = view;
+}
+
+/** Whether the dot cloud (and the box plot it becomes) is drawn at all. */
+export function setCloud(shown) {
+  const next = Boolean(shown);
+  if (next === cloudShown) return;
+  cloudShown = next;
+  if (!chart) return;
+  // The cloud is a set of series of its own, so it comes and goes as a rebuild.
+  highlightedYear = null;
+  chart.setOption(buildOption(), true);
+  renderedView = view;
 }
 
 // Re-render on a language change so the legend and tooltip pick up the new

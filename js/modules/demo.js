@@ -33,7 +33,6 @@ export const HINTS = [
   { id: 'curveDrag', selector: "#vertical-sliders-container .curve-editor-chart" },
   { id: 'curveNumber', selector: "#vertical-sliders-container .curve-editor-num" },
   { id: 'resetAll', selector: "#reset-defaults" },
-  { id: 'windowYear', selector: "#window-year-select" },
   { id: 'demoToggle', selector: "#demo-toggle" },
 ];
 

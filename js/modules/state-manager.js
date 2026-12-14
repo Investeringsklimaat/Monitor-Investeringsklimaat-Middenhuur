@@ -6,8 +6,8 @@ export class StateManager {
     this.irrData = [];
     this.yearsData = [];
     this.requiredReturnData = [];
-    // Dotted benchmark: the default investor type at its defaults (server-rendered)
-    this.benchmarkIrrData = [];
+    // The dashed line beside the one in force: the average of the three types
+    this.averageIrrData = [];
 
     // Parameter data
     this.currentParam = '';

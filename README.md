@@ -28,17 +28,17 @@ The open version of the Monitor: a set of static files, with every calculation
 running in the browser. There is no server, no account and no database. Opening
 `index.html` is the whole of it.
 
-Three investor types are shown — institutional, private and foreign — on three
-tabs:
+Three investor types are shown — institutional, private and corporate — with
+their average, on two tabs:
 
 - **Historie / Main analysis** — the expected return per purchase year with its
-  spread of individual investors, the CAPM norm, and the reference line of the
-  default type. A box plot in place of the dots, the quick DCF panel, and the
+  spread of individual investors, the CAPM norm, and the average of the three
+  types as a dotted line. The page opens on **Gemiddeld / Average**, which draws
+  that average against the CAPM norm; the three type buttons beside it draw one
+  type each. A box plot in place of the dots, the quick DCF panel, and the
   per-year editor above the chart, where the mortgage rate, the rent, inflation,
   the transaction price and the transfer tax can be moved year by year and the
   chart follows.
-- **3 Jaar Focus / 3-year window** — one purchase year with the year before and
-  after, and what moves that year's return.
 - **Data** — the investor types side by side for a chosen purchase year, every
   series the model reads with its publisher and what kind of figure each year's
   value is, and a spreadsheet of both tables.
@@ -104,7 +104,7 @@ js/
     dataset.js      the published data, prepared for the engine
     api.js          what the page asks for, answered in this browser
     data-registry.js  the Data tab's two tables
-    chart.js, three-year-window.js, curve-editor.js, ... the drawing
+    chart.js, curve-editor.js, ... the drawing
 data/               the published series, as JSON
 vendor/             ECharts and JetBrains Mono, served from here
 ```

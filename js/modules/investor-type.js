@@ -7,18 +7,20 @@
 import { getTaxRegime } from './api.js';
 import * as D from './dataset.js';
 import { showInvestorPanel } from './investor-panel.js';
-import * as ThreeYearWindow from './three-year-window.js';
 import i18n from '../i18n.js';
 
 let controls = null;
 let stateManager = null;
 let updateIRRData = null;
 let updateRequiredReturnData = null;
+let applyTypeView = () => {};
 
-// The page's control references, its state manager, and the two
-// recalculations a click on a type starts.
+// The page's control references, its state manager, the two recalculations a
+// click on a type starts, and what the page puts in or out of view for the type
+// chosen (the average has no loan share, spread or period of its own).
 export function initInvestorType(page) {
   ({ controls, stateManager, updateIRRData, updateRequiredReturnData } = page);
+  if (page.applyTypeView) applyTypeView = page.applyTypeView;
 }
 
 // Investor-type buttons select a TAX REGIME (data/taxes.json) together with that
@@ -26,10 +28,10 @@ export function initInvestorType(page) {
 // differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js). Everything else
 // stays where the user left it.
 
-// Active investor type, or null for the generic (type-agnostic) calculation.
-// The page starts on the default type and a deselection holds until the reader
-// picks a type again.
-let activeInvestorType = D.DEFAULT_INVESTOR_TYPE;
+// The type in force. The page opens on the average of the three, and one of the
+// four tabs is always in force: clicking the one already open does nothing, so
+// there is no state in which no type is chosen.
+let activeInvestorType = D.OPENING_TYPE;
 
 // Set while an investor-type click is still recalculating, so anything waiting
 // on it can wait for the real thing instead of guessing a delay.
@@ -50,16 +52,17 @@ export function initializeInvestorPresets() {
   buttons.forEach(button => {
     button.addEventListener('click', async () => {
       const type = button.getAttribute('data-preset');
-      if (!type) return;
+      // A click on the type already in force changes nothing. It used to
+      // deselect it, which recalculated the whole chart on the type-less
+      // settings and taxes — the jump the reader saw on clicking a tab twice.
+      if (!type || type === activeInvestorType) return;
 
-      // Clicking the active type again deselects it, back to generic.
-      const selecting = type !== activeInvestorType;
-      activeInvestorType = selecting ? type : null;
+      activeInvestorType = type;
+      buttons.forEach(btn => btn.classList.toggle('active', btn === button));
 
-      buttons.forEach(btn => btn.classList.toggle('active', selecting && btn === button));
-
-      // Selecting a type applies its default DCF settings.
-      if (selecting) applyInvestorDefaults(type);
+      // The type's own default DCF settings come with it.
+      applyInvestorDefaults(type);
+      applyTypeView(type);
       showInvestorPanel(activeInvestorType);
 
       pendingRecalculation = true;
@@ -70,12 +73,6 @@ export function initializeInvestorPresets() {
       } finally {
         pendingRecalculation = false;
       }
-
-      // The buttons stay visible on the 3-year tab; bring it up to date too.
-      const threeYearTab = document.getElementById('three-year');
-      if (threeYearTab && threeYearTab.style.display !== 'none') {
-        ThreeYearWindow.refresh(stateManager, controls);
-      }
     });
   });
 
@@ -84,6 +81,7 @@ export function initializeInvestorPresets() {
   buttons.forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-preset') === activeInvestorType);
   });
+  applyTypeView(activeInvestorType);
   updateTaxRegimeReadout();
 }
 
@@ -123,8 +121,23 @@ export async function updateTaxRegimeReadout() {
   // unknown; initializeInvestorPresets() renders the readout once it is.
   if (!controls.ltvSlider) return;
   const ltv = controls.ltvSlider.getValue() / 100;
+  // The average has no regime of its own; the readout names the three it covers.
+  if (activeInvestorType === D.AVERAGE_TYPE) {
+    renderAverageReadout();
+    return;
+  }
   const data = activeInvestorType ? await getTaxRegime(ltv, activeInvestorType) : null;
   renderTaxRegimeReadout(data, ltv);
+}
+
+// The three types the average covers, named in the language in force.
+function renderAverageReadout() {
+  const readout = document.getElementById('investor-regime-readout');
+  if (!readout) return;
+  const lang = i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl';
+  const names = D.AVERAGE_OF.map(type => (D.TYPE_LABELS[type] || {})[lang] || type);
+  readout.textContent = `${i18n.t('Average of')} ${names.join(' · ')}`;
+  readout.classList.add('has-regime');
 }
 
 function renderTaxRegimeReadout(data, ltv) {

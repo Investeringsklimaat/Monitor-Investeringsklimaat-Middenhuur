@@ -51,7 +51,6 @@
     gap: 10px;
 }
 
-
 body {
     font-family: 'JetBrains Mono', monospace !important;
     background-color: #f5f5f5;
@@ -347,6 +346,10 @@ body {
     border: 1px solid #333;
 }
 
+/* The average's tab has neither cloud nor box plot, so neither toggle. */
+.chart-type-toggle[hidden] { display: none; }
+.modal-control-group[hidden] { display: none; }
+
 .toggle-btn {
     border-radius: 0;
     border: none;
@@ -371,28 +374,7 @@ body {
 .toggle-btn.active {
     background-color: #333;
     color: #fff;
-}
-
-/* Select Inputs */
-.select-input,
-.window-year-select {
-    border-radius: 0;
-    border: 1px solid #d0d0d0;
-    background-color: #fff;
-    color: #333;
-    font-size: 12px;
-    font-weight: 400;
-    padding: 8px 12px;
-    transition: border-color 0.2s ease;
-}
-
-.select-input:focus,
-.window-year-select:focus {
-    outline: none;
-    border-color: #333;
-}
-
-/* Chart Container */
+}/* Chart Container */
 .chart-container {
     background-color: #fff;
     border: 1px solid #e0e0e0;
@@ -416,7 +398,7 @@ body {
 .hv-source { margin: -10px 2px 18px; font-size: 10.5px; line-height: 1.4; color: #8a8a8a; }
 .hv-source a { color: inherit; }
 
-/* The main IRR chart is an ECharts div; the 3-year window keeps its canvas. */
+/* The main IRR chart is an ECharts div. */
 .chart-container #returnChart {
     width: 100%;
     min-height: 580px;
@@ -430,61 +412,7 @@ body {
     width: 100% !important;
     height: 100% !important;
     max-width: none !important;
-}
-
-/* 3-Year Window Panels */
-.window-left-panel,
-.window-right-panel {
-    background-color: #fff;
-    border: 1px solid #e0e0e0;
-    border-radius: 0;
-    padding: 20px;
-}
-
-.window-left-panel {
-    min-height: 600px;
-}
-
-.window-chart-wrapper {
-    min-height: 400px;
-    padding: 20px 0;
-}
-
-.window-chart-wrapper canvas {
-    min-height: 350px !important;
-}
-
-.window-header {
-    border-bottom: 1px solid #e0e0e0;
-}
-
-.window-header label {
-    font-size: 12px;
-    font-weight: 500;
-    color: #333;
-}
-
-.window-nav-btn {
-    border-radius: 0;
-    background-color: rgba(255, 255, 255, 0.95);
-    border: 1px solid #333;
-    color: #333;
-    font-size: 18px;
-    font-weight: 600;
-    transition: all 0.2s ease;
-}
-
-.window-nav-btn:hover:not(:disabled) {
-    background-color: #333;
-    color: #fff;
-}
-
-.window-nav-btn:disabled {
-    border-color: #ddd;
-    color: #ccc;
-}
-
-/* Sensitivity Items */
+}/* Sensitivity Items */
 .sensitivity-item {
     border-bottom: 1px solid #f0f0f0;
 }
@@ -538,35 +466,7 @@ input[type="checkbox"]:checked::after {
 #tvp-sensitivity-value {
     font-weight: 600;
     color: #333;
-}
-
-/* Window IRR Values */
-.window-irr-value {
-    background-color: #fafafa;
-    border: 1px solid #e0e0e0;
-    border-radius: 0;
-    font-size: 11px;
-    transition: all 0.2s ease;
-}
-
-.window-irr-value.selected {
-    background-color: #333;
-    color: #fff;
-    border-color: #333;
-}
-
-.window-year-label {
-    font-size: 10px;
-    font-weight: 500;
-    color: #666;
-}
-
-.window-irr-label {
-    font-size: 13px;
-    font-weight: 600;
-}
-
-/* Headers */
+}/* Headers */
 h1, h2, h3, h4, h5, h6 {
     font-family: 'JetBrains Mono', monospace !important;
     font-weight: 600;
@@ -775,18 +675,3 @@ h4 {
     .nc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 2px 6px; }
     .nc-block.nc-wide { grid-column: 1 / -1; }
 }
-
-/* 3-year window chart (ECharts draws into a div) */
-.window-chart-wrapper #window-chart { width: 100%; height: 380px; }
-
-/* Year navigation: ‹ [year] › in the header, not over the chart */
-.window-year-nav { display: inline-flex; align-items: stretch; }
-.window-year-nav .window-nav-btn {
-    position: static; transform: none; width: 32px; height: auto; min-height: 30px;
-    margin: 0; padding: 0; border-radius: 0; box-shadow: none; font-size: 16px; line-height: 1;
-}
-.window-year-nav .window-nav-btn:hover:not(:disabled) { transform: none; }
-.window-year-nav .window-nav-btn:disabled { background: #fff; border-color: #ddd; color: #ccc; cursor: default; }
-.window-year-nav .window-year-select { margin: 0 -1px; border-radius: 0; }
-.window-irr-value.selected .window-irr-label,
-.window-irr-value.selected .window-year-label { color: #fff; }

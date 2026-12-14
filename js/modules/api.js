@@ -36,7 +36,8 @@ export function editedParams() {
 const DEFAULTS = {
   ltv: 0.40, op_cost: 0.23, period: 15, rent_spread: 0.01,
   longterm_inflation: 0.022, mortgage_spread: 0.0153, use_cpb_exit: true,
-  beta: 0.63, liq_premium: 0.0025,
+  // The premium is in points, as mkt.json holds it and as the slider shows it.
+  beta: 0.63, liq_premium: 0.25,
 };
 
 // Two decimals, as the figures beside the chart have always been given.
@@ -71,8 +72,40 @@ function irrPayload(years, values) {
 
 /** The return per entry year for one set of settings. */
 export function irrCurve(settings, investorType, held = edits) {
+  if (investorType === D.AVERAGE_TYPE) return averageCurve(settings, held);
   const inputs = D.engineInputs(investorType, held);
   const values = engine.curve(inputs, settings);
+  return { inputs, values };
+}
+
+/**
+ * The average return per entry year across the three investor types.
+ *
+ * Equal weights: the plain mean of the three lines. Each type is priced on its
+ * own loan share, rate spread and holding period, and on the settings the
+ * reader shares between the types (operating costs, the rent spread, the
+ * long-term inflation, the exit basis) and the per-year edits, as they stand
+ * now. `active` names the type whose own three settings the reader is holding
+ * on the sliders, so that a change made in one type moves its own leg of the
+ * average; the other two keep theirs.
+ *
+ * A year one of the three cannot be priced in has no average.
+ */
+export function averageCurve(settings, held = edits, active = null) {
+  const legs = D.AVERAGE_OF.map(type => {
+    const own = D.investorDcfSettings(type);
+    const per = type === active
+      ? { ltv: settings.ltv, period: settings.period, mortgageSpread: settings.mortgageSpread }
+      : { ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread };
+    const inputs = D.engineInputs(type, held);
+    return { inputs, values: engine.curve(inputs, { ...settings, ...per }) };
+  });
+  const inputs = legs[0].inputs;
+  const values = inputs.years.map((_, i) => {
+    const each = legs.map(leg => leg.values[i]);
+    if (!each.every(Number.isFinite)) return null;
+    return each.reduce((a, b) => a + b, 0) / each.length;
+  });
   return { inputs, values };
 }
 
@@ -90,9 +123,15 @@ export async function calculateIRR(ltv, opCost, period, rentSpread = DEFAULTS.re
  *
  * The norm is the property's own required return, so it does not follow the
  * loan; `levered` says so, as the page's own answer always did.
+ *
+ * rfFollowsMortgage, on by default, moves the risk-free rate of a year by
+ * whatever the reader moved that year's mortgage rate by, so the norm answers a
+ * change in the rate instead of standing still. Off, the published risk-free
+ * series stands as it is. With nothing edited the two are the same figure.
  */
-export async function calculateRequiredReturn(beta, liqPremium) {
-  const rows = D.requiredReturns(beta, liqPremium, null);
+export async function calculateRequiredReturn(beta, liqPremium, rfFollowsMortgage = true) {
+  const shift = rfFollowsMortgage ? D.mortgageRateShift(edits) : null;
+  const rows = D.requiredReturns(beta, liqPremium, null, shift);
   const values = rows.map(row => (Number.isFinite(row.value) ? row.value : 0));
   const valid = rows.map(row => row.value).filter(Number.isFinite);
   return {
@@ -175,9 +214,11 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
   }
 
   const held = persist ? edits : D.cleanEdits(working);
-  const inputs = D.engineInputs(investorType, held);
-  const curve = engine.curve(inputs, settingsOf(ltv, opCost, period, rentSpread,
-    longtermInflation, mortgageSpread, useCpbExit));
+  // Through irrCurve, so the average's tab is answered with the average here
+  // too and not with a type-less curve.
+  const { inputs, values: curve } = irrCurve(
+    settingsOf(ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit),
+    investorType, held);
 
   return {
     ...irrPayload(inputs.years, curve),
@@ -191,19 +232,19 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
 /**
  * Everything back to the published data and the type's own defaults.
  *
- * The norm comes back with the liquidity premium the defaults name, which is
- * the figure this control has always put on the chart.
+ * The norm comes back with the published beta and liquidity premium, which is
+ * the norm the page opens on. The edits are gone, so the risk-free rate is the
+ * published one whether or not it is set to follow the mortgage rate.
  */
 export async function resetToDefaults(investorType = null) {
   clearEdits();
   const settings = D.investorDcfSettings(investorType);
-  const inputs = D.engineInputs(investorType, edits);
-  const curve = engine.curve(inputs, settingsOf(settings.ltv, DEFAULTS.op_cost,
+  const { inputs, values } = irrCurve(settingsOf(settings.ltv, DEFAULTS.op_cost,
     settings.period, DEFAULTS.rent_spread, DEFAULTS.longterm_inflation,
-    settings.mortgage_spread, DEFAULTS.use_cpb_exit));
+    settings.mortgage_spread, DEFAULTS.use_cpb_exit), investorType);
   const norm = D.requiredReturns(DEFAULTS.beta, DEFAULTS.liq_premium, null);
   return {
-    ...irrPayload(inputs.years, curve),
+    ...irrPayload(inputs.years, values),
     required_return_values: norm.map(row => (Number.isFinite(row.value) ? row.value : 0)),
   };
 }
@@ -242,89 +283,6 @@ export async function getTaxRegime(ltv, investorType = null) {
   }
 
   return { investor_type: investorType, reference_year: referenceYear, taxes };
-}
-
-// ---------------------------------------------------------------------------
-// The 3-year window.
-
-const SENSITIVITY_LABELS = {
-  ltv: ['Loan-to-Value (LTV)', '%'],
-  opcost: ['Operating Cost', '%'],
-  period: ['Holding Period', 'year'],
-  rent_spread: ['Rent Growth Spread', '%'],
-  longterm_inflation: ['Long-term Inflation', '%'],
-  property_price: ['Property Price', '%'],
-  monthly_rent: ['Monthly Rent Level', '%'],
-};
-
-/** The return of one entry year on a set of rows, or null. */
-function irrOf(rows, year, settings, investorType) {
-  // The rows already carry the edits; the inflation does not live in them, so
-  // the edits travel on as well.
-  const inputs = D.engineInputs(investorType, edits, rows);
-  if (!inputs.rows[year]) return null;
-  const run = engine.simulate(inputs, { ...settings, year });
-  return run && Number.isFinite(run.irr) ? run.irr : null;
-}
-
-/**
- * The selected year and the years either side, and what moves the selected
- * year's return.
- *
- * The window is priced on its own three rows, as it always was: the ten-year
- * averages of a three-year window are the averages of those three years, and
- * the sensitivities are measured on the selected year's row alone.
- */
-export async function threeYearWindow({ year, ltv, opCost, period, rentSpread,
-  longtermInflation, mortgageSpread, useCpbExit, investorType = null } = {}) {
-  const settings = settingsOf(ltv, opCost, period, rentSpread, longtermInflation,
-    mortgageSpread, useCpbExit);
-  const rows = D.editedFrame(edits);
-  const windowYears = [year - 1, year, year + 1];
-  const windowRows = rows.filter(row => windowYears.includes(row.Year));
-  if (!windowRows.length) return { error: 'No data available for the selected year window' };
-
-  const inputs = D.engineInputs(investorType, edits, windowRows);
-  const values = engine.curve(inputs, settings);
-
-  const own = rows.filter(row => row.Year === year);
-  const sensitivities = [];
-  if (own.length) {
-    const base = irrOf(own, year, settings, investorType);
-    const move = (changed, settingsOverride) => {
-      const value = irrOf(changed, year, { ...settings, ...settingsOverride }, investorType);
-      return base === null || value === null ? null : value - base;
-    };
-    const add = (key, value) => {
-      if (value === null) return;
-      const [name, unit] = SENSITIVITY_LABELS[key];
-      sensitivities.push({ param: key, display_name: name,
-        value: Number(value.toFixed(4)), unit });
-    };
-
-    add('ltv', move(own, { ltv: Math.min(ltv + 0.01, 0.9) }));
-    add('opcost', move(own, { opCost: opCost + 0.01 }));
-    add('period', move(own, { period: period + 1 }));
-    add('rent_spread', move(own, { rentSpread: rentSpread + 0.01 }));
-    add('longterm_inflation', move(own, { longtermInflation: longtermInflation + 0.01 }));
-
-    const withPrice = own.map(row => ({ ...row, Avg_Property_Price: row.Avg_Property_Price * 1.01 }));
-    add('property_price', move(withPrice, {}));
-    const withRent = own.map(row => ({ ...row, Avg_Monthly_Rent: row.Avg_Monthly_Rent * 1.01 }));
-    add('monthly_rent', move(withRent, {}));
-    // The mortgage rate has no row here, and never had: the rate the window is
-    // priced on is the published series, and the figure the readout would move
-    // is not one of this row's own.
-
-    sensitivities.sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-  }
-
-  return {
-    years: inputs.years,
-    irr_values: values.map(v => (Number.isFinite(v) ? v : null)),
-    selected_year: year,
-    sensitivities,
-  };
 }
 
 // ---------------------------------------------------------------------------

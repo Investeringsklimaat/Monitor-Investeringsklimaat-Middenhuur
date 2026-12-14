@@ -356,6 +356,26 @@ export function editedFrame(edits) {
   return rows;
 }
 
+/**
+ * {year: points the reader moved the mortgage rate by}.
+ *
+ * The published rate of that year against the rate in force after the reader's
+ * edit, in the unit both are stored in (percent). A year the reader has not
+ * touched is not in it, so with nothing edited the whole thing is empty.
+ */
+export function mortgageRateShift(edits) {
+  const held = (cleanEdits(edits).mortgage_rate || {}).modified || {};
+  const published = publishedSeries('mortgage_rate') || {};
+  const out = {};
+  for (const [year, value] of Object.entries(held)) {
+    const was = published[year];
+    if (was === undefined) continue;
+    const delta = Number(value) - Number(was);
+    if (delta) out[Math.trunc(Number(year))] = delta;
+  }
+  return out;
+}
+
 /** CPB inflation by year, with the inflation edits in it. */
 export function cpbValues(edits) {
   const out = cpbInflationValues();
@@ -373,10 +393,18 @@ export const DEFAULT_INVESTOR_TYPE = 'institutional';
 // The types this view shows, in order (the core view of the Monitor).
 export const VISIBLE_TYPES = ['institutional', 'private', 'foreign'];
 
+// The average of the three types, as a type of its own: it has no tax regime
+// and no settings of its own, and its return is the mean of the three. It is
+// the tab the page opens on.
+export const AVERAGE_TYPE = 'average';
+export const AVERAGE_OF = ['institutional', 'private', 'foreign'];
+export const OPENING_TYPE = AVERAGE_TYPE;
+
 export const TYPE_LABELS = {
   institutional: { en: 'Institutional', nl: 'Institutioneel' },
   private: { en: 'Private', nl: 'Particulier' },
-  foreign: { en: 'Foreign', nl: 'Buitenlands' },
+  // 'foreign' is the stored key; what the page says is Corporate / Bedrijfsmatig.
+  foreign: { en: 'Corporate', nl: 'Bedrijfsmatig' },
 };
 
 const DEFAULT_DCF_SETTINGS = { ltv: 0.40, mortgage_spread: 0.0153, period: 15 };
@@ -523,13 +551,19 @@ export function loanRateByYear(rows, mortgageSpread) {
  * return the equity in the property has to earn, by Modigliani-Miller's second
  * proposition. The Monitor's own figure is the property's, so nothing here
  * passes it; it is kept because the arithmetic belongs with the norm.
+ *
+ * rfShift, when given as {year: points}, moves the risk-free rate of that year
+ * by that much before the norm is worked out. It is how the reader's own change
+ * to the mortgage rate reaches the norm (mortgageRateShift below).
  */
-export function requiredReturns(beta, liqPremium, leverage = null) {
+export function requiredReturns(beta, liqPremium, leverage = null, rfShift = null) {
   const market = data().market || [];
+  const shift = rfShift || {};
   const out = [];
   for (const row of market) {
     const year = Math.trunc(Number(row.Year));
-    let value = Number(row.Rf) + Number(beta) * Number(row.ERP) + Number(liqPremium);
+    const rf = Number(row.Rf) + Number(shift[year] || 0);
+    let value = rf + Number(beta) * Number(row.ERP) + Number(liqPremium);
     if (leverage) {
       const [ltv, rates] = leverage;
       const rate = rates[year];

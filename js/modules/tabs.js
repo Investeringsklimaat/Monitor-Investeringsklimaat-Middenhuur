@@ -2,8 +2,6 @@
 //
 // The page hands over what it shares with initTabs().
 
-import * as ThreeYearWindow from './three-year-window.js';
-
 let elements = null;
 let controls = null;
 let stateManager = null;
@@ -17,7 +15,6 @@ export function initTabs(page) {
 export function initializeTabNavigation() {
   const tabButtons = document.querySelectorAll('.tab-button');
   const tabContents = document.querySelectorAll('.tab-content');
-  let threeYearWindowInitialized = false;
 
   tabButtons.forEach(button => {
     button.addEventListener('click', () => {
@@ -44,14 +41,7 @@ export function initializeTabNavigation() {
       const analysisBar = document.getElementById('analysis-bar');
       if (analysisBar) analysisBar.hidden = targetTab === 'data-sources';
 
-      // Initialize Three-Year Window when tab is first opened
-      if (targetTab === 'three-year' && !threeYearWindowInitialized) {
-        ThreeYearWindow.initialize(stateManager, controls);
-        threeYearWindowInitialized = true;
-      } else if (targetTab === 'three-year') {
-        // Refresh data when returning to the tab
-        ThreeYearWindow.refresh(stateManager, controls);
-      } else if (targetTab === 'data-sources') {
+      if (targetTab === 'data-sources') {
         import('./data-page.js').then(m => m.showDataPage());
       }
     });
