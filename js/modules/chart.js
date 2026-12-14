@@ -119,6 +119,19 @@ function cloudLines() {
   return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
 }
 
+// Whether the average's tab is the one in force, told by the one thing that
+// tab asks of the chart: a cloud drawn around the lines the page handed over
+// rather than around the line in force.
+function onAverageTab() {
+  return cloudBasesInUse;
+}
+
+// Set when that tab is left. The chart holds the average's line until the answer
+// for the type now in force arrives, and a reference read against that line
+// would show for the moment in between; so it waits for the first line drawn
+// after the move, which updateChart below hands over.
+let leftAverageTab = false;
+
 // How a year's fifty dots are shared out between the lines: all fifty to one
 // line, and as near an equal share as fifty allows between three (17, 17, 16),
 // so the average's tab is no denser than a type's.
@@ -178,8 +191,11 @@ function stats(values) {
 }
 
 // The dashed reference is shown only once the IRR line departs from it, which
-// is the rule the Chart.js version used.
+// is the rule the Chart.js version used. The reference is a type's own line at
+// its defaults and says nothing about the average, so the average's tab draws
+// none: no line, no legend row, no tooltip row, all three from here.
 function referenceShown() {
+  if (onAverageTab() || leftAverageTab) return false;
   if (!originalIRRData || !originalIRRData.length) return false;
   return irrValues.some((val, idx) => Math.abs(val - (originalIRRData[idx] || 0)) > 0.01);
 }
@@ -633,6 +649,7 @@ export function updateChart(newIRRValues, newRequiredReturnValues) {
 
   irrValues = [...newIRRValues];
   if (newRequiredReturnValues) capmValues = [...newRequiredReturnValues];
+  leftAverageTab = false;
 
   const viewChanged = renderedView !== view;
   highlightedYear = null;
@@ -682,8 +699,10 @@ export function setCloudBases(values, inUse = true) {
   const drawn = () => (cloudBasesInUse ? JSON.stringify(cloudBases) : 'the line in force');
   const before = drawn();
   const linesBefore = cloudLines().length;
+  const wasOnAverage = cloudBasesInUse;
   if (next) cloudBases = next;
   cloudBasesInUse = Boolean(inUse);
+  if (wasOnAverage && !cloudBasesInUse) leftAverageTab = true;
   if (before === drawn()) return;
   // One line more or fewer is one set of cloud series more or fewer, so those
   // are replaced rather than merged and the layers are drawn again for the new
