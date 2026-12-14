@@ -81,24 +81,20 @@ export function irrCurve(settings, investorType, held = edits) {
 /**
  * The average return per entry year across the three investor types.
  *
- * Equal weights: the plain mean of the three lines. Each type is priced on its
- * own loan share, rate spread and holding period, and on the settings the
- * reader shares between the types (operating costs, the rent spread, the
- * long-term inflation, the exit basis) and the per-year edits, as they stand
- * now. `active` names the type whose own three settings the reader is holding
- * on the sliders, so that a change made in one type moves its own leg of the
- * average; the other two keep theirs.
+ * Equal weights: the plain mean of the three lines. Each type keeps its own
+ * loan share, rate spread and holding period — the three settings the panel
+ * leaves out on the average's tab — and takes the settings the reader shares
+ * between the types (operating costs, the rent spread, the long-term inflation,
+ * the exit basis) and the per-year edits as they stand now.
  *
  * A year one of the three cannot be priced in has no average. `legs` carries
  * the three lines themselves, which the average's tab draws its dot cloud
  * around — the three types' dots together.
  */
-export function averageCurve(settings, held = edits, active = null) {
+export function averageCurve(settings, held = edits) {
   const legs = D.AVERAGE_OF.map(type => {
     const own = D.investorDcfSettings(type);
-    const per = type === active
-      ? { ltv: settings.ltv, period: settings.period, mortgageSpread: settings.mortgageSpread }
-      : { ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread };
+    const per = { ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread };
     const inputs = D.engineInputs(type, held);
     return { inputs, values: engine.curve(inputs, { ...settings, ...per }) };
   });

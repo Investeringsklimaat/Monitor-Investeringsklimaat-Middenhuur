@@ -7,7 +7,7 @@
 import { defaultValues } from './modules/parameters.js';
 import { ParameterSlider } from './modules/sliders.js';
 import { CurveEditor } from './modules/curve-editor.js';
-import { initializeChart, updateChart, destroyChart, getView, setView, setAverage,
+import { initializeChart, updateChart, destroyChart, getView, setView,
          setCloudBases } from './modules/chart.js';
 import {
   calculateIRR,
@@ -97,20 +97,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyInvestorDefaults(activeType());
 
   // The first chart: the type in force at its defaults, the CAPM norm the
-  // published figures give, and the average of the three types as the dashed
-  // line each of them is read against.
+  // published figures give, and the default type at its defaults as the dashed
+  // reference the live line is read against.
   const first = firstPaint();
   stateManager.yearsData = first.years;
   stateManager.irrData = first.irr;
   stateManager.requiredReturnData = first.norm;
-  stateManager.averageIrrData = first.average;
+  stateManager.benchmarkIrrData = first.benchmark;
 
   if (elements.chartContainer && stateManager.yearsData.length > 0) {
     initializeChart(elements.chartContainer, stateManager.yearsData, stateManager.irrData,
-      stateManager.requiredReturnData, stateManager.averageIrrData);
-    // The three lines the average is made of, for the cloud the average's tab
-    // draws around them.
-    setCloudBases(first.legs, activeType() === D.AVERAGE_TYPE);
+      stateManager.requiredReturnData, stateManager.benchmarkIrrData);
     stateManager.baselineIrr = updateIRRDisplays(
       stateManager.irrData,
       stateManager.yearsData,
@@ -180,44 +177,41 @@ function firstPaint() {
       longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
   };
   const active = irrCurve(settingsFor(type), type);
-  const average = averageCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), undefined, null);
+  const benchmark = irrCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), D.DEFAULT_INVESTOR_TYPE);
   const market = D.marketData();
   return {
     years: active.inputs.years,
     irr: active.values.map(v => (Number.isFinite(v) ? v : 0)),
-    average: average.values.map(v => (Number.isFinite(v) ? v : 0)),
-    legs: average.legs,
+    benchmark: benchmark.values.map(v => (Number.isFinite(v) ? v : 0)),
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
 }
 
 /**
- * The average of the three types, for the dashed line, worked out from the
- * settings as they stand.
+ * The three lines the average's tab draws its dot cloud around.
  *
- * On a type's own tab that type's leg uses the settings the reader is holding;
- * on the average's tab there is no such type and every leg uses its own. The
- * line is only drawn where it is not already the solid one.
+ * Only that tab has any use for them, so they are worked out only while it is
+ * the tab in force; anywhere else the cloud belongs to the line in force and
+ * nothing about the average is computed at all.
  */
-function publishAverage() {
-  const type = activeType();
-  const onAverage = type === D.AVERAGE_TYPE;
-  const { values, legs } = averageCurve(currentSettings(), undefined, onAverage ? null : type);
-  setAverage(values.map(v => (Number.isFinite(v) ? v : 0)), !onAverage);
-  // The average's tab draws its cloud around the three lines the average is
-  // made of; elsewhere the cloud belongs to the line in force.
-  setCloudBases(legs, onAverage);
+function publishAverageCloud() {
+  if (activeType() !== D.AVERAGE_TYPE) {
+    setCloudBases(null, false);
+    return;
+  }
+  const { legs } = averageCurve(currentSettings());
+  setCloudBases(legs, true);
 }
 
 /**
  * What the page shows for the type chosen.
  *
- * The average has no loan share, rate spread or holding period of its own — each
- * of the three keeps its own — so those three controls are out of the panel
- * there. Everything else the tab shows it shows as the type tabs do: the dot
- * cloud is drawn the same way, around each of the three lines the average is
- * made of, and the line/box toggle works on those same dots.
+ * The average has no loan share, rate spread or holding period of its own —
+ * each of the three keeps its own — so those three controls are out of the
+ * panel on its tab. Everything else that tab shows it shows as the type tabs
+ * do, the dot cloud included, which is drawn around each of the three lines the
+ * average is made of.
  *
  * The lines themselves arrive with the next recalculation; this only says which
  * of the ones already held to draw, so a click on a tab lands at once.
@@ -227,9 +221,6 @@ function applyTypeView(type) {
   document.querySelectorAll('#dcf-modal .dcf-per-type')
     .forEach(group => { group.hidden = onAverage; });
   setCloudBases(null, onAverage);
-  // On the average's own tab the solid line already is the average, so the
-  // dashed one is off. Its values are left as they are; only drawing changes.
-  setAverage(null, !onAverage);
 }
 
 /**
@@ -563,7 +554,7 @@ async function updateIRRData() {
 
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
-    publishAverage();
+    publishAverageCloud();
 
     // Update yearsData if needed
     if (data.years
@@ -657,7 +648,7 @@ async function applyParameterChangesNow() {
 
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
-    publishAverage();
+    publishAverageCloud();
 
     // The norm answers a change in the mortgage rate while the switch in the
     // panel is on, so it is worked out again after an edit to that series.
@@ -736,9 +727,9 @@ async function handleResetToDefaults() {
     // Force complete chart redraw after reset
     destroyChart();
     initializeChart(elements.chartContainer, data.years, data.irr_values,
-      data.required_return_values, stateManager.averageIrrData);
+      data.required_return_values, stateManager.benchmarkIrrData);
 
-    publishAverage();
+    publishAverageCloud();
 
     // Box 3 is quoted at the LTV, which the reset may have changed
     updateTaxRegimeReadout();

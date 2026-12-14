@@ -28,9 +28,9 @@ export function initInvestorType(page) {
 // differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js). Everything else
 // stays where the user left it.
 
-// The type in force. The page opens on the average of the three, and one of the
-// four tabs is always in force: clicking the one already open does nothing, so
-// there is no state in which no type is chosen.
+// The type in force. The page opens on the default type, and one of the four
+// tabs is always in force: clicking the one already open does nothing, so there
+// is no state in which no type is chosen.
 let activeInvestorType = D.OPENING_TYPE;
 
 // Set while an investor-type click is still recalculating, so anything waiting

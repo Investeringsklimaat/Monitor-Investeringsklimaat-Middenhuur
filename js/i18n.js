@@ -59,6 +59,7 @@ const translations = {
     'Customize DCF Parameters': 'DCF',
     // Chart legend / tooltip labels (kept English internally, displayed via i18n)
     'Expected IRR': 'Expected IRR',
+    'Reference IRR': 'Reference IRR',
     'IRR with customized DCF': 'IRR with customized DCF',
     'CAPM norm with customized DCF': 'CAPM norm with customized DCF',
     'Plan': 'Plan',
@@ -184,6 +185,7 @@ const translations = {
     'Customize DCF Parameters': 'DCF',
     // Chart legend / tooltip labels
     'Expected IRR': 'IRR verwachting',
+    'Reference IRR': 'Referentie IRR',
     'IRR with customized DCF': 'IRR met aangepaste DCF',
     'CAPM norm with customized DCF': 'CAPM-norm met aangepaste DCF',
     'Plan': 'Plan',

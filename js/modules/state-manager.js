@@ -6,8 +6,8 @@ export class StateManager {
     this.irrData = [];
     this.yearsData = [];
     this.requiredReturnData = [];
-    // The dashed line beside the one in force: the average of the three types
-    this.averageIrrData = [];
+    // The dotted reference: the default type at its defaults
+    this.benchmarkIrrData = [];
 
     // Parameter data
     this.currentParam = '';
