@@ -165,11 +165,12 @@ function renderNav() {
 
 const SOURCE_URL = 'https://github.com/Investeringsklimaat/Monitor-Investeringsklimaat-Middenhuur';
 
-// Whose work this is, where the data comes from and where the code is, under
-// the last table. It is drawn with the rest, so it follows the language the
+// What this page is and is not, whose work it is, where the data comes from
+// and where the code is, under the last table. It is drawn with the rest, so it follows the language the
 // reader picked.
 function renderCredits() {
-  return `<p class="dp-credits">${esc(t('credits'))} · ${esc(t('Source code (open source)'))}: `
+  return `<p class="dp-credits">${esc(t('Disclaimer'))}<br>`
+    + `${esc(t('credits'))} · ${esc(t('Source code (open source)'))}: `
     + `<a href="${SOURCE_URL}" target="_blank" rel="noopener">GitHub</a></p>`;
 }
 
