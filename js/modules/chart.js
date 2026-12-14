@@ -90,14 +90,14 @@ function mulberry32(seed) {
 }
 
 // The same cloud the Chart.js version generated (generateIRRDistribution):
-// 50 layers, each one a layer spread of up to +/-4 points weighted into a tent
-// by layer number, plus +/-1 noise and a +/-1.5 sine wave, offset from the IRR
-// line. The only change is the seeded generator. Per-dot size, shape and a
-// small horizontal dodge in pixels are drawn here too, so the dots keep their
-// look while their values move.
-function buildLayers(yearCount, seed = CLOUD_SEED) {
+// `count` layers of the year's fifty, each one a layer spread of up to +/-4
+// points weighted into a tent by layer number, plus +/-1 noise and a +/-1.5
+// sine wave, offset from the IRR line. The only change is the seeded generator.
+// Per-dot size, shape and a small horizontal dodge in pixels are drawn here
+// too, so the dots keep their look while their values move.
+function buildLayers(yearCount, seed = CLOUD_SEED, count = CLOUD_LAYERS) {
   const rand = mulberry32(seed);
-  const n = CLOUD_LAYERS;
+  const n = count;
 
   return Array.from({ length: n }, (_, i) => {
     const spread = (rand() - 0.5) * 8;
@@ -124,19 +124,33 @@ function cloudLines() {
   return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
 }
 
-// One layer set per line, each seeded from its own place in the list, so the
-// three clouds of the average's tab are three draws rather than one cloud
-// copied to three heights.
+// How a year's fifty dots are shared out between the lines: all fifty to one
+// line, and as near an equal share as fifty allows between three (17, 17, 16),
+// so the average's tab is no denser than a type's.
+function cloudShares(lineCount) {
+  const each = Math.floor(CLOUD_LAYERS / lineCount);
+  const over = CLOUD_LAYERS % lineCount;
+  return Array.from({ length: lineCount }, (_, i) => each + (i < over ? 1 : 0));
+}
+
+// A layer set per line, each of that line's share and seeded from its own place
+// in the list, so the three clouds of the average's tab are three draws rather
+// than one cloud copied to three heights. One line takes the whole fifty from
+// the first seed, which is the cloud a type's tab has always drawn.
 function ensureLayers() {
-  const n = cloudLines().length;
-  if (!layers || layers.length !== n || layers[0][0].offsets.length !== years.length) {
-    layers = Array.from({ length: n }, (_, i) => buildLayers(years.length, CLOUD_SEED + i * 7919));
+  const shares = cloudShares(cloudLines().length);
+  const stale = !layers
+    || layers.length !== shares.length
+    || layers[0][0].offsets.length !== years.length
+    || shares.some((count, i) => layers[i].length !== count);
+  if (stale) {
+    layers = shares.map((count, i) => buildLayers(years.length, CLOUD_SEED + i * 7919, count));
   }
   return layers;
 }
 
-// samples[yearIndex][lineIndex * CLOUD_LAYERS + layerIndex] — the lines' dots
-// one after another, so a dot's place says which line and layer it came from.
+// samples[yearIndex][dotIndex] — the lines' dots one after another, in the same
+// order as the layers flattened, so a dot's place says which layer drew it.
 function cloudSamples() {
   const sets = ensureLayers();
   const lines = cloudLines();
@@ -277,6 +291,10 @@ function tooltipHtml(index) {
 // One scatter series per year, so the universal transition can merge that
 // year's dots into its box and split them back out again.
 function cloudSeries(samples) {
+  // The layers in the order the samples were taken, so a dot's place in the
+  // year finds the layer that drew it whatever each line's share is.
+  const flatLayers = ensureLayers().flat();
+
   return years.map((year, y) => {
     const ranked = samples[y].map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]);
     const rank = [];
@@ -295,7 +313,7 @@ function cloudSeries(samples) {
       emphasis: { scale: false, itemStyle: { opacity: 0.8 } },
       animationDelay: i => 250 + y * 45 + i * 3,
       data: samples[y].map((v, i) => {
-        const layer = layers[Math.floor(i / CLOUD_LAYERS)][i % CLOUD_LAYERS];
+        const layer = flatLayers[i];
         const k = mid > 0 ? Math.abs(rank[i] - mid) / mid : 0;
         return {
           value: [y, v],
