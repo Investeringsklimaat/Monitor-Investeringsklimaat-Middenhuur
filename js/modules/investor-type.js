@@ -138,8 +138,7 @@ export async function updateTaxRegimeReadout() {
   renderTaxRegimeReadout(data, ltv);
 }
 
-// What the average is, in place of a tax regime it does not have: the note the
-// asterisk on its tab points at.
+// What the average is, in place of a tax regime it does not have: its note.
 function renderAverageReadout() {
   const readout = document.getElementById('investor-regime-readout');
   if (!readout) return;
