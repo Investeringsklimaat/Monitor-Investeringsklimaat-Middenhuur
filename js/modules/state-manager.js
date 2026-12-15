@@ -26,12 +26,6 @@ export class StateManager {
     this.parameterStates = {};
 
     // Other state
-    this.baselineIrr = 0;
-    this.sensitivities = {
-      ltv: 40,
-      opcost: 0,
-      period: 0
-    };
     this.isFirstUpdate = true;
 
     // Global state for maintaining IRR data across parameters

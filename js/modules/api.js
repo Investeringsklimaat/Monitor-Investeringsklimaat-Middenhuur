@@ -40,34 +40,18 @@ const DEFAULTS = {
   beta: 0.63, liq_premium: 0.25,
 };
 
-// Two decimals, as the figures beside the chart have always been given.
-const round2 = v => (Number.isFinite(v) ? Number(v.toFixed(2)) : 0);
-
 function settingsOf(ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit) {
   return { ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit };
 }
 
 /**
- * The return per entry year, and the figures beside the chart.
+ * The return per entry year, as the chart draws it.
  *
- * A year the engine cannot price is given as 0, the way the chart has always
- * drawn it, and is left out of the latest year and the five-year average.
+ * A year the engine cannot price has no return: it is null, which the chart
+ * leaves open and the Data tab gives as a dash.
  */
 function irrPayload(years, values) {
-  const priced = years.map((year, i) => ({ year, irr: values[i] }))
-    .filter(row => Number.isFinite(row.irr))
-    .sort((a, b) => b.year - a.year);
-  const latest = priced.length ? priced[0].irr : 0;
-  const recent = priced.slice(0, Math.min(5, priced.length));
-  const average = recent.length
-    ? recent.reduce((sum, row) => sum + row.irr, 0) / recent.length : 0;
-  return {
-    irr_values: values.map(v => (Number.isFinite(v) ? v : 0)),
-    years: [...years],
-    latest_year_irr: round2(latest),
-    five_year_avg_irr: round2(average),
-    avg_irr: round2(average),
-  };
+  return { irr_values: values, years: [...years] };
 }
 
 // Each type's own loan share, holding period and rate spread as they stand:
@@ -79,10 +63,16 @@ export function setTypeSettings(read) {
   ownSettings = read || (type => D.investorDcfSettings(type));
 }
 
-/** The return per entry year for one set of settings. */
-export function irrCurve(settings, investorType, held = edits) {
-  if (investorType === D.AVERAGE_TYPE) return averageCurve(settings, held);
-  const inputs = D.engineInputs(investorType, held);
+/**
+ * The return per entry year for one set of settings, on the edits in force.
+ *
+ * ask, when given, changes the engine's numbers before the return is worked out
+ * from them: a question about an input, which leaves nothing behind.
+ */
+export function irrCurve(settings, investorType, ask = null) {
+  if (investorType === D.AVERAGE_TYPE) return averageCurve(settings, ask);
+  const inputs = D.engineInputs(investorType, edits);
+  if (ask) ask(inputs);
   const values = engine.curve(inputs, settings);
   return { inputs, values };
 }
@@ -102,12 +92,11 @@ export function irrCurve(settings, investorType, held = edits) {
  * the three lines themselves, which the average's tab draws its dot cloud
  * around — the three types' dots together.
  */
-export function averageCurve(settings, held = edits) {
+export function averageCurve(settings, ask = null) {
   const legs = D.AVERAGE_OF.map(type => {
     const own = ownSettings(type);
-    const per = { ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread };
-    const inputs = D.engineInputs(type, held);
-    return { inputs, values: engine.curve(inputs, { ...settings, ...per }) };
+    return irrCurve({ ...settings, ltv: own.ltv, period: own.period,
+      mortgageSpread: own.mortgage_spread }, type, ask);
   });
   const inputs = legs[0].inputs;
   const values = inputs.years.map((_, i) => {
@@ -116,15 +105,6 @@ export function averageCurve(settings, held = edits) {
     return each.reduce((a, b) => a + b, 0) / each.length;
   });
   return { inputs, values, legs: legs.map(leg => leg.values) };
-}
-
-export async function calculateIRR(ltv, opCost, period, rentSpread = DEFAULTS.rent_spread,
-  longtermInflation = DEFAULTS.longterm_inflation, mortgageSpread = DEFAULTS.mortgage_spread,
-  useCpbExit = true, investorType = null) {
-  const { inputs, values } = irrCurve(
-    settingsOf(ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit),
-    investorType);
-  return { ...irrPayload(inputs.years, values), modified_params: editedParams() };
 }
 
 /**
@@ -141,14 +121,10 @@ export async function calculateIRR(ltv, opCost, period, rentSpread = DEFAULTS.re
 export async function calculateRequiredReturn(beta, liqPremium, rfFollowsMortgage = true) {
   const shift = rfFollowsMortgage ? D.mortgageRateShift(edits) : null;
   const rows = D.requiredReturns(beta, liqPremium, null, shift);
-  const values = rows.map(row => (Number.isFinite(row.value) ? row.value : 0));
-  const valid = rows.map(row => row.value).filter(Number.isFinite);
   return {
     levered: false,
-    required_return_values: values,
+    required_return_values: rows.map(row => (Number.isFinite(row.value) ? row.value : 0)),
     years: rows.map(row => row.year),
-    avg_required_return: round2(valid.length
-      ? valid.reduce((a, b) => a + b, 0) / valid.length : 0),
   };
 }
 
@@ -187,17 +163,10 @@ export async function getParameterData(param) {
     display_name: spec.display_name };
 }
 
-/**
- * Apply per-year values to a parameter and give back the chart's numbers.
- *
- * persist=false answers a what-if without keeping it: the sensitivity readout
- * asks what the data gives, and a kept probe would stay applied to everything
- * calculated after it.
- */
+/** Apply per-year values to a parameter and give back the chart's numbers. */
 export async function applyParameterChanges(param, years, values, ltv, opCost, period,
   rentSpread = DEFAULTS.rent_spread, longtermInflation = DEFAULTS.longterm_inflation,
-  mortgageSpread = DEFAULTS.mortgage_spread, useCpbExit = true, investorType = null,
-  persist = true) {
+  mortgageSpread = DEFAULTS.mortgage_spread, useCpbExit = true, investorType = null) {
   if (!D.PARAMS[param]) return { error: `Unsupported parameter: ${param}` };
 
   const working = JSON.parse(JSON.stringify(edits));
@@ -207,34 +176,31 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
     if (i < values.length) working[param].modified[String(year)] = values[i];
   });
 
-  if (persist) {
-    // Only a real departure from the published series is an edit. Writing the
-    // data back as an edit would make it its own baseline.
-    const stored = D.publishedSeries(param) || {};
-    const edited = {};
-    for (const [year, value] of Object.entries(working[param].modified)) {
-      if (stored[year] !== undefined && Math.abs(Number(value) - Number(stored[year])) > 1e-9) {
-        edited[year] = Number(value);
-      }
+  // Only a real departure from the published series is an edit. Writing the
+  // data back as an edit would make it its own baseline.
+  const stored = D.publishedSeries(param) || {};
+  const edited = {};
+  for (const [year, value] of Object.entries(working[param].modified)) {
+    if (stored[year] !== undefined && Math.abs(Number(value) - Number(stored[year])) > 1e-9) {
+      edited[year] = Number(value);
     }
-    if (Object.keys(edited).length) working[param].modified = edited;
-    else delete working[param];
-    edits = D.cleanEdits(working);
   }
+  if (Object.keys(edited).length) working[param].modified = edited;
+  else delete working[param];
+  edits = D.cleanEdits(working);
 
-  const held = persist ? edits : D.cleanEdits(working);
   // Through irrCurve, so the average's tab is answered with the average here
   // too and not with a type-less curve.
   const { inputs, values: curve } = irrCurve(
     settingsOf(ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit),
-    investorType, held);
+    investorType);
 
   return {
     ...irrPayload(inputs.years, curve),
     param,
     param_years: years,
     param_values: values,
-    modified_params: Object.keys(held).sort(),
+    modified_params: editedParams(),
   };
 }
 
@@ -311,7 +277,8 @@ function settingsReference(investorType) {
 /**
  * What each per-type setting does to the latest year's return: the return as
  * the settings stand, and the return with that one setting back at its
- * reference. The difference is the note beside the setting.
+ * reference. The difference is the note beside the setting. Both are of one
+ * year, the latest that has a return as the settings stand.
  */
 export async function investorSettingsEffects(investorType, dcf) {
   const reference = settingsReference(investorType);
@@ -328,22 +295,19 @@ export async function investorSettingsEffects(investorType, dcf) {
   };
   const inputs = D.engineInputs(investorType, edits);
 
-  const latest = values => {
-    const curve = engine.curve(inputs, {
-      ...shared, ltv: values.ltv, mortgageSpread: values.mortgage_spread, period: values.period,
-    });
-    for (let i = inputs.years.length - 1; i >= 0; i--) {
-      if (Number.isFinite(curve[i])) return [inputs.years[i], curve[i]];
-    }
-    return [null, null];
-  };
+  const curve = values => engine.curve(inputs, {
+    ...shared, ltv: values.ltv, mortgageSpread: values.mortgage_spread, period: values.period,
+  });
 
-  const [year, irr] = latest(current);
+  const standing = curve(current);
+  let at = standing.length - 1;
+  while (at >= 0 && !Number.isFinite(standing[at])) at--;
+  const irr = at >= 0 ? standing[at] : null;
   const effects = {};
   for (const key of ['ltv', 'mortgage_spread', 'period']) {
-    const [, referenceIrr] = latest({ ...current, [key]: reference[key] });
+    const referenceIrr = curve({ ...current, [key]: reference[key] })[at] ?? null;
     effects[key] = { reference_irr: referenceIrr,
       delta: irr === null || referenceIrr === null ? null : irr - referenceIrr };
   }
-  return { year, irr, effects };
+  return { year: at >= 0 ? inputs.years[at] : null, irr, effects };
 }

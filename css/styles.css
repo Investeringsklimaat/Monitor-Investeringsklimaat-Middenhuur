@@ -79,9 +79,26 @@ body {
     height: 100%;
     background-color: rgba(0, 0, 0, 0.5);
     animation: fadeIn 0.3s ease;
+    /* A tap on the dimmed page closes the panel; a phone would flash all of it */
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* It takes the keyboard when it opens; the controls in it show theirs */
+.modal:focus {
+    outline: none;
+}
+
+/* While the panel comes into view its controls take no press
+   (js/modules/dcf-modal.js); it can be scrolled already */
+.modal.opening input,
+.modal.opening button,
+.modal.opening label,
+.modal.opening .close-modal {
+    pointer-events: none;
 }
 
 .modal-content {
+    -webkit-tap-highlight-color: initial;
     background-color: #fff;
     margin: 3% auto;
     padding: 0;

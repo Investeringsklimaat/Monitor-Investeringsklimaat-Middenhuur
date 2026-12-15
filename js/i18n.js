@@ -51,8 +51,8 @@ const translations = {
     'Reset to Default': 'Reset to Default',
     'Close': 'Close',
     'IRR Analysis': 'IRR Analysis',
-    'Cloud note': "The blue line is the Monitor's estimate from current data and the model; returns of individual investors vary around it, as the dots show.",
-    'Demo mode': 'Demo mode',
+    'Cloud note': "The blue line is the Monitor's estimate from current data and the model; returns of individual investors vary around it. The dots illustrate this variation and are not actual data.",
+    'Demo mode': 'Explanations',
     'Expected IRR Parameters': 'Expected IRR Parameters',
     'CAPM Norm Parameters': 'CAPM Norm Parameters',
     'Reset This Parameter': 'Reset This Parameter',
@@ -178,8 +178,8 @@ const translations = {
     'Reset to Default': 'Standaard Herstellen',
     'Close': 'Sluiten',
     'IRR Analysis': 'IRR analyse',
-    'Cloud note': 'De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen, zoals de stippen laten zien.',
-    'Demo mode': 'Demomodus',
+    'Cloud note': 'De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.',
+    'Demo mode': 'Uitleg',
     'Expected IRR Parameters': 'Verwachte IRR Parameters',
     'CAPM Norm Parameters': 'CAPM Norm',
     'Reset This Parameter': 'Reset Deze Parameter',
@@ -382,7 +382,7 @@ export const INVESTOR_PANEL_TEXT = {
 // keeps each element under
 export const DEMO_TEXT = {
   nl: {
-    typeButton: 'Zet belastingen en standaardwaarden van dit type.',
+    typeButton: 'Toont het rendement met de belastingen en huidige instellingen van elk type.',
     panelNumber: 'Klik op het getal of op bewerk om te typen. Enter of wegklikken past toe, Esc annuleert.',
     modalSlider: 'Sleep om in te stellen. De grafiek volgt na Wijzigingen Toepassen.',
     modalCapm: 'Sleep om in te stellen. De CAPM-norm volgt na Wijzigingen Toepassen.',
@@ -393,7 +393,7 @@ export const DEMO_TEXT = {
     demoToggle: 'Zet deze notities uit; de keuze blijft bewaard.',
   },
   en: {
-    typeButton: "Sets this type's taxes and defaults.",
+    typeButton: "Shows the return with each type's taxes and current settings.",
     panelNumber: 'Click the number or edit to type. Enter or clicking away applies, Esc cancels.',
     modalSlider: 'Drag to set. The chart follows after Apply Changes.',
     modalCapm: 'Drag to set. The CAPM norm follows after Apply Changes.',

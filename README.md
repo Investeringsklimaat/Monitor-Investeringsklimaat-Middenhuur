@@ -44,8 +44,8 @@ their average, on two tabs:
   series the model reads with its publisher and what kind of figure each year's
   value is, and a spreadsheet of both tables.
 
-Demo mode, on until it is switched off, puts a note beside whatever the pointer
-is on. The page is in Dutch and English.
+**Uitleg / Explanations**, on until it is switched off, puts a note beside
+whatever the pointer is on. The page is in Dutch and English.
 
 ## The numbers
 

@@ -15,14 +15,25 @@
 
 import i18n from '../i18n.js';
 import { MONO } from './theme.js';
-import { watchSize } from './utils.js';
+import { readNumber, watchSize } from './utils.js';
+
+// ECharts goes by the browser's name, and under Edge's it listens to pointer
+// events alone, of which it passes over every move of a finger or a pen: a
+// point could be pressed there but not dragged. Edge is Chrome underneath, so
+// it is given what Chrome gets: the mouse's events, and those of a touch screen
+// where there is one.
+if (echarts.env.browser.newEdge) {
+  echarts.env.pointerEventsSupported = false;
+  echarts.env.touchEventsSupported = 'ontouchstart' in window;
+}
 
 const INK = '#1a1a1a';
 const MUTED = '#9a9a9a';
 const LINE = '#7a7a7a';
 
-// Range, rounding and display per parameter, in the units the server sends
-// (CPB inflation as a decimal, the rest as shown).
+// Range, a drag's rounding and display per parameter, in the units the server
+// sends (CPB inflation as a decimal, the rest as shown). A typed value is not
+// rounded.
 const SPECS = {
   mortgage_rate: { min: 0, max: 15, round: 0.01, decimals: 2, unit: '%', scale: 1 },
   monthly_rent: { min: 300, max: 4000, round: 1, decimals: 0, unit: '€', scale: 1 },
@@ -137,9 +148,10 @@ export class CurveEditor {
     return { lo, hi };
   }
 
+  // Any departure from the published value, as in edits()
   edited(i) {
     const o = this.original()[i];
-    return Math.abs(this.values[i] - o) > this.spec().round / 2;
+    return Math.abs(this.values[i] - o) > 1e-9;
   }
 
   option() {
@@ -239,15 +251,17 @@ export class CurveEditor {
       this.row.appendChild(cell);
 
       const apply = () => {
-        const v = parseFloat(input.value.replace(',', '.').replace(/[€%\s]/g, ''));
+        // The text as it was shown is no edit: a published value can have more
+        // decimals than its field shows.
+        if (input.value === this.shown(i)) return;
+        const v = readNumber(input.value, i18n.getCurrentLanguage(), s.min * s.scale, s.max * s.scale);
         if (!Number.isFinite(v)) { this.updateInputs(true); return; }
-        const next = this.clampRound(v / s.scale);
-        if (Math.abs(next - this.values[i]) < s.round / 2) { this.updateInputs(true); return; }
+        const next = this.clamp(v / s.scale);
+        if (next === this.values[i]) { this.updateInputs(true); return; }
         this.values[i] = next;
         this.draw();
         // The field still has the keyboard, so draw() leaves its text alone;
-        // it has to show the value the curve took, rounded and within range,
-        // not what was typed.
+        // it has to show the value the curve took, which is within range.
         this.updateInputs(true);
         this.changed(true);
       };
@@ -261,14 +275,26 @@ export class CurveEditor {
     });
   }
 
-  updateInputs(force = false) {
+  // A year's value as its field shows it: a published one in the parameter's
+  // own decimals, the reader's with every decimal it was given.
+  shown(i) {
     const s = this.spec();
     const locale = i18n.getCurrentLanguage() === 'nl' ? 'nl-NL' : 'en-GB';
+    return (this.values[i] * s.scale).toLocaleString(locale, {
+      minimumFractionDigits: s.decimals,
+      maximumFractionDigits: this.edited(i) ? 10 : s.decimals,
+      useGrouping: false,
+    });
+  }
+
+  updateInputs(force = false) {
     this.inputs.forEach((input, i) => {
       input.classList.toggle('edited', this.edited(i));
       if (!force && document.activeElement === input) return;
-      input.value = (this.values[i] * s.scale).toLocaleString(locale,
-        { minimumFractionDigits: s.decimals, maximumFractionDigits: s.decimals, useGrouping: false });
+      input.value = this.shown(i);
+      // Six characters fill the field; a longer number is set smaller
+      const { length } = input.value;
+      input.style.fontSize = length > 6 ? `${Math.max(7, 66 / length)}px` : '';
     });
   }
 
@@ -309,14 +335,15 @@ export class CurveEditor {
     return best;
   }
 
-  clampRound(v) {
+  clamp(v) {
     const s = this.spec();
-    const r = Math.round(v / s.round) * s.round;
-    return +Math.max(s.min, Math.min(s.max, r)).toFixed(6);
+    return Math.max(s.min, Math.min(s.max, v));
   }
 
+  // What a drag gives a year, in steps of the parameter's rounding
   set(i, v) {
-    this.values[i] = this.clampRound(v);
+    const { round } = this.spec();
+    this.values[i] = +this.clamp(Math.round(v / round) * round).toFixed(6);
   }
 
   // finished: false for one more move of a drag still going on, true for an
@@ -328,6 +355,12 @@ export class CurveEditor {
 
   bind() {
     const zr = this.chart.getZr();
+    const el = this.chart.getDom();
+    // Where a mouse event of the page is on the chart
+    const onChart = event => {
+      const box = el.getBoundingClientRect();
+      return [event.clientX - box.left, event.clientY - box.top];
+    };
 
     zr.on('mousedown', e => {
       const i = this.hit(e.offsetX, e.offsetY);
@@ -335,18 +368,14 @@ export class CurveEditor {
       this.frozenRange = this.range();
       const by = e.event || {};
       this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY],
-        byMouse: !(by.zrByTouch || by.touches || (by.pointerType && by.pointerType !== 'mouse')) };
+        byMouse: !(by.zrByTouch || by.touches) };
     });
 
-    zr.on('mousemove', e => {
-      if (!this.drag) {
-        zr.setCursorStyle(this.hit(e.offsetX, e.offsetY) >= 0 ? 'ns-resize' : 'default');
-        return;
-      }
-      const p = this.fromPixel(e.offsetX, Math.max(this.chart.convertToPixel('grid', [0, this.frozenRange.hi])[1],
-        Math.min(this.chart.convertToPixel('grid', [0, this.frozenRange.lo])[1], e.offsetY)));
+    const move = (x, y) => {
+      const p = this.fromPixel(x, Math.max(this.chart.convertToPixel('grid', [0, this.frozenRange.hi])[1],
+        Math.min(this.chart.convertToPixel('grid', [0, this.frozenRange.lo])[1], y)));
       if (!p) return;
-      if (!this.drag.moved && Math.hypot(e.offsetX - this.drag.start[0], e.offsetY - this.drag.start[1]) < 3) return;
+      if (!this.drag.moved && Math.hypot(x - this.drag.start[0], y - this.drag.start[1]) < 3) return;
       this.drag.moved = true;
       const [i, v] = p;
       const from = this.drag.last;
@@ -363,7 +392,7 @@ export class CurveEditor {
       this.drag.last = i;
       this.draw();
       this.changed();
-    });
+    };
 
     const end = () => {
       if (!this.drag) return;
@@ -375,23 +404,35 @@ export class CurveEditor {
       if (this.inputs[last]) this.inputs[last].classList.add('flash');
       setTimeout(() => this.inputs[last] && this.inputs[last].classList.remove('flash'), 400);
     };
-    zr.on('mouseup', end);
-    zr.on('globalout', end);
-    // A mouse button that came up where the page could not see it (a menu,
-    // another window) brings no mouseup: the mouse's next move with no button
-    // down ends the drag. Asked of the page's own event, anywhere on the page,
-    // because what zrender hands on of a move outside the chart carries no
-    // buttons; and only for a drag a mouse began, so that no mouse event a
-    // browser makes up beside a touch can end a finger's drag.
+    // A finger's drag is followed by the chart, which keeps getting a touch that
+    // began on it. A mouse's is followed over the whole page: where there is a
+    // touch screen as well, the chart hears nothing of a mouse outside itself.
+    zr.on('mousemove', e => {
+      if (!this.drag) {
+        zr.setCursorStyle(this.hit(e.offsetX, e.offsetY) >= 0 ? 'ns-resize' : 'default');
+      } else if (!this.drag.byMouse) {
+        move(e.offsetX, e.offsetY);
+      }
+    });
     document.addEventListener('mousemove', event => {
-      if (this.drag && this.drag.byMouse && event.buttons === 0) end();
+      if (!this.drag || !this.drag.byMouse) return;
+      // A mouse button that came up where the page could not see it (a menu,
+      // another window) brings no mouseup: the mouse's next move with no button
+      // down ends the drag.
+      if (event.buttons === 0) end();
+      else move(...onChart(event));
     }, true);
+    zr.on('mouseup', end);
+    document.addEventListener('mouseup', () => { if (this.drag && this.drag.byMouse) end(); }, true);
+    zr.on('globalout', () => { if (this.drag && !this.drag.byMouse) end(); });
     // A touch the browser takes away never comes up: without this the editor
     // would go on drawing from where that drag stopped at the next touch.
-    this.chart.getDom().addEventListener('touchcancel', end);
+    el.addEventListener('touchcancel', end);
 
-    zr.on('dblclick', e => {
-      const i = this.hit(e.offsetX, e.offsetY);
+    // Listened for on the chart's own element: ECharts passes over every mouse
+    // event for a moment after a touch, a double tap's dblclick among them.
+    el.addEventListener('dblclick', event => {
+      const i = this.hit(...onChart(event));
       if (i < 0 || !this.edited(i)) return;
       this.values[i] = this.original()[i];
       this.draw();

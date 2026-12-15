@@ -585,6 +585,17 @@ export function initDemo() {
   window.addEventListener('pointercancel', pressEnd, true);
   // A click while a hint is up may have opened a layer over its element.
   document.addEventListener('click', () => { if (shield) requestAnimationFrame(placeStep); });
+  // Escape puts a phone's hint away and, like a tap on the hint, does only that.
+  // One still to come does not come any more: Escape may have closed what it is
+  // about.
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    clearTimeout(pendingStep);
+    pendingStep = null;
+    if (!shield) return;
+    event.stopPropagation();
+    endStep();
+  }, true);
   window.addEventListener('scroll', () => { schedule(); placeStep(); }, { passive: true, capture: true });
   window.addEventListener('resize', () => {
     // A phone's hint does not stay over a window that is no longer narrow.

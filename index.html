@@ -31,7 +31,7 @@
         <div class="hv-utils">
             <!-- Demo mode: hints beside what can be dragged, typed or clicked
                  (js/modules/demo.js); on until switched off -->
-            <button type="button" class="hv-util hv-demo" id="demo-toggle" aria-pressed="true"><span class="hv-demo-switch" aria-hidden="true"></span><span class="hv-demo-label" data-i18n="Demo mode">Demomodus</span></button>
+            <button type="button" class="hv-util hv-demo" id="demo-toggle" aria-pressed="true"><span class="hv-demo-switch" aria-hidden="true"></span><span class="hv-demo-label" data-i18n="Demo mode">Uitleg</span></button>
             <span class="hv-lang">
                 <button class="lang-btn active" data-lang="nl">NL</button>
                 <button class="lang-btn" data-lang="en">EN</button>
@@ -91,7 +91,7 @@
             </div>
         </div>
         <div class="tv-sub">
-            <span class="tvp-sensitivity"><span data-i18n="Sensitivity:">Gevoeligheid:</span> <span id="tvp-sensitivity-value">+0.00</span>% <span data-i18n="Return">Rendement</span> <span data-i18n="for 1% increase">voor 1% stijging</span></span>
+            <span class="tvp-sensitivity"><span data-i18n="Sensitivity:">Gevoeligheid:</span> <span id="tvp-sensitivity-value">+0.00</span><span>%</span> <span data-i18n="Return">Rendement</span> <span data-i18n="for 1% increase">voor 1% stijging</span></span>
         </div>
         <div id="vertical-sliders-container"></div>
     </div>
@@ -112,7 +112,7 @@
         <!-- ECharts renders into a div, not a canvas -->
         <div id="returnChart"></div>
     </div>
-    <p class="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen, zoals de stippen laten zien.</p>
+    <p class="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>
     <!-- What this page is and is not, and where the code is: the small grey
          text at the foot of the tab -->
     <p class="hv-source"><span data-i18n="Disclaimer">Interactief analyse-instrument: schattingen op basis van openbare data en een model. Geen beleggingsadvies, en geen beleidsadvies of beleidsvoorkeur.</span><br>
@@ -125,18 +125,19 @@
         <div id="data-page" class="data-page"></div>
     </div>
 
-    <!-- DCF Customization Modal -->
-    <div id="dcf-modal" class="modal">
+    <!-- DCF Customization Modal: while it is open the keyboard stays in it
+         (js/modules/dcf-modal.js) -->
+    <div id="dcf-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="dcf-title" tabindex="-1">
         <div class="modal-content">
             <span class="close-modal">&times;</span>
-            <h2 data-i18n="DCF">DCF</h2>
+            <h2 id="dcf-title" data-i18n="DCF">DCF</h2>
 
             <div class="modal-body">
                 <h3 data-i18n="Expected IRR Parameters">Verwachte IRR Parameters</h3>
                 <div class="modal-control-group dcf-per-type">
                     <label for="modal-ltv-slider"><span data-i18n="LTV">LTV</span>: <span class="modal-value-container"><input type="text" id="modal-ltv-value" class="modal-value-input" value="40"><span class="modal-value-unit">%</span></span></label>
                     <input type="range" min="0" max="90" value="40" class="slider" id="modal-ltv-slider">
-                    <div class="sensitivity-info"><span id="modal-ltv-sensitivity">+0.00</span>% <span data-i18n="for 1% increase">voor 1% stijging</span></div>
+                    <div class="sensitivity-info"><span id="modal-ltv-sensitivity">+0.00</span><span>%</span> <span data-i18n="for 1% increase">voor 1% stijging</span></div>
                 </div>
 
                 <div class="modal-control-group dcf-per-type">
@@ -148,13 +149,13 @@
                 <div class="modal-control-group">
                     <label for="modal-opcost-slider"><span data-i18n="Op Cost">Op Kosten</span>: <span class="modal-value-container"><input type="text" id="modal-opcost-value" class="modal-value-input" value="23"><span class="modal-value-unit">%</span></span></label>
                     <input type="range" min="10" max="50" value="23" class="slider" id="modal-opcost-slider">
-                    <div class="sensitivity-info"><span id="modal-opcost-sensitivity">+0.00</span>% <span data-i18n="for 1% increase">voor 1% stijging</span></div>
+                    <div class="sensitivity-info"><span id="modal-opcost-sensitivity">+0.00</span><span>%</span> <span data-i18n="for 1% increase">voor 1% stijging</span></div>
                 </div>
 
                 <div class="modal-control-group dcf-per-type">
                     <label for="modal-period-slider"><span data-i18n="Period">Periode</span>: <span class="modal-value-container"><input type="text" id="modal-period-value" class="modal-value-input" value="15"><span class="modal-value-unit">yrs</span></span></label>
                     <input type="range" min="5" max="30" value="15" class="slider" id="modal-period-slider">
-                    <div class="sensitivity-info"><span id="modal-period-sensitivity">+0.00</span>% <span data-i18n="for +1 year">voor +1 jaar</span></div>
+                    <div class="sensitivity-info"><span id="modal-period-sensitivity">+0.00</span><span>%</span> <span data-i18n="for +1 year">voor +1 jaar</span></div>
                 </div>
 
                 <div class="modal-control-group">

@@ -159,13 +159,17 @@ function ensureLayers() {
 
 // samples[yearIndex][dotIndex] — the lines' dots one after another, in the same
 // order as the layers flattened, so a dot's place says which layer drew it.
+//
+// A year one of the lines has no value in has no dots at all: there is no
+// average there either, and the dots of the other lines would pass for it.
 function cloudSamples() {
   const sets = ensureLayers();
   const lines = cloudLines();
-  return years.map((_, y) => lines.flatMap((values, b) => sets[b].map(layer => {
-    const base = values ? values[y] : undefined;
-    return Number.isFinite(base) ? base + CLOUD_SCALE * layer.offsets[y] : NaN;
-  })));
+  return years.map((_, y) => {
+    const whole = lines.every(values => values && Number.isFinite(values[y]));
+    return lines.flatMap((values, b) => sets[b].map(layer =>
+      (whole ? values[y] + CLOUD_SCALE * layer.offsets[y] : NaN)));
+  });
 }
 
 function quantile(sorted, p) {
@@ -178,7 +182,6 @@ function quantile(sorted, p) {
 // Box statistics come from the same 50 cloud points, so the boxes describe the
 // dots the user just saw instead of a second, unrelated random draw.
 function stats(values) {
-  // A year one of the lines cannot be priced in contributes no dots to it.
   const s = values.filter(Number.isFinite).sort((a, b) => a - b);
   if (!s.length) return { min: null, q1: null, med: null, q3: null, max: null };
   return {
@@ -245,7 +248,10 @@ function yMax() {
   return Math.max(Y_MAX_BASE, Math.ceil(Math.max(...lineValues) * 1.15 / 2) * 2);
 }
 
-const fmt = v => `${Number(v).toFixed(2)}%`;
+// A figure of one year, rounded the way the Data tab rounds it: toFixed takes a
+// norm of 5.045 down, where the tab takes it up. A dash where the year has none.
+const fmt = v => (Number.isFinite(v) ? `${v.toLocaleString('en-GB',
+  { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%` : '—');
 
 const marker = (color, dashed) => dashed
   ? `<span style="display:inline-block;width:14px;border-top:2px dashed ${color};margin:0 8px 3px 0"></span>`
@@ -467,9 +473,8 @@ function buildOption() {
   const isBox = view === 'boxplot';
   const samples = cloudSamples();
 
-  // Box whiskers may run below 0%; the line view keeps the 0% floor. A year one
-  // of the cloud's lines cannot be priced in has no dot of its own there, so
-  // those are left out of the floor rather than making it nothing.
+  // Box whiskers may run below 0%; the line view keeps the 0% floor. A year
+  // without dots has no say in it.
   const drawn = samples.flat().filter(Number.isFinite);
   const yMin = isBox && drawn.length
     ? Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2)

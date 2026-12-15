@@ -11,7 +11,6 @@ import { CurveEditor } from './modules/curve-editor.js';
 import { initializeChart, updateChart, destroyChart, getView, setView,
          setCloudBases } from './modules/chart.js';
 import {
-  calculateIRR,
   calculateRequiredReturn,
   getParameterData,
   applyParameterChanges,
@@ -24,14 +23,9 @@ import {
   hideLoading,
   showCalculating,
   hideCalculating,
-  updateIRRDisplays,
 } from './modules/utils.js';
 import { StateManager } from './modules/state-manager.js';
-import {
-  initSensitivity,
-  calculateAllSensitivities,
-  calculateTVPSensitivity,
-} from './modules/sensitivity.js';
+import { initSensitivity, updateSensitivities } from './modules/sensitivity.js';
 import { initTabs, initializeTabNavigation } from './modules/tabs.js';
 import { initDcfModal, initializeModal, setupModalInputListeners } from './modules/dcf-modal.js';
 import {
@@ -68,14 +62,15 @@ const controls = {};
 let investorSettingsConfig = {};
 let investorTaxRates = {};
 
-// The sensitivity readouts read the same references and the active type.
-initSensitivity({ elements, controls, stateManager, investorType: activeType });
+// The sensitivity readouts are about the line in force: the active type, and
+// the settings and edits it is drawn with.
+initSensitivity({ elements, stateManager, investorType: activeType, settings: currentSettings });
 initTabs({ elements, controls, stateManager });
 initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData,
-                   applyTypeView, updateSensitivity: calculateTVPSensitivity });
+                   applyTypeView, updateSensitivity: updateSensitivities });
 initDcfModal({ elements, controls, stateManager, updateIRRData, updateRequiredReturnData,
-               updateTaxRegimeReadout, updateSensitivity: calculateTVPSensitivity,
-               refreshData: refreshDataTab, resetDcf: resetDcfPanel });
+               updateTaxRegimeReadout, updateSensitivity: updateSensitivities,
+               resetDcf: resetDcfPanel });
 
 // The Data tab's result rows are the chart's own: each type's return on the
 // settings and the edits in force, which is the line its tab draws, and the
@@ -138,21 +133,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     // the tab the page opens on. Nothing anywhere else: on a type's tab the
     // call leaves the cloud with the line in force.
     publishAverageCloud();
-    stateManager.baselineIrr = updateIRRDisplays(
-      stateManager.irrData,
-      stateManager.yearsData,
-      elements.latestYearIrr,
-      elements.fiveYearAvgIrr,
-    );
   }
 
   // Load initial parameter data
   if (elements.timeVariantParam) {
     await loadParameterData(elements.timeVariantParam.value);
   }
-
-  // Calculate initial sensitivities
-  calculateAllSensitivities();
 
   // Initialize tab navigation
   initializeTabNavigation();
@@ -218,8 +204,8 @@ function firstPaint() {
   const market = D.marketData();
   return {
     years: active.inputs.years,
-    irr: active.values.map(v => (Number.isFinite(v) ? v : 0)),
-    benchmark: benchmark.values.map(v => (Number.isFinite(v) ? v : 0)),
+    irr: active.values,
+    benchmark: benchmark.values,
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
@@ -289,26 +275,14 @@ async function resetDcfPanel() {
   await updateIRRData();
   await updateRequiredReturnData();
   await updateTaxRegimeReadout();
-  await calculateTVPSensitivity();
-  await refreshDataTab();
-}
-
-// The Data tab reads the chart's lines when it is shown (modules/tabs.js). With
-// the DCF panel open over it, which the keyboard can bring about, a setting
-// applied in the panel changes those lines while the tab is on screen, so the
-// tab is shown again.
-async function refreshDataTab() {
-  const tab = document.getElementById('data-sources');
-  if (!tab || tab.style.display !== 'block') return;
-  const { showDataPage } = await import('./modules/data-page.js');
-  await showDataPage();
+  updateSensitivities();
 }
 
 // Recalculate everything that depends on the investor type's settings.
 async function recalculateForInvestorType() {
   await updateIRRData();
   await updateTaxRegimeReadout();
-  await calculateTVPSensitivity();
+  updateSensitivities();
 }
 
 // Initialize chart type toggle
@@ -408,8 +382,6 @@ function getUIReferences() {
   elements.resetSliderParam = document.getElementById('reset-slider-param');
 
   // Results and charts
-  elements.latestYearIrr = document.getElementById('latest-year-irr');
-  elements.fiveYearAvgIrr = document.getElementById('five-year-avg-irr');
   elements.resetButton = document.getElementById('reset-defaults');
   elements.chartContainer = document.getElementById('returnChart');
 }
@@ -550,7 +522,7 @@ async function loadParameterData(paramType) {
 
       // The readout is this parameter's own, so it is worked out with it: left
       // for later, the one before stood beside the new parameter meanwhile.
-      await calculateTVPSensitivity();
+      updateSensitivities();
       return;
     }
 
@@ -568,8 +540,7 @@ async function loadParameterData(paramType) {
     controls.verticalSliders.setData(
       processedData.years, processedData.values, paramType, processedData.unit);
 
-    // Calculate TVP sensitivity
-    await calculateTVPSensitivity();
+    updateSensitivities();
   } catch (error) {
     console.error('Error loading parameter data:', error);
   } finally {
@@ -606,17 +577,13 @@ async function updateIRRData() {
     const { inputs, values } = irrCurve(settings, activeType());
 
     const data = {
-      irr_values: values.map(v => (Number.isFinite(v) ? v : 0)),
+      irr_values: values,
       years: inputs.years,
       modified_params: inputs.edited_params,
     };
 
     // Update state
     stateManager.updateIRRData(data);
-
-    // Update displays
-    stateManager.baselineIrr = updateIRRDisplays(
-      data.irr_values, data.years, elements.latestYearIrr, elements.fiveYearAvgIrr);
 
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
@@ -654,10 +621,15 @@ async function updateRequiredReturnData() {
     const data = await calculateRequiredReturn(beta, liqPremium, rfFollowsMortgage());
 
     // Store required return data
+    const drawn = stateManager.requiredReturnData;
     stateManager.requiredReturnData = data.required_return_values;
 
-    // Update chart
-    updateChart(stateManager.irrData, data.required_return_values);
+    // Update chart, unless this norm is the one in it. The return has just been
+    // drawn, and a second drawing cuts short the move of a line with a gap,
+    // which ECharts takes for changed every time.
+    if (data.required_return_values.some((value, i) => value !== drawn[i])) {
+      updateChart(stateManager.irrData, data.required_return_values);
+    }
   } catch (error) {
     console.error('Error updating required return data:', error);
   } finally {
@@ -731,10 +703,6 @@ async function applyParameterChangesNow() {
     // Update IRR data in state manager
     stateManager.updateIRRData(data);
 
-    // Update displays
-    stateManager.baselineIrr = updateIRRDisplays(
-      data.irr_values, data.years, elements.latestYearIrr, elements.fiveYearAvgIrr);
-
     // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData);
     publishAverageCloud();
@@ -743,8 +711,9 @@ async function applyParameterChangesNow() {
     // panel is on, so it is worked out again after an edit to that series.
     if (param === 'mortgage_rate') await updateRequiredReturnData();
 
-    // Update sensitivities
-    calculateTVPSensitivity();
+    updateSensitivities();
+    // So do the notes beside the type's settings, which are about the same line.
+    refreshInvestorPanel();
   } catch (error) {
     console.error('Error applying parameter changes:', error);
   } finally {
@@ -811,10 +780,6 @@ async function handleResetToDefaults() {
     stateManager.yearsData = data.years;
     stateManager.isFirstUpdate = true;
 
-    // Update displays
-    stateManager.baselineIrr = updateIRRDisplays(
-      data.irr_values, data.years, elements.latestYearIrr, elements.fiveYearAvgIrr);
-
     // Force complete chart redraw after reset
     destroyChart();
     initializeChart(elements.chartContainer, data.years, data.irr_values,
@@ -830,9 +795,6 @@ async function handleResetToDefaults() {
     if (elements.timeVariantParam) {
       await loadParameterData(elements.timeVariantParam.value);
     }
-
-    // Recalculate sensitivities
-    calculateAllSensitivities();
   } catch (error) {
     console.error('Error resetting to defaults:', error);
   } finally {

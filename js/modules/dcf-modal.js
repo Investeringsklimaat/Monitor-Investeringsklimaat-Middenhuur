@@ -7,6 +7,9 @@
 // once. Closing it any other way drops the draft: the chart is the one it was,
 // and the panel opens again on the settings in force.
 //
+// While it is open the panel has the keyboard: Tab goes round its own controls
+// and Escape closes it, after which the keyboard is back on its button.
+//
 // The page hands over what it shares with initDcfModal().
 
 import { hintUp } from './demo.js';
@@ -17,20 +20,18 @@ let stateManager = null;
 let updateIRRData = null;
 let updateRequiredReturnData = async () => {};
 let updateTaxRegimeReadout = null;
-let updateSensitivity = async () => {};
-let refreshData = async () => {};
+let updateSensitivity = () => {};
 let resetDcf = null;
 
 // The page's element and control references, its state manager, and the page
 // functions the panel calls: the recalculation of the return and of the norm,
-// the tax readout, the sensitivity readout above the editor, the Data tab read
-// again, and the panel's own settings back to the investor type's defaults.
+// the tax readout, the sensitivity readouts, and the panel's own settings back
+// to the investor type's defaults.
 export function initDcfModal(page) {
   ({ elements, controls, stateManager, updateIRRData, updateTaxRegimeReadout,
      resetDcf } = page);
   if (page.updateRequiredReturnData) updateRequiredReturnData = page.updateRequiredReturnData;
   if (page.updateSensitivity) updateSensitivity = page.updateSensitivity;
-  if (page.refreshData) refreshData = page.refreshData;
 }
 
 // Every slider the panel holds.
@@ -40,8 +41,132 @@ function panelSliders() {
     controls.betaSlider, controls.liqPremiumSlider].filter(Boolean);
 }
 
+const isOpen = () => elements.dcfModal.style.display === 'block';
+
+// The press that opens or closes the panel puts something else under the mouse,
+// the finger or the key, and the second half of a double press lands on that. For
+// this long, in milliseconds, it does nothing there. While the panel opens this
+// holds for every press on it (css/styles.css).
+const MOMENT = 400;
+let opening = null;
+
+// The click that opened the panel, as the browser counts the clicks made in one
+// place, for as long as the clicks go on counting from there.
+let openingClicks = 0;
+
+// The control of the panel the reader was last at. The panel itself has the
+// keyboard on opening, after Enter in a field, after a press beside the controls
+// and, in Safari, after a press on any but a text field. Tab goes on from here.
+let lastControl = null;
+
+// Whether the reader last used a key or the mouse. A control is marked as having
+// the keyboard only after a key; where the focus is moved from here, Safari does
+// not work that out by itself and is told.
+let byKeyboard = false;
+
+function openPanel(event) {
+  if (isOpen()) return;
+  openingClicks = event.detail;
+  lastControl = null;
+  elements.dcfModal.style.display = 'block';
+  elements.dcfModal.classList.add('opening');
+  clearTimeout(opening);
+  opening = setTimeout(() => {
+    opening = null;
+    elements.dcfModal.classList.remove('opening');
+  }, MOMENT);
+  elements.dcfModal.focus({ preventScroll: true });
+}
+
+function closePanel() {
+  elements.dcfModal.style.display = 'none';
+  elements.customizeDcfBtn.focus({ preventScroll: true, focusVisible: byKeyboard });
+}
+
+// The keyboard stays in the open panel: Tab goes round its controls, and focus
+// that gets out by another road is brought back. Every step of Tab is made here,
+// not only the one from the last control to the first: Safari's own passes over
+// sliders and buttons, and would leave the page after the last text field.
+function holdKeyboard() {
+  document.addEventListener('keydown', event => {
+    byKeyboard = true;
+    if (!isOpen() || event.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      discardDcfDraft();
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      const stops = [...elements.dcfModal.querySelectorAll('input:enabled, button:enabled')]
+        .filter(control => control.getClientRects().length);
+      const on = stops.indexOf(lastControl);
+      const next = stops[event.shiftKey ? (on > 0 ? on : stops.length) - 1 : (on + 1) % stops.length];
+      next.focus({ focusVisible: byKeyboard });
+      // Safari does not bring a control into sight by itself
+      next.scrollIntoView({ block: 'nearest' });
+      if (next.type === 'text') next.select();
+    } else {
+      scrollPanel(event);
+    }
+  });
+  document.addEventListener('focusin', event => {
+    if (!isOpen() || event.target === elements.dcfModal) return;
+    if (elements.dcfModal.contains(event.target)) lastControl = event.target;
+    else elements.dcfModal.focus({ preventScroll: true });
+  });
+  document.addEventListener('pointerdown', event => {
+    byKeyboard = false;
+    if (isOpen()) lastControl = event.target.closest('#dcf-modal input, #dcf-modal button') || lastControl;
+  });
+}
+
+// The keys that scroll, with the keyboard on the panel itself or on a button
+// under the part that scrolls: the browser would move the page behind the panel.
+function scrollPanel(event) {
+  const body = elements.dcfModal.querySelector('.modal-body');
+  if (body.contains(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+  const page = body.clientHeight * 0.9;
+  const by = {
+    ArrowUp: -40, ArrowDown: 40, PageUp: -page, PageDown: page,
+    Home: -body.scrollHeight, End: body.scrollHeight,
+    ' ': event.target === elements.dcfModal && (event.shiftKey ? -page : page),
+  }[event.key];
+  if (!by) return;
+  event.preventDefault();
+  const from = body.scrollTop;
+  body.scrollBy(0, by);
+  // In a very low window the panel scrolls around that part as well
+  if (body.scrollTop === from) body.parentElement.scrollBy(0, by);
+}
+
+// The second half of a double press that closes the panel lands on the page: on
+// what was under the panel or, made with a key, on the panel's button, which has
+// the keyboard again.
+function passOverSecondPress() {
+  let closing = null;
+  elements.dcfModal.addEventListener('click', event => {
+    if (!isOpen()) closing = event;
+  });
+  window.addEventListener('click', event => {
+    if (!closing || event.timeStamp - closing.timeStamp > MOMENT) return;
+    // A key's click counts no clicks (detail)
+    const second = closing.detail
+      ? event.detail && Math.hypot(event.clientX - closing.clientX, event.clientY - closing.clientY) < 30
+      : !event.detail && event.target === elements.customizeDcfBtn;
+    if (!second) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  // Enter held down goes on pressing too.
+  elements.customizeDcfBtn.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  });
+}
+
 // Close the panel without applying: every control back on the setting in force.
+// Closed first, so that a number still being typed is taken as a draft, which it
+// is as the keyboard leaves its field, before the drafts go.
 function discardDcfDraft() {
+  closePanel();
   panelSliders().forEach(slider => slider.revert());
   if (elements.useCpbExitCheckbox) {
     elements.useCpbExitCheckbox.checked = Boolean(stateManager.getDCFParams().useCpbExit);
@@ -49,24 +174,18 @@ function discardDcfDraft() {
   if (elements.rfFollowsMortgage) {
     elements.rfFollowsMortgage.checked = stateManager.rfFollowsMortgage !== false;
   }
-  if (elements.dcfModal) {
-    elements.dcfModal.style.display = 'none';
-  }
 }
 
 // Initialize modal functionality
 export function initializeModal() {
+  if (!elements.dcfModal || !elements.customizeDcfBtn) return;
+
   // Open modal
-  if (elements.customizeDcfBtn) {
-    elements.customizeDcfBtn.addEventListener('click', () => {
-      if (elements.dcfModal) {
-        elements.dcfModal.style.display = 'block';
-      }
-    });
-  }
-  
-  // Close modal: the cross, "Close", and a click outside the panel all drop
-  // what was not applied.
+  elements.customizeDcfBtn.addEventListener('click', openPanel);
+  holdKeyboard();
+
+  // Close modal: the cross, "Close", Escape, and a click outside the panel all
+  // drop what was not applied.
   if (elements.closeModal) {
     elements.closeModal.addEventListener('click', discardDcfDraft);
   }
@@ -87,9 +206,7 @@ export function initializeModal() {
   // Apply changes button: the whole draft goes in force together.
   if (elements.applyDcfChanges) {
     elements.applyDcfChanges.addEventListener('click', async () => {
-      if (elements.dcfModal) {
-        elements.dcfModal.style.display = 'none';
-      }
+      closePanel();
       panelSliders().forEach(slider => slider.commit());
 
       // Save DCF parameters to state manager
@@ -107,9 +224,8 @@ export function initializeModal() {
       await updateRequiredReturnData();
       // Box 3 is quoted at the current LTV, so the readout follows the slider.
       await updateTaxRegimeReadout();
-      // The readout above the editor is a return on these settings.
-      await updateSensitivity();
-      await refreshData();
+      // The sensitivities are about the return on these settings.
+      updateSensitivity();
     });
   }
   
@@ -119,19 +235,28 @@ export function initializeModal() {
   // is not a click outside, and neither is the tap that puts a phone hint away
   // (modules/demo.js), which on the dimmed page does only that. Any of them
   // would drop a draft the reader did not mean to drop.
+  //
+  // The click is listened for on the dimmed page itself: on a touch screen
+  // Safari makes no click of a tap on an element that does not ask for one.
   let pressedOutside = false;
   window.addEventListener('pointerdown', (event) => {
-    pressedOutside = event.target === elements.dcfModal && !hintUp();
+    pressedOutside = event.target === elements.dcfModal && !opening && !hintUp();
   }, true);
   window.addEventListener('pointerup', (event) => {
     if (event.target !== elements.dcfModal) pressedOutside = false;
   }, true);
-  window.addEventListener('click', (event) => {
-    if (event.target === elements.dcfModal && pressedOutside) {
-      discardDcfDraft();
-    }
+  // A slow double-click on the panel's button can end after the panel has come
+  // into view; its second click still counts as the second of the two (detail).
+  elements.dcfModal.addEventListener('click', (event) => {
+    openingClicks = openingClicks && event.detail === openingClicks + 1 ? event.detail : 0;
+    if (event.target === elements.dcfModal && pressedOutside && !openingClicks) discardDcfDraft();
     pressedOutside = false;
   });
+  // Nor does it select the word it lands on, or the one nearest to it.
+  elements.dcfModal.addEventListener('mousedown', (event) => {
+    if (opening || event.target === elements.dcfModal) event.preventDefault();
+  });
+  passOverSecondPress();
 }
 
 // Setup manual edit listeners for modal inputs
@@ -166,10 +291,11 @@ export function setupModalInputListeners() {
       slider.setDraft(clampedValue);
     });
 
-    // Handle Enter key
+    // Handle Enter key: out of the field, which takes the number, and no
+    // further than the panel
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
-        e.target.blur();
+        elements.dcfModal.focus({ preventScroll: true });
       }
     });
   });

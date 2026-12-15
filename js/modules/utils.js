@@ -23,56 +23,26 @@ export function hideCalculating() {
   document.body.classList.remove('calculating');
 }
 
-// Update DOM element with animation
-export function updateElement(element, value, unit = '') {
-  if (!element) return;
-
-  element.textContent = value + unit;
-  element.classList.add('value-changed');
-
-  setTimeout(() => {
-    element.classList.remove('value-changed');
-  }, 1500);
-}
-
-// Update IRR displays with animation
-export function updateIRRDisplays(irrValues, years, latestYearElement, avgYearElement) {
-  if (!irrValues || !years || irrValues.length === 0 || years.length === 0) {
-    console.error('Invalid IRR or years data');
-    return;
-  }
-
-  // Sort the data by year to ensure we're getting the latest
-  const combinedData = years.map((year, index) => ({
-    year: year,
-    irr: irrValues[index]
-  })).sort((a, b) => b.year - a.year); // Sort descending
-
-  // Get the latest year's IRR
-  const latestIrr = combinedData[0].irr;
-
-  // Calculate 5-year average IRR (or as many years as available up to 5)
-  let fiveYearSum = 0;
-  let count = 0;
-
-  for (let i = 0; i < Math.min(5, combinedData.length); i++) {
-    fiveYearSum += combinedData[i].irr;
-    count++;
-  }
-
-  const fiveYearAvg = count > 0 ? fiveYearSum / count : 0;
-
-  // Update the DOM elements
-  if (latestYearElement) {
-    updateElement(latestYearElement, latestIrr.toFixed(2), '%');
-  }
-
-  if (avgYearElement) {
-    updateElement(avgYearElement, fiveYearAvg.toFixed(2), '%');
-  }
-
-  // Return the average for sensitivity calculations
-  return fiveYearAvg;
+// A number as the reader typed it, or NaN where there is none.
+//
+// It is read the way the page's language writes one: in Dutch a point stands
+// between the thousands and a comma before the decimals, in English the other
+// way round. Where that gives no number, or one outside the range the field
+// holds, and the other way gives one inside it, the other way is what was
+// meant: "4.25" on the Dutch page is a rate, and so is "4.250".
+export function readNumber(text, language, min, max) {
+  const typed = (text.replace(/[\s€%]/g, '').replace('−', '-').match(/^[-+]?[\d.,]*\d/) || [''])[0];
+  const read = (thousands, decimal) => {
+    const parts = typed.match(new RegExp(
+      `^([-+]?)([1-9]\\d{0,2}(?:\\${thousands}\\d{3})+|\\d*)(?:\\${decimal}(\\d+))?$`));
+    if (!typed || !parts) return NaN;
+    const [, sign, whole, decimals = ''] = parts;
+    return Number(`${sign}${whole.split(thousands).join('')}.${decimals}0`);
+  };
+  const holds = value => value >= min && value <= max;
+  const own = language === 'en' ? read(',', '.') : read('.', ',');
+  const other = language === 'en' ? read('.', ',') : read(',', '.');
+  return Number.isNaN(own) || (!holds(own) && holds(other)) ? other : own;
 }
 
 // Watch an element's size and run something when it changes.

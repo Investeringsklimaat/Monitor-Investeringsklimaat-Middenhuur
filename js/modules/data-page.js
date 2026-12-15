@@ -62,13 +62,14 @@ function icCellClass(c) {
   return c.value === null || c.value === undefined ? 'ic-na' : (c.status ? `st-${c.status}` : '');
 }
 
-function renderInvestorTypes() {
-  if (!IC || !IC.rows) return '';
-  const types = IC.types;
-  const years = IC.years.map(y =>
-    `<option value="${y}"${y === IC.year ? ' selected' : ''}>${y}</option>`).join('');
+function typesNorm() {
   const norm = IC.rows.find(r => r.id === 'norm');
-  const normValue = norm ? norm.cells[types[0].id].value : null;
+  const value = norm ? norm.cells[IC.types[0].id].value : null;
+  return value === null ? '' : `${t('CAPM norm')} <b>${esc(icFmt({ decimals: 2 }, value))}%</b>`;
+}
+
+function typesTable() {
+  const types = IC.types;
   const head = `<tr><th class="dp-name"></th><th class="dp-unit"></th>${
     types.map(x => `<th>${esc(pick(x.label))}</th>`).join('')}</tr>`;
   const body = IC.groups.map(g => {
@@ -91,14 +92,30 @@ function renderInvestorTypes() {
     }).join('');
     return `<tr class="dp-group"><th colspan="${types.length + 2}">${esc(pick(g.label))}</th></tr>${trs}`;
   }).join('');
+  return `<table class="dp-table ic-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+
+function renderInvestorTypes() {
+  if (!IC || !IC.rows) return '';
+  const years = IC.years.map(y =>
+    `<option value="${y}"${y === IC.year ? ' selected' : ''}>${y}</option>`).join('');
   return `<section class="dp-section" id="dp-types">
     <h3>${t('Investor types')}
       <select class="ic-year" aria-label="${t('Year')}">${years}</select>
-      ${normValue !== null && normValue !== undefined
-    ? `<span class="ic-norm">${t('CAPM norm')} <b>${esc(icFmt({ decimals: 2 }, normValue))}%</b></span>`
-    : ''}</h3>
-    <div class="dp-table-wrap"><table class="dp-table ic-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+      <span class="ic-norm">${typesNorm()}</span></h3>
+    <div class="dp-table-wrap">${typesTable()}</div>
   </section>`;
+}
+
+// Another year: what it changes is drawn again round the selector, which stays
+// the one the reader has the keyboard on.
+function showYear(year) {
+  icYear = year;
+  IC = investorTypesPayload(icYear);
+  const section = document.getElementById('dp-types');
+  section.querySelector('.ic-norm').innerHTML = typesNorm();
+  section.querySelector('.dp-table-wrap').innerHTML = typesTable();
+  markSection();
 }
 
 function showIcTip(td, ev) {
@@ -259,11 +276,7 @@ function bind() {
     if (link) { e.preventDefault(); scrollToSection(link.dataset.section); }
   });
   root.addEventListener('change', e => {
-    if (e.target.matches('.ic-year')) {
-      icYear = Number(e.target.value);
-      IC = investorTypesPayload(icYear);
-      render();
-    }
+    if (e.target.matches('.ic-year')) showYear(Number(e.target.value));
   });
   root.addEventListener('mousemove', e => {
     const td = e.target.closest('td[data-series]');

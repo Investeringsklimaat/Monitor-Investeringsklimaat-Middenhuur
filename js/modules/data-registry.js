@@ -315,23 +315,22 @@ export function investorTypesPayload(year) {
       const now = cache.base[type][shown];
       const back = (cache.reset[`${type}:${row.effect_row}`] || {})[shown];
       if (now !== undefined && back !== undefined) {
-        row.cells[type].effect = round10(Number((now - back).toFixed(4)));
+        row.cells[type].effect = round10(now - back);
       }
     }
   }
 
-  // 4. Result: what the chart draws for the year. The effects above stay the
-  // ones between the types at their defaults, which is what they explain.
+  // 4. Result: what the chart draws for the year, as it has it: rounded here as
+  // well as where it is shown, a figure can end a hundredth off the chart's. The
+  // effects above stay the ones between the types at their defaults, which is
+  // what they explain.
   const standing = Object.fromEntries(TYPES.map(type =>
     [type, (live && live.returns ? live.returns(type) : null) || cache.base[type]]));
-  add('result', 'irr', { en: 'IRR', nl: 'IRR' }, '%', 2,
-    per(t => cell(standing[t][shown] === undefined ? null
-      : Number(standing[t][shown].toFixed(4)))));
+  add('result', 'irr', { en: 'IRR', nl: 'IRR' }, '%', 2, per(t => cell(standing[t][shown])));
   const published = D.marketData()[shown];
   const drawn = live && live.norm ? (live.norm() || {})[shown] : undefined;
   const norm = Number.isFinite(drawn) ? drawn : (published ? published.required_return : null);
-  add('result', 'norm', { en: 'CAPM norm', nl: 'CAPM-norm' }, '%', 2,
-    per(() => cell(norm === null || norm === undefined ? null : Number(norm.toFixed(4)))));
+  add('result', 'norm', { en: 'CAPM norm', nl: 'CAPM-norm' }, '%', 2, per(() => cell(norm)));
   for (const row of rows.slice(-2)) {
     const values = TYPES.map(type => row.cells[type].value);
     row.differs = !values.every(v => same(v, values[0]));

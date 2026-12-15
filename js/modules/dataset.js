@@ -532,6 +532,19 @@ export function engineInputs(type, edits, rows = null) {
 }
 
 /**
+ * One year's value of a parameter raised by a share of itself, in the numbers
+ * engineInputs() gave. It asks what a higher value would do and is no edit, so
+ * the range an edit is held to does not stop it.
+ */
+export function raiseInput(inputs, param, year, share) {
+  const inflation = param === 'cpb_inflation';
+  const values = inflation ? inputs.cpb : inputs.rows[year];
+  const key = inflation ? year : Object.keys(ENGINE_COLUMNS)
+    .find(name => ENGINE_COLUMNS[name] === PARAMS[param].source_column);
+  if (Number.isFinite(values[key])) values[key] += Math.abs(values[key]) * share;
+}
+
+/**
  * {purchase year: the rate that purchase pays on its loan, in %}, for the norm
  * that follows the loan.
  */
