@@ -395,10 +395,12 @@ export const VISIBLE_TYPES = ['institutional', 'private', 'foreign'];
 
 // The average of the three types, as a type of its own: it has no tax regime
 // and no settings of its own, and its return is the mean of the three. Its tab
-// comes after the three, and the page opens on the default type, not on it.
+// comes first and is the one the page opens on. DEFAULT_INVESTOR_TYPE above is
+// untouched by that: it is still the settings every type falls back on and the
+// dashed reference an edited line is read against.
 export const AVERAGE_TYPE = 'average';
 export const AVERAGE_OF = ['institutional', 'private', 'foreign'];
-export const OPENING_TYPE = DEFAULT_INVESTOR_TYPE;
+export const OPENING_TYPE = AVERAGE_TYPE;
 
 export const TYPE_LABELS = {
   institutional: { en: 'Institutional', nl: 'Institutioneel' },

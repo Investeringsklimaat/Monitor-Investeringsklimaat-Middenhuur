@@ -33,9 +33,10 @@ their average, on two tabs:
 
 - **Historie / Main analysis** — the expected return per purchase year with its
   spread of individual investors, the CAPM norm, and the reference line of the
-  default type. The page opens on **Institutioneel / Institutional**; a fourth
-  button after the three, **Gemiddeld / Average**, draws the average of the three
-  against the CAPM norm, with the three types' dots together around it. A box
+  default type. The page opens on **Gemiddeld\* / Average\***, the first of the
+  four buttons, which draws the unweighted average of the three types against the
+  CAPM norm, with the three types' dots together around it; the asterisk points at
+  the note that a weighting is still to come. The three types follow it. A box
   plot in place of the dots, the quick DCF panel, and the per-year editor above
   the chart, where the mortgage rate, the rent, inflation, the transaction price
   and the transfer tax can be moved year by year and the chart follows.

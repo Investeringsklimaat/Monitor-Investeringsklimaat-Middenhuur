@@ -31,8 +31,9 @@ export function initInvestorType(page) {
 // differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js). Everything else
 // stays where the user left it.
 
-// The type in force. The page opens on the default type, and one of the four
-// tabs is always in force: clicking the one already open does nothing, so there
+// The type in force. The page opens on the average (OPENING_TYPE, which is not
+// DEFAULT_INVESTOR_TYPE: that one is still the settings every type falls back
+// on and the dashed reference), and one of the four tabs is always in force: clicking the one already open does nothing, so there
 // is no state in which no type is chosen.
 let activeInvestorType = D.OPENING_TYPE;
 
@@ -128,7 +129,7 @@ export async function updateTaxRegimeReadout() {
   // unknown; initializeInvestorPresets() renders the readout once it is.
   if (!controls.ltvSlider) return;
   const ltv = controls.ltvSlider.getValue() / 100;
-  // The average has no regime of its own; the readout names the three it covers.
+  // The average has no regime of its own; the readout carries its note instead.
   if (activeInvestorType === D.AVERAGE_TYPE) {
     renderAverageReadout();
     return;
@@ -137,13 +138,12 @@ export async function updateTaxRegimeReadout() {
   renderTaxRegimeReadout(data, ltv);
 }
 
-// The three types the average covers, named in the language in force.
+// What the average is, in place of a tax regime it does not have: the note the
+// asterisk on its tab points at.
 function renderAverageReadout() {
   const readout = document.getElementById('investor-regime-readout');
   if (!readout) return;
-  const lang = i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl';
-  const names = D.AVERAGE_OF.map(type => (D.TYPE_LABELS[type] || {})[lang] || type);
-  readout.textContent = `${i18n.t('Average of')} ${names.join(' · ')}`;
+  readout.textContent = i18n.t('Average note');
   readout.classList.add('has-regime');
 }
 

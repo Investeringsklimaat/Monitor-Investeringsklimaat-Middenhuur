@@ -108,6 +108,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (elements.chartContainer && stateManager.yearsData.length > 0) {
     initializeChart(elements.chartContainer, stateManager.yearsData, stateManager.irrData,
       stateManager.requiredReturnData, stateManager.benchmarkIrrData);
+    // The three lines the average's tab draws its cloud around, since that is
+    // the tab the page opens on. Nothing anywhere else: on a type's tab the
+    // call leaves the cloud with the line in force.
+    publishAverageCloud();
     stateManager.baselineIrr = updateIRRDisplays(
       stateManager.irrData,
       stateManager.yearsData,
