@@ -333,7 +333,9 @@ export class CurveEditor {
       const i = this.hit(e.offsetX, e.offsetY);
       if (i < 0) return;
       this.frozenRange = this.range();
-      this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY] };
+      const by = e.event || {};
+      this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY],
+        byMouse: !(by.zrByTouch || by.touches || (by.pointerType && by.pointerType !== 'mouse')) };
     });
 
     zr.on('mousemove', e => {
@@ -341,9 +343,6 @@ export class CurveEditor {
         zr.setCursorStyle(this.hit(e.offsetX, e.offsetY) >= 0 ? 'ns-resize' : 'default');
         return;
       }
-      // The button came up where the page could not see it (a menu, another
-      // window): the mouse is back with no button down, and the drag is over.
-      if (e.event && e.event.buttons === 0 && !e.event.touches) { end(); return; }
       const p = this.fromPixel(e.offsetX, Math.max(this.chart.convertToPixel('grid', [0, this.frozenRange.hi])[1],
         Math.min(this.chart.convertToPixel('grid', [0, this.frozenRange.lo])[1], e.offsetY)));
       if (!p) return;
@@ -378,6 +377,15 @@ export class CurveEditor {
     };
     zr.on('mouseup', end);
     zr.on('globalout', end);
+    // A mouse button that came up where the page could not see it (a menu,
+    // another window) brings no mouseup: the mouse's next move with no button
+    // down ends the drag. Asked of the page's own event, anywhere on the page,
+    // because what zrender hands on of a move outside the chart carries no
+    // buttons; and only for a drag a mouse began, so that no mouse event a
+    // browser makes up beside a touch can end a finger's drag.
+    document.addEventListener('mousemove', event => {
+      if (this.drag && this.drag.byMouse && event.buttons === 0) end();
+    }, true);
     // A touch the browser takes away never comes up: without this the editor
     // would go on drawing from where that drag stopped at the next touch.
     this.chart.getDom().addEventListener('touchcancel', end);
