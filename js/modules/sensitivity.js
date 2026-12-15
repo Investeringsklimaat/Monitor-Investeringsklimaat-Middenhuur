@@ -7,7 +7,6 @@
 
 import { calculateIRR, applyParameterChanges } from './api.js';
 import { showLoading, hideLoading } from './utils.js';
-import { updateChart } from './chart.js';
 
 let elements = null;
 let controls = null;
@@ -99,8 +98,13 @@ export async function calculateAllSensitivities() {
   await calculateParameterSensitivity('period', 1);
 }
 
+// The readout answers for the settings as they stood when it was asked. A later
+// question overtakes an earlier one, whose answer is then dropped.
+let tvpRequest = 0;
+
 // Calculate TVP sensitivity
 export async function calculateTVPSensitivity() {
+  const request = ++tvpRequest;
   showLoading();
 
   try {
@@ -138,6 +142,7 @@ export async function calculateTVPSensitivity() {
       false
     );
 
+    if (request !== tvpRequest) return;
     if (originalData.error) {
       console.error('Error:', originalData.error);
       return;
@@ -176,6 +181,7 @@ export async function calculateTVPSensitivity() {
       false
     );
 
+    if (request !== tvpRequest) return;
     if (increasedData.error) {
       console.error('Error:', increasedData.error);
       return;
@@ -192,12 +198,9 @@ export async function calculateTVPSensitivity() {
       avgSensitivity = (increasedIrr - originalIrr) / originalIrr * 100;
     }
 
-    // Update display
+    // Update display. The chart is left alone: both calculations above were
+    // questions, and nothing they answered is drawn.
     updateTVPSensitivityDisplay(avgSensitivity);
-
-    // Restore original state
-    stateManager.irrData = originalData.irr_values;
-    updateChart(originalData.irr_values, originalData.required_return_values || stateManager.requiredReturnData);
   } catch (error) {
     console.error('Error calculating TVP sensitivity:', error);
   } finally {

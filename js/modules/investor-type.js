@@ -4,7 +4,7 @@
 // Moved out of main.js as it was; the page hands over what it shares with
 // initInvestorType().
 
-import { getTaxRegime } from './api.js';
+import { getTaxRegime, setTypeSettings } from './api.js';
 import * as D from './dataset.js';
 import { showInvestorPanel } from './investor-panel.js';
 import i18n from '../i18n.js';
@@ -24,12 +24,50 @@ export function initInvestorType(page) {
   ({ controls, stateManager, updateIRRData, updateRequiredReturnData } = page);
   if (page.updateSensitivity) updateSensitivity = page.updateSensitivity;
   if (page.applyTypeView) applyTypeView = page.applyTypeView;
+  // The average is worked out from each type's settings as they stand.
+  setTypeSettings(typeSettings);
 }
 
 // Investor-type buttons select a TAX REGIME (data/taxes.json) together with that
-// type's default LTV, mortgage spread and period — the only DCF settings that
-// differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js). Everything else
-// stays where the user left it.
+// type's own LTV, mortgage spread and period — the only DCF settings that
+// differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js gives where each
+// starts). Everything else stays where the user left it, and so do these three
+// for each type: a type that is left keeps them, and has them again when the
+// reader comes back to it.
+
+// Per type, the three settings as they stood when the reader left it. A type
+// with no entry is on its defaults. The type in force is not read from here:
+// its settings are the ones the controls hold.
+const heldSettings = {};
+
+// The three settings the controls hold, which are the type in force's own.
+function settingsInForce() {
+  return {
+    ltv: controls.ltvSlider.getValue() / 100,
+    period: controls.periodSlider.getValue(),
+    mortgage_spread: stateManager.getDCFParams().mortgageSpread,
+  };
+}
+
+// A type's own three settings as they stand now (decimals, as the data gives
+// the defaults).
+export function typeSettings(type) {
+  if (type && type === activeInvestorType && type !== D.AVERAGE_TYPE
+      && controls && controls.ltvSlider && controls.periodSlider) {
+    return settingsInForce();
+  }
+  return heldSettings[type] || investorDcfSettings(type);
+}
+
+// A type back on its defaults the next time it is opened; every type when none
+// is named.
+export function forgetTypeSettings(type = null) {
+  if (type) {
+    delete heldSettings[type];
+    return;
+  }
+  Object.keys(heldSettings).forEach(key => { delete heldSettings[key]; });
+}
 
 // The type in force. The page opens on the average (OPENING_TYPE, which is not
 // DEFAULT_INVESTOR_TYPE: that one is still the settings every type falls back
@@ -61,11 +99,17 @@ export function initializeInvestorPresets() {
       // settings and taxes — the jump the reader saw on clicking a tab twice.
       if (!type || type === activeInvestorType) return;
 
+      // The type being left keeps its own settings. The average has none.
+      if (activeInvestorType !== D.AVERAGE_TYPE) {
+        heldSettings[activeInvestorType] = settingsInForce();
+      }
+
       activeInvestorType = type;
       buttons.forEach(btn => btn.classList.toggle('active', btn === button));
 
-      // The type's own default DCF settings come with it.
-      applyInvestorDefaults(type);
+      // The type's own DCF settings come with it: as the reader left them, or
+      // its defaults the first time.
+      applyInvestorSettings(type, heldSettings[type]);
       applyTypeView(type);
       showInvestorPanel(activeInvestorType);
 
@@ -99,11 +143,16 @@ function investorDcfSettings(type) {
   return D.investorDcfSettings(type);
 }
 
-// Set LTV, mortgage spread and period to the type's defaults. The spread is read
-// from the state manager by every calculation, so it is set there as well as on
-// the slider.
+// Set LTV, mortgage spread and period to the type's defaults.
 export function applyInvestorDefaults(type) {
-  const settings = investorDcfSettings(type);
+  applyInvestorSettings(type, investorDcfSettings(type));
+}
+
+// Set LTV, mortgage spread and period to the settings given, the type's
+// defaults when none are. The spread is read from the state manager by every
+// calculation, so it is set there as well as on the slider.
+function applyInvestorSettings(type, own = null) {
+  const settings = own || investorDcfSettings(type);
   if (!settings) return;
 
   const toPercent = value => Math.round(value * 10000) / 100;

@@ -70,6 +70,15 @@ function irrPayload(years, values) {
   };
 }
 
+// Each type's own loan share, holding period and rate spread as they stand:
+// the page hands over where to read them (modules/investor-type.js keeps them),
+// and until it does they are the type's defaults.
+let ownSettings = type => D.investorDcfSettings(type);
+
+export function setTypeSettings(read) {
+  ownSettings = read || (type => D.investorDcfSettings(type));
+}
+
 /** The return per entry year for one set of settings. */
 export function irrCurve(settings, investorType, held = edits) {
   if (investorType === D.AVERAGE_TYPE) return averageCurve(settings, held);
@@ -83,9 +92,11 @@ export function irrCurve(settings, investorType, held = edits) {
  *
  * Equal weights: the plain mean of the three lines. Each type keeps its own
  * loan share, rate spread and holding period — the three settings the panel
- * leaves out on the average's tab — and takes the settings the reader shares
- * between the types (operating costs, the rent spread, the long-term inflation,
- * the exit basis) and the per-year edits as they stand now.
+ * leaves out on the average's tab — as the reader left them on that type's own
+ * tab, and takes the settings the reader shares between the types (operating
+ * costs, the rent spread, the long-term inflation, the exit basis) and the
+ * per-year edits as they stand now. So the line is always the mean of the three
+ * lines the type tabs draw.
  *
  * A year one of the three cannot be priced in has no average. `legs` carries
  * the three lines themselves, which the average's tab draws its dot cloud
@@ -93,7 +104,7 @@ export function irrCurve(settings, investorType, held = edits) {
  */
 export function averageCurve(settings, held = edits) {
   const legs = D.AVERAGE_OF.map(type => {
-    const own = D.investorDcfSettings(type);
+    const own = ownSettings(type);
     const per = { ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread };
     const inputs = D.engineInputs(type, held);
     return { inputs, values: engine.curve(inputs, { ...settings, ...per }) };

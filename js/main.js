@@ -1,8 +1,9 @@
 // main.js - Application entry point
 //
 // The page reads the published data once (modules/dataset.js), works out the
-// first chart from it, and from then on recalculates in this browser with every
-// move of a slider or a handle. There is nothing behind the page.
+// first chart from it, and from then on recalculates in this browser: with
+// every edit in the per-year editor, and when the settings of the DCF panel or
+// of an investor type are applied. There is nothing behind the page.
 
 import { defaultValues } from './modules/parameters.js';
 import { ParameterSlider } from './modules/sliders.js';
@@ -19,7 +20,6 @@ import {
   averageCurve,
 } from './modules/api.js';
 import {
-  debounce,
   showLoading,
   hideLoading,
   showCalculating,
@@ -41,6 +41,8 @@ import {
   initializeInvestorPresets,
   applyInvestorDefaults,
   updateTaxRegimeReadout,
+  typeSettings,
+  forgetTypeSettings,
 } from './modules/investor-type.js';
 import {
   initInvestorPanel,
@@ -48,6 +50,7 @@ import {
   refreshInvestorPanel,
 } from './modules/investor-panel.js';
 import * as D from './modules/dataset.js';
+import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
 import { initDemo } from './modules/demo.js';
 
@@ -70,8 +73,31 @@ initSensitivity({ elements, controls, stateManager, investorType: activeType });
 initTabs({ elements, controls, stateManager });
 initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData,
                    applyTypeView, updateSensitivity: calculateTVPSensitivity });
-initDcfModal({ elements, controls, stateManager, updateIRRData, updateTaxRegimeReadout,
-               resetDcf: resetDcfPanel });
+initDcfModal({ elements, controls, stateManager, updateIRRData, updateRequiredReturnData,
+               updateTaxRegimeReadout, updateSensitivity: calculateTVPSensitivity,
+               refreshData: refreshDataTab, resetDcf: resetDcfPanel });
+
+// The Data tab's result rows are the chart's own: each type's return on the
+// settings and the edits in force, which is the line its tab draws, and the
+// norm as it is drawn.
+setLiveResults({
+  returns: type => {
+    const own = typeSettings(type);
+    const { inputs, values } = irrCurve({ ...currentSettings(), ltv: own.ltv,
+      period: own.period, mortgageSpread: own.mortgage_spread }, type);
+    const byYear = {};
+    inputs.years.forEach((year, i) => { if (Number.isFinite(values[i])) byYear[year] = values[i]; });
+    return byYear;
+  },
+  norm: () => {
+    const byYear = {};
+    stateManager.yearsData.forEach((year, i) => {
+      const value = stateManager.requiredReturnData[i];
+      if (Number.isFinite(value) && value !== 0) byYear[year] = value;
+    });
+    return byYear;
+  },
+});
 
 // Initialize application
 document.addEventListener('DOMContentLoaded', async () => {
@@ -157,8 +183,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       };
     },
     setLtv: percent => controls.ltvSlider && controls.ltvSlider.setValue(percent),
-    setMortgageSpread: percent => controls.mortgageSpreadSlider
-      && controls.mortgageSpreadSlider.setValue(percent),
+    // The spread is read from the state manager by every calculation, so it
+    // is set there as well as on the slider, the way the type's own default is.
+    setMortgageSpread: percent => {
+      if (!controls.mortgageSpreadSlider) return;
+      controls.mortgageSpreadSlider.setValue(percent);
+      const dcf = stateManager.getDCFParams();
+      stateManager.setDCFParams(dcf.rentSpread, dcf.longtermInflation,
+        controls.mortgageSpreadSlider.getValue() / 100, dcf.useCpbExit);
+    },
     setOpCost: percent => controls.opcostSlider && controls.opcostSlider.setValue(percent),
     setPeriod: years => controls.periodSlider && controls.periodSlider.setValue(years),
     recalculate: recalculateForInvestorType,
@@ -248,17 +281,34 @@ async function resetDcfPanel() {
   // The state manager holds what every calculation reads, so it is put back
   // first and the type's own spread lands on top of it.
   stateManager.resetDCFParams();
+  // On a type's tab its own three settings go back to its defaults; on the
+  // average's tab, which is made of all three types, all three do.
+  forgetTypeSettings(activeType() === D.AVERAGE_TYPE ? null : activeType());
   applyInvestorDefaults(activeType());
 
   await updateIRRData();
   await updateRequiredReturnData();
   await updateTaxRegimeReadout();
+  await calculateTVPSensitivity();
+  await refreshDataTab();
+}
+
+// The Data tab reads the chart's lines when it is shown (modules/tabs.js). With
+// the DCF panel open over it, which the keyboard can bring about, a setting
+// applied in the panel changes those lines while the tab is on screen, so the
+// tab is shown again.
+async function refreshDataTab() {
+  const tab = document.getElementById('data-sources');
+  if (!tab || tab.style.display !== 'block') return;
+  const { showDataPage } = await import('./modules/data-page.js');
+  await showDataPage();
 }
 
 // Recalculate everything that depends on the investor type's settings.
 async function recalculateForInvestorType() {
   await updateIRRData();
   await updateTaxRegimeReadout();
+  await calculateTVPSensitivity();
 }
 
 // Initialize chart type toggle
@@ -409,34 +459,45 @@ function initializeControls() {
     );
   }
 
-  // Setup required return sliders
+  // Setup required return sliders. Like the rest of the panel they, and the
+  // switch under them, are applied with "Apply Changes": until then the norm
+  // stays the one drawn.
   if (elements.betaSlider) {
     controls.betaSlider = new ParameterSlider(
-      elements.betaSlider, elements.betaValue, '', 0.63,
-      debounce(() => updateRequiredReturnData(), 300),
+      elements.betaSlider, elements.betaValue, '', 0.63, null,
       { scaleFactor: 100, decimals: 2 },
     );
   }
 
   if (elements.liqPremiumSlider) {
     controls.liqPremiumSlider = new ParameterSlider(
-      elements.liqPremiumSlider, elements.liqPremiumValue, '', 0.25,
-      debounce(() => updateRequiredReturnData(), 300),
+      elements.liqPremiumSlider, elements.liqPremiumValue, '', 0.25, null,
       { scaleFactor: 100, decimals: 2 },
     );
   }
 
-  // The switch under the CAPM sliders acts the way they do: the norm is drawn
-  // again at once, without waiting for Apply Changes.
+  // The panel's two switches show what is in force from the start, as the
+  // sliders do. A page the browser rebuilds from its history can hand them
+  // back as the reader last left them, while the page calculates on the
+  // defaults; an Apply with nothing touched would then put them in force.
+  if (elements.useCpbExitCheckbox) {
+    elements.useCpbExitCheckbox.checked = Boolean(stateManager.getDCFParams().useCpbExit);
+  }
   if (elements.rfFollowsMortgage) {
-    elements.rfFollowsMortgage.addEventListener('change', () => updateRequiredReturnData());
+    elements.rfFollowsMortgage.checked = stateManager.rfFollowsMortgage !== false;
+  }
+  // The same for the select behind the parameter tabs: it starts on the tab
+  // marked as open, or the editor would hold one parameter under another's tab.
+  const openTab = document.querySelector('.tv-tab[aria-selected="true"]');
+  if (openTab && elements.timeVariantParam) {
+    elements.timeVariantParam.value = openTab.dataset.param;
   }
 
   // Per-year values of the selected parameter, edited on a line chart. It
   // keeps the sliders' interface, so every edit takes the same path.
   controls.verticalSliders = new CurveEditor(
     elements.verticalSlidersContainer,
-    debounce(() => applyParameterChangesRealtime(), 120),
+    editorChanged,
     () => stateManager.originalParamData.values,
   );
 
@@ -487,9 +548,9 @@ async function loadParameterData(paramType) {
       controls.verticalSliders.setData(
         paramState.years, paramState.values, paramType, paramState.unit);
 
-      // Calculate TVP sensitivity with the loaded parameter
-      setTimeout(() => calculateTVPSensitivity(), 500);
-      hideLoading();
+      // The readout is this parameter's own, so it is worked out with it: left
+      // for later, the one before stood beside the new parameter meanwhile.
+      await calculateTVPSensitivity();
       return;
     }
 
@@ -508,7 +569,7 @@ async function loadParameterData(paramType) {
       processedData.years, processedData.values, paramType, processedData.unit);
 
     // Calculate TVP sensitivity
-    setTimeout(() => calculateTVPSensitivity(), 500);
+    await calculateTVPSensitivity();
   } catch (error) {
     console.error('Error loading parameter data:', error);
   } finally {
@@ -517,9 +578,10 @@ async function loadParameterData(paramType) {
 }
 
 // Whether the risk-free rate is set to follow the mortgage rate (the switch in
-// the CAPM Norm section of the panel). On unless the reader says otherwise.
+// the CAPM Norm section of the panel). On unless the reader says otherwise, and
+// read as it was last applied, not as the open panel happens to show it.
 function rfFollowsMortgage() {
-  return elements.rfFollowsMortgage ? elements.rfFollowsMortgage.checked : true;
+  return stateManager.rfFollowsMortgage !== false;
 }
 
 // The settings the sliders and the state manager hold right now.
@@ -607,6 +669,29 @@ async function updateRequiredReturnData() {
 // the chart ends on.
 let editInFlight = null;
 let editAgain = false;
+
+// An edit from the editor. A drag sends one with every move, so those wait for
+// the hand to rest. A finished edit (a typed value, the end of a drag, a point
+// put back) is applied at once: a press on another tab straight after it then
+// finds the edit in force, where a wait would let the Data tab read the lines
+// from before it, or a switch of parameter leave it behind. The end of a drag
+// whose last move has been applied already leaves nothing to apply.
+let editTimer = null;
+
+function editorChanged(values, finished = false) {
+  const waiting = editTimer !== null;
+  clearTimeout(editTimer);
+  editTimer = null;
+  if (finished === 'drag' && !waiting) return;
+  if (finished) {
+    applyParameterChangesRealtime();
+    return;
+  }
+  editTimer = setTimeout(() => {
+    editTimer = null;
+    applyParameterChangesRealtime();
+  }, 120);
+}
 
 async function applyParameterChangesRealtime() {
   if (editInFlight) { editAgain = true; return editInFlight; }
@@ -713,7 +798,9 @@ async function handleResetToDefaults() {
     stateManager.resetAll();
     stateManager.clearParameterStates();
 
-    // The active type's own defaults (after resetAll, which resets the spread)
+    // Every type back on its own defaults, the ones not on screen included, and
+    // the active type's on the controls (after resetAll, which resets the spread)
+    forgetTypeSettings();
     applyInvestorDefaults(activeType());
 
     const data = await apiResetToDefaults(activeType());

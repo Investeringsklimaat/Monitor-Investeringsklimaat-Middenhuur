@@ -245,7 +245,11 @@ export class CurveEditor {
         if (Math.abs(next - this.values[i]) < s.round / 2) { this.updateInputs(true); return; }
         this.values[i] = next;
         this.draw();
-        this.changed();
+        // The field still has the keyboard, so draw() leaves its text alone;
+        // it has to show the value the curve took, rounded and within range,
+        // not what was typed.
+        this.updateInputs(true);
+        this.changed(true);
       };
       input.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); apply(); input.select(); }
@@ -315,8 +319,11 @@ export class CurveEditor {
     this.values[i] = this.clampRound(v);
   }
 
-  changed() {
-    if (this.onValueChange) this.onValueChange(this.getValues());
+  // finished: false for one more move of a drag still going on, true for an
+  // edit that is finished (a typed value, a point put back), 'drag' for the
+  // end of a drag, whose last move may be in force already.
+  changed(finished = false) {
+    if (this.onValueChange) this.onValueChange(this.getValues(), finished);
   }
 
   bind() {
@@ -334,6 +341,9 @@ export class CurveEditor {
         zr.setCursorStyle(this.hit(e.offsetX, e.offsetY) >= 0 ? 'ns-resize' : 'default');
         return;
       }
+      // The button came up where the page could not see it (a menu, another
+      // window): the mouse is back with no button down, and the drag is over.
+      if (e.event && e.event.buttons === 0 && !e.event.touches) { end(); return; }
       const p = this.fromPixel(e.offsetX, Math.max(this.chart.convertToPixel('grid', [0, this.frozenRange.hi])[1],
         Math.min(this.chart.convertToPixel('grid', [0, this.frozenRange.lo])[1], e.offsetY)));
       if (!p) return;
@@ -358,22 +368,26 @@ export class CurveEditor {
 
     const end = () => {
       if (!this.drag) return;
-      const { last } = this.drag;
+      const { last, moved } = this.drag;
       this.drag = null;
       this.frozenRange = null;
       this.draw();
+      if (moved) this.changed('drag');
       if (this.inputs[last]) this.inputs[last].classList.add('flash');
       setTimeout(() => this.inputs[last] && this.inputs[last].classList.remove('flash'), 400);
     };
     zr.on('mouseup', end);
     zr.on('globalout', end);
+    // A touch the browser takes away never comes up: without this the editor
+    // would go on drawing from where that drag stopped at the next touch.
+    this.chart.getDom().addEventListener('touchcancel', end);
 
     zr.on('dblclick', e => {
       const i = this.hit(e.offsetX, e.offsetY);
       if (i < 0 || !this.edited(i)) return;
       this.values[i] = this.original()[i];
       this.draw();
-      this.changed();
+      this.changed(true);
     });
   }
 }

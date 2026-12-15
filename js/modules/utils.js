@@ -3,19 +3,6 @@
 // Text made safe to put into HTML: & < > " escaped, null and undefined as ''.
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Debounce function to limit API calls
-export function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
-}
-
 // Show loading indicator
 export function showLoading() {
   document.body.classList.add('loading');

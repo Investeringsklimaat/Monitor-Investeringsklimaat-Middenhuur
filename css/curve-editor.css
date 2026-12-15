@@ -31,9 +31,12 @@
 .tv-sub { padding: 8px 0 0; font-size: 11.5px; }
 .tv-sub .tvp-sensitivity { margin: 0; }
 
-/* The editor scrolls sideways on a narrow screen rather than squeezing 17 years */
+/* The editor scrolls sideways on a narrow screen rather than squeezing 17 years.
+   The width it needs is asked of what is inside the scrolling box, not of the
+   box itself, which would push the whole page out sideways with it. */
 #vertical-sliders-container { overflow-x: auto; }
-.curve-editor { position: relative; min-width: 760px; }
+.curve-editor { position: relative; }
+.curve-editor-chart, .curve-editor-values { min-width: 760px; }
 .curve-editor-chart {
     width: 100%;
     height: 120px;
@@ -70,6 +73,6 @@
 .curve-editor-year { font-size: 9.5px; color: #9a9a9a; }
 @media (max-width: 700px) {
     .tv-editor { padding: 0 10px 6px; }
-    .tv-actions { width: 100%; padding-bottom: 8px; }
+    .tv-actions { width: 100%; padding-bottom: 8px; flex-wrap: wrap; }
     .tv-actions .tv-btn { flex: 1; }
 }

@@ -1,4 +1,10 @@
-// sliders.js - Handles all slider functionality
+// sliders.js - A slider with its number beside it.
+//
+// A slider holds two values. The one in force is what the page calculates
+// with: getValue() answers with it and setValue() sets it. The other is where
+// the reader has moved the slider, or typed its number, without applying it
+// yet: the draft, which is all that moving and typing change. commit() puts the
+// draft in force; revert() puts the slider back on the value in force.
 export class ParameterSlider {
   constructor(element, valueDisplay, unit, initialValue, onChange, options = {}) {
     this.element = element;
@@ -14,9 +20,9 @@ export class ParameterSlider {
     // Set initial value
     this.setValue(initialValue);
 
-    // Add event listener
+    // Moving the slider drafts a value; nothing is in force until commit().
     this.element.addEventListener('input', () => {
-      const value = this.getValue();
+      const value = this.getDraft();
       this.updateDisplay(value);
 
       if (this.onChange) {
@@ -25,17 +31,38 @@ export class ParameterSlider {
     });
   }
 
+  // The value in force.
   getValue() {
-    // Get the raw value from the slider and apply scaling
-    const rawValue = parseFloat(this.element.value);
-    return rawValue / this.options.scaleFactor;
+    return this.value;
   }
 
+  // Where the slider stands, applied or not.
+  getDraft() {
+    return parseFloat(this.element.value) / this.options.scaleFactor;
+  }
+
+  // Move the slider without putting the value in force. The number shown is
+  // the one the slider took, which its range and step may have rounded.
+  setDraft(value) {
+    this.element.value = value * this.options.scaleFactor;
+    this.updateDisplay(this.getDraft());
+  }
+
+  // Set the value in force, and the slider with it.
   setValue(value) {
-    // Set the slider value after applying scaling factor
-    const scaledValue = value * this.options.scaleFactor;
-    this.element.value = scaledValue;
-    this.updateDisplay(value);
+    this.setDraft(value);
+    this.value = this.getDraft();
+  }
+
+  // The draft becomes the value in force.
+  commit() {
+    this.value = this.getDraft();
+    return this.value;
+  }
+
+  // The slider back on the value in force, dropping the draft.
+  revert() {
+    this.setDraft(this.value);
   }
 
 updateDisplay(value) {

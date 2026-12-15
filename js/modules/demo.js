@@ -8,7 +8,8 @@
 // joined to it.
 //
 // A phone has no margin and no hover. There the first tap on such an element
-// shows its hint over the page, once, and the next tap anywhere puts it away.
+// shows its hint over the page, once, and the next tap puts it away: a tap on
+// the page still does what a tap there does, a tap on the hint does only that.
 //
 // The notes are fixed to the window and laid over the page, outside its flow,
 // so no container changes size and no chart redraws because of them.
@@ -343,6 +344,17 @@ function onFocus(event) {
 let shield = null;
 let stepTarget = null;
 let pendingStep = null;
+let stepId = null;           // the hint the step shows
+let stepArm = null;          // the wait before a step answers a press at all
+let stepClose = null;        // puts the step away at the next press on the page
+let stepTap = null;          // puts it away at a tap on the hint itself
+
+// What the hint's own text answers while it takes presses. A tap puts the hint
+// away, at its click; so does a press the browser takes for a scroll, which
+// brings no click. Holding the press keeps the keyboard on the field the hint
+// is about.
+const holdPress = event => event.preventDefault();
+const noteTap = () => { if (stepTap) stepTap(); };
 
 // The ring round the element and the note beside it, where the element is now:
 // a soft keyboard or a scroll moves it after the tap.
@@ -354,10 +366,11 @@ function placeStep() {
   let gone = !stepTarget || !document.contains(stepTarget) || !stepTarget.getClientRects().length;
   if (!gone) {
     // A layer opened over it since: the hint stays, the ring goes. The shield
-    // itself is let through for the test, or it would always be on top.
-    shield.style.pointerEvents = 'none';
+    // takes no presses, so the test looks straight through it; the hint does
+    // take them, so it is let through for the test.
+    note.style.pointerEvents = 'none';
     gone = underLayer(stepTarget, stepTarget.getBoundingClientRect(), null);
-    shield.style.pointerEvents = '';
+    note.style.pointerEvents = '';
   }
   ring.style.display = gone ? 'none' : '';
   const view0 = window.visualViewport || { height: window.innerHeight, offsetTop: 0 };
@@ -382,7 +395,9 @@ function placeStep() {
   const under = rowBox ? rowBox.getBoundingClientRect().bottom : box.bottom;
   const top = below ? Math.min(view.offsetTop + view.height - height - 12, under + 12)
     : Math.max(view.offsetTop + 12, box.top - height - 12);
-  note.style.top = `${top}px`;
+  // Inside the screen also when the element itself has left it.
+  note.style.top = `${Math.max(view.offsetTop + 12,
+    Math.min(view.offsetTop + view.height - height - 12, top))}px`;
 }
 
 function step(hit) {
@@ -390,6 +405,7 @@ function step(hit) {
   hide(true);
   clearTimeout(hideTimer);
   seen.add(hit.id);
+  stepId = hit.id;
   stepTarget = hit.target;
   watch(true);
   note.innerHTML = esc(textOf(hit.id));
@@ -405,43 +421,67 @@ function step(hit) {
   shield = layer;
   placeStep();
 
-  // Put away when the finger or the button comes up. The click that follows
-  // would land on whatever is under the shield once it is gone, so it is
-  // swallowed. Holding the press itself keeps the focus on the field the hint
-  // is about.
-  let closed = false;
-  const shownAt = performance.now();
-  const close = event => {
-    event.preventDefault();
-    event.stopPropagation();
-    // The second half of a double tap is not a reader putting the hint away.
-    if (performance.now() - shownAt < 400) return;
-    if (closed) return;
-    closed = true;
-    const swallow = click => { click.preventDefault(); click.stopPropagation(); };
-    const disarm = () => document.removeEventListener('click', swallow, { capture: true });
-    document.addEventListener('click', swallow, { capture: true, once: true });
-    // Only the click of this press: the next press is the reader's own again.
-    document.addEventListener('pointerdown', disarm, { capture: true, once: true });
-    setTimeout(disarm, 600);
-    endStep(layer);
+  // For its first moment the hint is only shown: it takes no press and no
+  // press puts it away. A tap already on its way was aimed at the page as it
+  // was, and the second half of a double tap is not a reader putting the hint
+  // away. A press under way when that moment is over is let finish first,
+  // click and all; not for ever, in case its end never arrives.
+  //
+  // After that the next press puts it away. One on the page goes on to do what
+  // it does: the hint explains the page, it does not stand between the reader
+  // and a control, and the layer that dims the page takes no presses
+  // (demo.css). One on the hint's own text does nothing else: the reader is
+  // not aiming at what lies under the hint. There the hint stays until the
+  // press's click, which would otherwise land on whatever is beneath.
+  const from = performance.now() + 400;
+  const arm = () => {
+    const now = performance.now();
+    if ((pressDown || now - pressOver < 120) && now - from < 3000) {
+      stepArm = setTimeout(arm, 60);
+      return;
+    }
+    stepArm = null;
+    note.classList.add('demo-solid');
+    note.addEventListener('mousedown', holdPress);
+    note.addEventListener('click', noteTap);
+    note.addEventListener('pointercancel', noteTap);
+    stepClose = event => {
+      if (!note.contains(event.target)) endStep(layer);
+    };
+    stepTap = () => endStep(layer);
+    document.addEventListener('pointerdown', stepClose, true);
   };
-  layer.addEventListener('pointerdown', event => event.preventDefault());
-  layer.addEventListener('mousedown', event => event.preventDefault());
-  layer.addEventListener('pointerup', close);
-  layer.addEventListener('click', close);
+  stepArm = setTimeout(arm, 400);
 }
 
-// The step put away: by its own tap, or by demo mode being switched off.
+// Whether a phone hint is up over the page, from the moment it is shown. Who
+// asks does not take a tap made meanwhile as meant for itself: with a hint up,
+// a tap on the dimmed page round the DCF panel does not close the panel.
+export function hintUp() {
+  return Boolean(shield);
+}
+
+// The step put away: by the next press, or by demo mode being switched off.
 function endStep(layer = shield) {
   if (layer) layer.remove();
   if (!layer || shield !== layer) return;
+  clearTimeout(stepArm);
+  stepArm = null;
+  if (stepClose) {
+    document.removeEventListener('pointerdown', stepClose, true);
+    stepClose = null;
+  }
+  stepTap = null;
+  stepId = null;
   shield = null;
   stepTarget = null;
   watch(false);
   if (note) {
     note.hidden = true;
-    note.classList.remove('demo-step');
+    note.classList.remove('demo-step', 'demo-solid');
+    note.removeEventListener('mousedown', holdPress);
+    note.removeEventListener('click', noteTap);
+    note.removeEventListener('pointercancel', noteTap);
   }
 }
 
@@ -449,9 +489,12 @@ function endStep(layer = shield) {
 // pointer gets the pointerup sent to its container instead.
 let pressed = null;
 let lastPress = null;        // { target, at }: a focus that follows a press is the mouse's
+let pressDown = false;       // a press is under way
+let pressOver = -1e9;        // when the last one ended
 
 function onDown(event) {
   lastPress = { target: event.target, at: performance.now() };
+  pressDown = true;
   // A second press soon after the first is a double tap or a double-click,
   // which the hint must not get in the way of.
   if (pendingStep) { clearTimeout(pendingStep); pendingStep = null; }
@@ -537,13 +580,24 @@ export function initDemo() {
   document.addEventListener('hvStateChanged', schedule);
   document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('pointerup', onTap);
+  const pressEnd = () => { pressDown = false; pressOver = performance.now(); };
+  window.addEventListener('pointerup', pressEnd, true);
+  window.addEventListener('pointercancel', pressEnd, true);
+  // A click while a hint is up may have opened a layer over its element.
+  document.addEventListener('click', () => { if (shield) requestAnimationFrame(placeStep); });
   window.addEventListener('scroll', () => { schedule(); placeStep(); }, { passive: true, capture: true });
-  window.addEventListener('resize', () => { schedule(); placeStep(); });
+  window.addEventListener('resize', () => {
+    // A phone's hint does not stay over a window that is no longer narrow.
+    if (shield && !narrow()) endStep();
+    schedule();
+    placeStep();
+  });
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', placeStep);
     window.visualViewport.addEventListener('scroll', placeStep);
   }
   document.addEventListener('languageChanged', () => {
     if (active && note) { note.innerHTML = esc(textOf(active.id)); schedule(); }
+    if (shield && stepId && note) { note.innerHTML = esc(textOf(stepId)); placeStep(); }
   });
 }

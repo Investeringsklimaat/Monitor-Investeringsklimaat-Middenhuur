@@ -45,6 +45,10 @@ export class StateManager {
       useCpbExit: true          // Default: use CPB inflation (checked by default)
     };
 
+    // Whether the risk-free rate follows the mortgage rate: the switch in the
+    // panel as it was last applied, which is what the norm is worked out with.
+    this.rfFollowsMortgage = true;
+
 
   }
 
@@ -315,6 +319,7 @@ export class StateManager {
     this.dcfParams.longtermInflation = 0.022;
     this.dcfParams.mortgageSpread = 0.0153;
     this.dcfParams.useCpbExit = true;  // Default: use CPB inflation (checked)
+    this.rfFollowsMortgage = true;
     console.log('StateManager: DCF params reset to defaults');
   }
 

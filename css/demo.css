@@ -33,8 +33,12 @@
     z-index: 1003; font-size: 12.5px; padding: 10px 12px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
 }
+/* once it has been up for a moment, a tap on the hint itself is the hint's,
+   not for what lies under it */
+.demo-note.demo-step.demo-solid { pointer-events: auto; }
+/* a dimming of the page and nothing more: a press goes through it to the page */
 .demo-shield {
-    position: fixed; inset: 0; z-index: 1002; background: rgba(17, 24, 39, .18); touch-action: none;
+    position: fixed; inset: 0; z-index: 1002; background: rgba(17, 24, 39, .18); pointer-events: none;
 }
 .demo-ring { position: fixed; border: 2px solid #4263eb; pointer-events: none; }
 

@@ -178,6 +178,16 @@ const same = (a, b) => {
 
 let cache = null;
 
+// What the chart stands at, handed over by the page: returns(type) gives
+// {year: return} on the settings and the edits in force, norm() gives
+// {year: norm} as drawn. The result rows below are read from it, so they follow
+// the chart; without it they are the published data at each type's defaults.
+let live = null;
+
+export function setLiveResults(source) {
+  live = source || null;
+}
+
 /** The comparison for one purchase year. */
 export function investorTypesPayload(year) {
   const reg = registryPayload();
@@ -310,13 +320,18 @@ export function investorTypesPayload(year) {
     }
   }
 
-  // 4. Result
+  // 4. Result: what the chart draws for the year. The effects above stay the
+  // ones between the types at their defaults, which is what they explain.
+  const standing = Object.fromEntries(TYPES.map(type =>
+    [type, (live && live.returns ? live.returns(type) : null) || cache.base[type]]));
   add('result', 'irr', { en: 'IRR', nl: 'IRR' }, '%', 2,
-    per(t => cell(cache.base[t][shown] === undefined ? null
-      : Number(cache.base[t][shown].toFixed(4)))));
-  const norm = D.marketData()[shown];
+    per(t => cell(standing[t][shown] === undefined ? null
+      : Number(standing[t][shown].toFixed(4)))));
+  const published = D.marketData()[shown];
+  const drawn = live && live.norm ? (live.norm() || {})[shown] : undefined;
+  const norm = Number.isFinite(drawn) ? drawn : (published ? published.required_return : null);
   add('result', 'norm', { en: 'CAPM norm', nl: 'CAPM-norm' }, '%', 2,
-    per(() => cell(norm ? Number(norm.required_return.toFixed(4)) : null)));
+    per(() => cell(norm === null || norm === undefined ? null : Number(norm.toFixed(4)))));
   for (const row of rows.slice(-2)) {
     const values = TYPES.map(type => row.cells[type].value);
     row.differs = !values.every(v => same(v, values[0]));
