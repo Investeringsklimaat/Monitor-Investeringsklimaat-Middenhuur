@@ -13,13 +13,16 @@ let controls = null;
 let stateManager = null;
 let updateIRRData = null;
 let updateRequiredReturnData = null;
+let updateSensitivity = async () => {};
 let applyTypeView = () => {};
 
-// The page's control references, its state manager, the two recalculations a
-// click on a type starts, and what the page puts in or out of view for the type
-// chosen (the average has no loan share, spread or period of its own).
+// The page's control references, its state manager, the recalculations a click
+// on a type starts (the chart, the norm and the sensitivity readout), and what
+// the page puts in or out of view for the type chosen (the average has no loan
+// share, spread or period of its own).
 export function initInvestorType(page) {
   ({ controls, stateManager, updateIRRData, updateRequiredReturnData } = page);
+  if (page.updateSensitivity) updateSensitivity = page.updateSensitivity;
   if (page.applyTypeView) applyTypeView = page.applyTypeView;
 }
 
@@ -70,6 +73,10 @@ export function initializeInvestorPresets() {
         await updateIRRData();
         await updateRequiredReturnData();
         await updateTaxRegimeReadout();
+        // The readout above the editor is a return, so it is the type's own:
+        // worked out again here, or it would keep the one before the switch
+        // until another parameter tab was opened.
+        await updateSensitivity();
       } finally {
         pendingRecalculation = false;
       }

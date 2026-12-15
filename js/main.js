@@ -69,7 +69,7 @@ let investorTaxRates = {};
 initSensitivity({ elements, controls, stateManager, investorType: activeType });
 initTabs({ elements, controls, stateManager });
 initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData,
-                   applyTypeView });
+                   applyTypeView, updateSensitivity: calculateTVPSensitivity });
 initDcfModal({ elements, controls, stateManager, updateIRRData, updateTaxRegimeReadout,
                resetDcf: resetDcfPanel });
 

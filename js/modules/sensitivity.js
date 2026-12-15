@@ -105,6 +105,8 @@ export async function calculateTVPSensitivity() {
 
   try {
     const param = stateManager.currentParam;
+    const held = stateManager.currentParamData;
+    if (!param || !held || !held.values || !held.years) return;
     const ltv = controls.ltvSlider.getValue() / 100;
     const opCost = controls.opcostSlider.getValue() / 100;
     const period = controls.periodSlider.getValue();
@@ -113,8 +115,8 @@ export async function calculateTVPSensitivity() {
     const { rentSpread, longtermInflation, mortgageSpread, useCpbExit } = stateManager.getDCFParams();
 
     // Store original values
-    const originalValues = [...stateManager.currentParamData.values];
-    const years = [...stateManager.currentParamData.years];
+    const originalValues = [...held.values];
+    const years = [...held.years];
 
     console.log('calculateTVPSensitivity: using DCF params', { useCpbExit });
 
