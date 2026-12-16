@@ -136,3 +136,7 @@ Third-party files in `vendor/`, each under its own licence:
 © 2026 Prof. Dr. Dirk Brounen, Dr. Xudong Sun (Maastricht University) and
 Prof. Dr. Arno van der Vlist (University of Groningen/Amsterdam School of Real
 Estate) · Data: CBS, DNB, ECB, CPB, Belastingdienst
+
+## Releasing
+
+Before each release run `node tools/stamp-version.mjs`. It puts a version in the address of every stylesheet and script in `index.html` (and in the import map there), so that browsers that kept old copies load the new files.
