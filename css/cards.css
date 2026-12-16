@@ -87,7 +87,7 @@
    curve and values at the bottom of the window the whole chart still shows
    below the slim bar; a large screen keeps a taller chart. */
 .hv-main .chart-container #returnChart {
-    height: clamp(400px, calc(100vh - 334px), 700px);
+    height: clamp(400px, calc(100vh - 327px), 700px);
     min-height: 400px;
 }
 .chart-head .box-readout {
@@ -157,25 +157,26 @@ button.hv-year-chip { cursor: pointer; }
 .hv-card {
     box-sizing: border-box;
     /* one fixed height for the four, set by the tallest content (the CAPM
-       card's title with its year on two lines, its sub-text and the change
+       card: its one-line title, figure, two lines of sub-text and the change
        line), so nothing moves when the year, type, language or change against
        the default changes */
-    height: 136px;
+    height: 108px;
     padding: 7px 12px 6px;
     border: 1px solid #e0e0e0;
     background: #fff;
     overflow: hidden;
     font-variant-numeric: tabular-nums;
 }
+/* The four titles on one line, in Dutch and in English, down to a 1280 px
+   window: the same size and spacing in all four. */
 .hv-card-label {
-    font-size: 11px;
+    font-size: 10.5px;
     line-height: 1.35;
-    /* room for two lines in every card, so the figures stand level whether
-       or not a title with its year wraps (the CAPM title does in Dutch at
-       some widths) */
-    min-height: 2.7em;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: #4a4a4a;
 }
 .hv-dot {
@@ -198,7 +199,7 @@ button.hv-year-chip { cursor: pointer; }
 .hv-capm { color: #c4623a; }
 .hv-diff { color: #1a1a1a; }
 .hv-card-year { display: inline-block; min-width: 4ch; font-variant-numeric: tabular-nums; }
-.hv-card-sub { font-size: 11px; line-height: 1.3; color: #6b7280; }
+.hv-card-sub { font-size: 10.5px; line-height: 1.3; color: #6b7280; }
 .hv-card-delta { font-size: 11px; line-height: 1.3; color: #8a8a8a; min-height: 1.3em; }
 
 /* the third card: white, dark figure, a dark grey bar at its left edge and a
@@ -308,8 +309,17 @@ button.hv-year-chip { cursor: pointer; }
 
 /* ---------- phone ---------- */
 /* narrower four-column cards: the CAPM line wraps to more lines */
+/* between that and 1280 px the Dutch CAPM title may still wrap: the earlier
+   height, with room for a two-line title in every card */
+@media (max-width: 1240px) and (min-width: 1001px) {
+    .hv-card { height: 136px; }
+    .hv-card-label { white-space: normal; min-height: 2.7em; }
+}
 @media (max-width: 1000px) and (min-width: 701px) {
     .hv-card { height: 166px; }
+    /* here a title may wrap: room for two lines in every card, so the
+       figures stand level */
+    .hv-card-label { white-space: normal; min-height: 2.7em; }
 }
 
 @media (max-width: 700px) {
@@ -331,7 +341,8 @@ button.hv-year-chip { cursor: pointer; }
 
     .hv-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .hv-card { height: 132px; padding: 6px 8px; }
-    .hv-card-label { font-size: 10px; text-transform: none; letter-spacing: 0; }
+    .hv-card-label { font-size: 10px; text-transform: none; letter-spacing: 0;
+        white-space: normal; min-height: 2.7em; }
     .hv-card-value { font-size: 19px; }
     .hv-card-sub, .hv-card-delta { font-size: 10px; }
     .hv-card-value-row { gap: 5px; }

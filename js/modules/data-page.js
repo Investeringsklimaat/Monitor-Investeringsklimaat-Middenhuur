@@ -65,7 +65,9 @@ function icCellClass(c) {
 function typesNorm() {
   const norm = IC.rows.find(r => r.id === 'norm');
   const value = norm ? norm.cells[IC.types[0].id].value : null;
-  return value === null ? '' : `${t('CAPM norm')} <b>${esc(icFmt({ decimals: 2 }, value))}%</b>`;
+  const legend = IC.rows.some(r => r.edited)
+    ? `<span class="ic-legend"><span class="ic-swatch" aria-hidden="true"></span> ${esc(t('Edited legend'))}</span>` : '';
+  return value === null ? legend : `${legend}${t('CAPM norm')} <b>${esc(icFmt({ decimals: 2 }, value))}%</b>`;
 }
 
 function typesTable() {
@@ -74,7 +76,7 @@ function typesTable() {
     types.map(x => `<th>${esc(pick(x.label))}</th>`).join('')}</tr>`;
   const body = IC.groups.map(g => {
     const rows = IC.rows.filter(r => r.group === g.id && r.id !== 'norm'
-      && (r.differs || r.id === 'irr'));
+      && (r.differs || r.edited || r.id === 'irr'));
     if (!rows.length) return '';
     const trs = rows.map(r => {
       const base = r.cells[IC.base];
@@ -84,10 +86,10 @@ function typesTable() {
           && (c.value ?? null) !== (base.value ?? null);
         const eff = c.effect !== undefined && c.effect !== null
           ? `<small class="ic-eff">${icEffect(c.effect)}</small>` : '';
-        return `<td class="ic-cell ${icCellClass(c)}${off ? ' ic-off' : ''}" data-ic-row="${r.id}"`
+        return `<td class="ic-cell ${icCellClass(c)}${off ? ' ic-off' : ''}${c.edited ? ' ic-edited' : ''}" data-ic-row="${r.id}"`
           + ` data-ic-type="${x.id}"><span>${esc(icFmt(r, c.value))}</span>${eff}</td>`;
       }).join('');
-      return `<tr class="${r.id === 'irr' ? 'ic-res' : 'ic-diff'}"><th class="dp-name">`
+      return `<tr class="${r.id === 'irr' ? 'ic-res' : (r.differs ? 'ic-diff' : 'ic-same')}"><th class="dp-name">`
         + `<span>${esc(pick(r.label))}</span></th><td class="dp-unit">${esc(icUnit(r.unit))}</td>${tds}</tr>`;
     }).join('');
     return `<tr class="dp-group"><th colspan="${types.length + 2}">${esc(pick(g.label))}</th></tr>${trs}`;
@@ -125,7 +127,8 @@ function showIcTip(td, ev) {
   const c0 = r.cells[ids[0]];
   const sources = ids.map(id => pick(r.cells[id].source));
   const alike = sources.every(s => s === sources[0]);
-  const status = c0.status ? ` · ${t(c0.status)}` : '';
+  const status = (c0.status ? ` · ${t(c0.status)}` : '')
+    + (td.dataset.icType && c0.edited ? ` · ${t('Edited value')}` : '');
   const typeName = td.dataset.icType
     ? ` · ${esc(pick(IC.types.find(x => x.id === td.dataset.icType).label))}` : '';
   const srcHtml = alike
@@ -211,7 +214,7 @@ function saveWorkbook() {
   download([
     ['Data', values, [18, 40, 8, 40, 36].concat(REG.years.map(() => 10))],
     [name, rows, [18, 44, 7].concat(
-      Array(types).fill(14), Array(Math.max(0, types - 1)).fill(22), [90])],
+      Array(types).fill(14), Array(Math.max(0, types - 1)).fill(22), [90, 40])],
   ], 'Monitor-Investeringsklimaat-Middenhuur.xlsx');
 }
 

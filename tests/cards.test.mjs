@@ -6,6 +6,7 @@ import { D, TYPES, settingsFor, drawn, near } from './helpers.mjs';
 const { irrCurve } = await import('../js/modules/api.js');
 const chart = await import('../js/modules/chart.js');
 const cards = await import('../js/modules/cards.js');
+const { shownDiff } = await import('../js/modules/shown.js');
 
 // Draw a type's line and the norm as main.js does, then read the cards.
 function drawType(type) {
@@ -41,7 +42,7 @@ for (const type of ['average', ...TYPES]) {
       const f = cards.figuresFor(year);
       assert.equal(f.irr, irr[i], `IRR ${year}`);
       assert.equal(f.capm, capm[i], `CAPM ${year}`);
-      assert.equal(f.diff, irr[i] - capm[i], `difference ${year}`);
+      assert.equal(f.diff, shownDiff(irr[i], capm[i]), `difference ${year}, of the figures as shown`);
       TYPES.forEach(t => assert.equal(f.types[t], t === type ? irr[i] : typeLines[t][i], `${t} ${year}`));
     }
   });
@@ -53,7 +54,7 @@ test('the cards open on 2026 with the default figures', () => {
   assert.equal(f.year, 2026, 'the latest year, which the cards open on');
   near(assert, f.irr, 2.783, 0.0005, 'average');
   near(assert, f.capm, 6.456, 0.0005, 'CAPM');
-  near(assert, f.diff, 2.783 - 6.456, 0.001, 'difference');
+  assert.equal(f.diff, -3.68, 'difference of the figures as shown: 2.78 − 6.46');
   near(assert, f.types.institutional, 4.248, 0.0005, 'institutional');
   near(assert, f.types.private, 0.271, 0.0005, 'private');
   near(assert, f.types.foreign, 3.831, 0.0005, 'corporate');

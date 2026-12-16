@@ -95,3 +95,8 @@
   .dp-table th.dp-name { min-width: 130px; max-width: 150px; font-size: 11px; }
   .ic-table th.dp-name { min-width: 120px; }
 }
+
+/* A value the reader changed: tinted and bold, as on the Monitor tab */
+.ic-table td.ic-edited > span, .ic-swatch { background: #dde5f0; font-weight: 600; padding: 0 3px; }
+.ic-legend { margin-right: 14px; font-size: 11.5px; font-weight: 400; color: #4a4a4a; }
+.ic-swatch { display: inline-block; width: 16px; height: 11px; padding: 0; vertical-align: -1px; border-bottom: 1px solid #b9c6da; }

@@ -34,7 +34,9 @@ export const HINTS = [
   { id: 'curveDrag', selector: "#vertical-sliders-container .curve-editor-chart" },
   { id: 'curveNumber', selector: "#vertical-sliders-container .curve-editor-num" },
   { id: 'resetAll', selector: "#reset-defaults" },
-  { id: 'groupTab', selector: ".ig-group-tab" },
+  { id: 'groupMarket', selector: ".ig-group-tab[data-group='market']" },
+  { id: 'groupInvestor', selector: ".ig-group-tab[data-group='investor']" },
+  { id: 'groupModel', selector: ".ig-group-tab[data-group='model']" },
   { id: 'inputLocked', selector: "#ig-investor .ig-input.ig-locked, #ig-investor .ig-input.ig-locked *" },
   { id: 'inputReset', selector: ".ig-reset" },
   { id: 'inputSlider', selector: ".ig-range" },
@@ -60,7 +62,13 @@ const seen = new Set();      // on a phone, each hint once per visit
 const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
 // The width the page is laid out in, without a scrollbar that takes room.
 const viewWidth = () => document.documentElement.clientWidth || window.innerWidth;
-const textOf = id => (DEMO_TEXT[lang()] || {})[id] || '';
+// A touch screen taps: a hint that says "click" has a version for it.
+const touch = () => window.matchMedia('(hover: none)').matches
+  || window.matchMedia('(pointer: coarse)').matches;
+const textOf = id => {
+  const words = DEMO_TEXT[lang()] || {};
+  return (touch() && words[`${id}Touch`]) || words[id] || '';
+};
 const narrow = () => document.documentElement.clientWidth < 700 || window.matchMedia('(hover: none)').matches;
 
 function hintAt(node) {
@@ -251,7 +259,27 @@ function coveredAbove(target) {
 // note is about (or one inside it): a button, a field, a link or a tab, and
 // the year and the figures of the cards.
 const CONTROLS = 'button, input, select, textarea, a[href], [role="tab"], .hv-year-chip, .hv-card-value';
+
+// The chart's years under its plot, which a note about something else must
+// not hide either: the group tabs' notes would otherwise lie on them.
+function yearLabels() {
+  const dom = document.getElementById('returnChart');
+  if (!dom) return null;
+  const box = dom.getBoundingClientRect();
+  if (!box.width) return null;
+  let top = box.bottom - 28;
+  try {
+    const grid = window.echarts.getInstanceByDom(dom).getModel().getComponent('grid', 0)
+      .coordinateSystem.getRect();
+    if (grid && Number.isFinite(grid.y)) top = box.top + grid.y + grid.height;
+  } catch (e) { /* the bottom strip of the chart, roughly */ }
+  return { left: box.left, right: box.right, top, bottom: box.bottom };
+}
+
 function coversControl(rect, target) {
+  const years = target.closest('#returnChart') ? null : yearLabels();
+  if (years && years.left < rect.right && years.right > rect.left
+      && years.top < rect.bottom && years.bottom > rect.top) return true;
   for (const control of document.querySelectorAll(CONTROLS)) {
     if (target.contains(control) || control.contains(target)) continue;
     if (control.closest('.demo-note, [hidden]')) continue;
@@ -547,6 +575,7 @@ let pressed = null;
 let lastPress = null;        // { target, at }: a focus that follows a press is the mouse's
 let pressDown = false;       // a press is under way
 let pressOver = -1e9;        // when the last one ended
+let yearTapAt = -1e9;        // when a tap on the chart last pinned a year
 
 function onDown(event) {
   lastPress = { target: event.target, at: performance.now() };
@@ -570,6 +599,9 @@ function onTap(event) {
   pendingStep = setTimeout(() => {
     pendingStep = null;
     if (!on || shield || seen.has(hit.id)) return;
+    // A tap that pinned a year on the chart did what the chart's hint says:
+    // no hint over it. A tap on the chart that pinned nothing still has one.
+    if (hit.id === 'chartYear' && performance.now() - yearTapAt < 1500) return;
     if (document.contains(hit.target)) {
       // A dialog the tap opened over it: the hint can wait for another tap.
       // Under a layer the tap opened, such as the calculation window: the hint
@@ -637,6 +669,7 @@ export function initDemo() {
     }
   });
   document.addEventListener('hvStateChanged', schedule);
+  document.addEventListener('hvYearClick', () => { yearTapAt = performance.now(); });
   document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('pointerup', onTap);
   const pressEnd = () => { pressDown = false; pressOver = performance.now(); };

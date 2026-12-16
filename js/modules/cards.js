@@ -10,6 +10,7 @@
 import i18n, { CARDS_TEXT } from '../i18n.js';
 import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding } from './chart.js';
 import { createYearState } from './year-state.js';
+import { round2, shownDiff } from './shown.js';
 
 const TYPES = ['institutional', 'private', 'foreign'];
 
@@ -29,7 +30,7 @@ const MINUS = '−';
 // Two decimals in the language's own way, a true minus sign, and a plus where
 // the sign is asked for. A value that rounds to zero has no sign.
 function num(v, signed = false) {
-  const rounded = Math.round(v * 100) / 100;
+  const rounded = round2(v);
   const body = Math.abs(rounded).toLocaleString(locale(),
     { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
   if (rounded < 0) return MINUS + body;
@@ -115,7 +116,8 @@ export function figuresFor(year) {
     year, index: i,
     irr: ok(irr) ? irr : null,
     capm: ok(capm) && capm !== 0 ? capm : null,
-    diff: ok(irr) && ok(capm) && capm !== 0 ? irr - capm : null,
+    // The difference of the two figures as the cards show them (shown.js)
+    diff: ok(irr) && ok(capm) && capm !== 0 ? shownDiff(irr, capm) : null,
     types,
     defaults: { irr: at(def.irr), capm: at(def.capm) },
   };
@@ -322,7 +324,7 @@ function render() {
   delta(els.irrDelta, f.irr, f.defaults.irr);
   delta(els.capmDelta, f.capm, f.defaults.capm);
   const defDiff = Number.isFinite(f.defaults.irr) && Number.isFinite(f.defaults.capm)
-    ? f.defaults.irr - f.defaults.capm : null;
+    ? shownDiff(f.defaults.irr, f.defaults.capm) : null;
   delta(els.diffDelta, f.diff, defDiff);
 
   const scale = typeBars(f.capm, TYPES.map(type => f.types[type]));

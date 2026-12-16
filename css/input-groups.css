@@ -135,3 +135,10 @@
 @media (max-width: 700px) {
     .ig-rh { justify-content: flex-start; }
 }
+
+/* Desktop: the number and its unit in a box of one width, the number at its
+   right, so every slider in a column of the Investor table and in a Model
+   block ends at the same place, whatever the value or unit. */
+@media (min-width: 701px) {
+    .ig-numwrap { width: 11ch; justify-content: flex-end; }
+}

@@ -180,8 +180,11 @@ let cache = null;
 
 // What the chart stands at, handed over by the page: returns(type) gives
 // {year: return} on the settings and the edits in force, norm() gives
-// {year: norm} as drawn. The result rows below are read from it, so they follow
-// the chart; without it they are the published data at each type's defaults.
+// {year: norm} as drawn, inputs() the reader's edits and settings
+// ({ edits, shared, types, changed }). The result rows below are read from it,
+// so they follow the chart, and the inputs beside them are the ones those
+// results were worked out with; without it all is the published data at each
+// type's defaults.
 let live = null;
 
 export function setLiveResults(source) {
@@ -320,6 +323,12 @@ export function investorTypesPayload(year) {
     }
   }
 
+  // The inputs as the reader has them: the ones the results below are worked
+  // out with. A value away from its default is marked edited; the effects
+  // under a row holding one are the ones between the types at their defaults,
+  // which no longer explain it, so that row has none.
+  applyLive(rows, shown);
+
   // 4. Result: what the chart draws for the year, as it has it: rounded here as
   // well as where it is shown, a figure can end a hundredth off the chart's. The
   // effects above stay the ones between the types at their defaults, which is
@@ -334,11 +343,69 @@ export function investorTypesPayload(year) {
   for (const row of rows.slice(-2)) {
     const values = TYPES.map(type => row.cells[type].value);
     row.differs = !values.every(v => same(v, values[0]));
+    row.edited = false;
   }
+  const changed = Boolean(live && live.inputs && (live.inputs() || {}).changed);
 
   return { year: shown, years,
     types: TYPES.map(type => ({ id: type, label: D.TYPE_LABELS[type] })),
-    base: BASE_TYPE, groups: GROUPS, rows };
+    base: BASE_TYPE, groups: GROUPS, rows, changed };
+}
+
+// The value each input row has with the reader's edits and settings, in the
+// row's own unit, or undefined where the row is not one the reader can change.
+function liveValue(id, type, now, year, published) {
+  const { edits = {}, shared = {}, types = {} } = now;
+  const own = types[type] || {};
+  const held = param => ((edits[param] || {}).modified || {})[String(year)];
+  const pct = v => (v === null || v === undefined ? undefined : round10(Number(v) * 100));
+  switch (id) {
+    case 'property_price': return held('property_price');
+    case 'monthly_rent': return held('monthly_rent');
+    case 'mortgage_rate': return held('mortgage_rate');
+    case 'cpb_inflation': return pct(held('cpb_inflation'));
+    case 'purchase_tax': return held('transfer_tax');
+    case 'rf': {
+      if (!shared.rfFollowsMortgage || !isNum(published)) return undefined;
+      const shift = D.mortgageRateShift(edits)[year];
+      return shift ? round10(Number(published) + shift) : undefined;
+    }
+    case 'beta': return shared.beta;
+    case 'liq': return shared.liqPremium;
+    case 'ltv': return pct(own.ltv);
+    case 'mortgage_spread': return pct(own.mortgage_spread);
+    case 'period': return own.period;
+    case 'op_cost': return pct(shared.opCost);
+    case 'rent_spread': return pct(shared.rentSpread);
+    case 'longterm_inflation': return pct(shared.longtermInflation);
+    case 'box3': {
+      const components = (D.taxRegime(type) || {}).box3_components;
+      if (!components || !isNum(own.ltv)) return undefined;
+      return pct(D.box3EffectiveRate(components, year, own.ltv));
+    }
+    default: return undefined;
+  }
+}
+
+function applyLive(rows, year) {
+  const now = live && live.inputs ? live.inputs() : null;
+  for (const row of rows) {
+    row.edited = false;
+    if (!now) continue;
+    for (const type of TYPES) {
+      const c = row.cells[type];
+      const value = liveValue(row.id, type, now, year, c.value);
+      if (value === undefined || value === null || !isNum(value)) continue;
+      if (same(value, c.value)) continue;
+      c.value = Number(value);
+      c.edited = true;
+      row.edited = true;
+    }
+    if (!row.edited) continue;
+    const values = TYPES.map(type => row.cells[type].value);
+    row.differs = !values.every(v => same(v, values[0]));
+    for (const type of TYPES) delete row.cells[type].effect;
+  }
 }
 
 /**
@@ -351,8 +418,9 @@ export function comparisonRows(year, lang) {
   const names = data.types.map(t => t.label[lang]);
   const effectNames = names.slice(1)
     .map(n => `${n}: ${nl ? 'effect t.o.v.' : 'effect vs'} ${names[0]} (pp)`);
+  const editedHead = nl ? 'Aangepast (* = niet de standaardwaarde)' : 'Edited (* = not the default value)';
   const head = [nl ? 'Groep' : 'Group', nl ? 'Invoer' : 'Input', nl ? 'Eenheid' : 'Unit']
-    .concat(names, effectNames, [nl ? 'Bron' : 'Source']);
+    .concat(names, effectNames, [nl ? 'Bron' : 'Source', editedHead]);
   const groups = Object.fromEntries(data.groups.map(g => [g.id, g.label[lang]]));
   const out = [head];
   for (const row of data.rows) {
@@ -361,9 +429,21 @@ export function comparisonRows(year, lang) {
     const sources = new Set(texts).size === 1
       ? (texts[0] ? [texts[0]] : [])
       : names.map((n, i) => (texts[i] ? `${n}: ${texts[i]}` : '')).filter(Boolean);
+    // An edited value: an asterisk in this column, with the types it holds for
+    const editedTypes = data.types.filter(t => row.cells[t.id].edited);
+    const mark = !editedTypes.length ? ''
+      : `* ${editedTypes.length === data.types.length ? (nl ? 'alle typen' : 'all types')
+        : editedTypes.map(t => t.label[lang]).join(', ')}`;
+    const result = row.group === 'result' && data.changed
+      ? (nl ? 'met de aangepaste waarden' : 'with the edited values') : '';
     out.push([groups[row.group], row.label[lang] || row.label.en, row.unit]
       .concat(cells.map(c => c.value), cells.slice(1).map(c => c.effect ?? null),
-        [sources.join(' | ')]));
+        [sources.join(' | '), mark || result]));
+  }
+  if (data.changed) {
+    out.push([]);
+    out.push([nl ? '* Aangepast: de waarde waarmee de uitkomst is berekend, niet de standaardwaarde.'
+      : '* Edited: the value the result was worked out with, not the default value.']);
   }
   return [`${nl ? 'Beleggerstypen' : 'Investor types'} ${data.year}`, out];
 }

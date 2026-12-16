@@ -18,6 +18,7 @@ import {
   irrCurve,
   averageCurve,
   editedParams,
+  heldEdits,
 } from './modules/api.js';
 import {
   showLoading,
@@ -79,6 +80,14 @@ setLiveResults({
     inputs.years.forEach((year, i) => { if (Number.isFinite(values[i])) byYear[year] = values[i]; });
     return byYear;
   },
+  // The edits and settings those results are worked out with, for the inputs
+  // the Data tab lists beside them.
+  inputs: () => ({
+    edits: heldEdits(),
+    shared: inputs.sharedValues(),
+    types: Object.fromEntries(D.AVERAGE_OF.map(type => [type, inputs.typeValues(type)])),
+    changed: marketChanged() || inputs.anyChanged(),
+  }),
   norm: () => {
     const byYear = {};
     stateManager.yearsData.forEach((year, i) => {

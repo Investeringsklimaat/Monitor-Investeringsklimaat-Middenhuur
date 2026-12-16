@@ -10,6 +10,7 @@
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
 import { watchSize, formatNumber, formatSigned } from './utils.js';
+import { shownDiff, shownStanding } from './shown.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -298,7 +299,8 @@ function tooltipHtml(index) {
   if (Number.isFinite(capm) && Number.isFinite(irr)) {
     // Neutral: the sign says which way, no colour does.
     lines.push('<div style="border-top:1px solid rgba(17,24,39,.12);margin:6px 0 2px"></div>');
-    lines.push(row('<span>IRR − CAPM</span>', `${formatSigned(irr - capm, 2, lang())} pt`));
+    // The difference of the two figures as shown above it (shown.js)
+    lines.push(row('<span>IRR − CAPM</span>', `${formatSigned(shownDiff(irr, capm), 2, lang())} pt`));
   }
   return lines.join('');
 }
@@ -317,9 +319,10 @@ function tooltipPosition(point, params, dom, rect, size) {
 }
 
 // Soft periods behind the lines: a light tint of the IRR blue where the IRR is
-// at or above the norm, of the CAPM orange where it is below. Neighbouring
-// years with the same result are one period; a year without both values has
-// none. Read from the two lines the chart draws, so it follows every change.
+// at or above the norm, of the CAPM orange where it is below, both as shown on
+// two decimals (shown.js). Neighbouring years with the same result are one
+// period; a year without both values has none. Read from the two lines the
+// chart draws, so it follows every change.
 const PERIOD_FILL = { above: 'rgba(29, 63, 114, 0.07)', below: 'rgba(196, 98, 58, 0.07)' };
 const PERIOD_LABEL = { above: 'IRR above CAPM norm', below: 'IRR below CAPM norm' };
 
@@ -327,7 +330,8 @@ export function periodsOf(irr, capm) {
   const out = [];
   irr.forEach((v, i) => {
     const c = capm[i];
-    const kind = Number.isFinite(v) && Number.isFinite(c) ? (v >= c ? 'above' : 'below') : null;
+    const st = Number.isFinite(v) && Number.isFinite(c) ? shownStanding(v, c) : null;
+    const kind = st === null ? null : (st === 'below' ? 'below' : 'above');
     const last = out[out.length - 1];
     if (kind && last && last.kind === kind && last.end === i - 1) last.end = i;
     else if (kind) out.push({ kind, start: i, end: i });
@@ -336,8 +340,8 @@ export function periodsOf(irr, capm) {
 }
 
 // Where a year stands against the norm, for the third card, read from the same
-// periods as the background: kind 'above', 'below' or 'equal' (the difference
-// rounds to 0.00), or null where a value is missing; since, the year the
+// periods as the background: kind 'above', 'below' or 'equal' (the two figures
+// as shown are the same), or null where a value is missing; since, the year the
 // unbroken period holding this year began, when that is an earlier year; first,
 // true when the period begins in this year, unless this is the first year with
 // both values (where nothing came before to compare). Equal or missing: neither.
@@ -346,10 +350,10 @@ export function normStanding(yearList, irr, capm, index) {
   const v = irr[index];
   const c = capm[index];
   if (!(index >= 0) || !Number.isFinite(v) || !Number.isFinite(c)) return none;
-  if (Math.round((v - c) * 100) === 0) return { kind: 'equal', since: null, first: false };
+  const kind = shownStanding(v, c);
+  if (kind === 'equal') return { kind: 'equal', since: null, first: false };
   const p = periodsOf(irr, capm).find(q => q.start <= index && index <= q.end);
   if (!p) return none;
-  const kind = v > c ? 'above' : 'below';
   if (p.start < index) return { kind, since: yearList[p.start], first: false };
   const earlier = irr.slice(0, index).some((x, i) => Number.isFinite(x) && Number.isFinite(capm[i]));
   return { kind, since: null, first: earlier };
@@ -794,7 +798,11 @@ function bindAxisPointer() {
     if (!chart.containPixel('grid', [e.offsetX, e.offsetY])) return;
     const index = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
     const year = years[Math.round(index)];
-    if (year !== undefined) yearListener.click(year);
+    if (year !== undefined) {
+      yearListener.click(year);
+      // For the explanations: a tap that pinned a year needs no hint (demo.js)
+      document.dispatchEvent(new CustomEvent('hvYearClick', { detail: { year } }));
+    }
   });
 }
 
