@@ -32,7 +32,9 @@
 @media (max-width: 700px) {
     .tv-hint { flex: 1 1 100%; font-size: 11.5px; }
 }
-/* Row 2: the parameters, each with its unit */
+/* Row 2: the parameters, each with its unit. The room between two tabs is
+   kept to what lets the whole row stand without scrolling from about 900 px
+   wide, as it did before the sale price's unit grew to "(€ ×1,000)". */
 .tv-tabs {
     display: flex; overflow-x: auto; scrollbar-width: none;
     border-bottom: 1px solid #e0e0e0;
@@ -40,7 +42,7 @@
 .tv-tabs::-webkit-scrollbar { display: none; }
 .tv-tab {
     background: transparent; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
-    padding: 6px 14px 5px; font-size: 12.5px; color: #707070; white-space: nowrap; cursor: pointer;
+    padding: 6px 10px 5px; font-size: 12.5px; color: #707070; white-space: nowrap; cursor: pointer;
 }
 .tv-tab:first-child { padding-left: 0; }
 .tv-tab:hover { color: #1a1a1a; }
@@ -59,7 +61,13 @@
     padding: 5px 0 0;
     font-size: 11.5px;
 }
-.tv-sub .tvp-sensitivity { margin: 0; }
+/* The readout holds the sentence of every parameter in one grid cell, all but
+   the one shown invisible (js/modules/sensitivity.js): it is as wide as the
+   longest, so a switch of parameter never rewraps the row and the editor
+   under it stays where it is. */
+.tv-sub .tvp-sensitivity { margin: 0; display: inline-grid; }
+.tvp-sensitivity > span { grid-area: 1 / 1; }
+.tvp-sensitivity > .sens-ghost { visibility: hidden; }
 /* The sale price's note: one small grey line between the sensitivity and the
    editor. Hidden, not removed, for the other parameters, so its line stays
    and nothing moves. A line of its own rather than a place beside the
@@ -98,7 +106,8 @@
     gap: 1px;
     width: 42px;
 }
-/* Where the fields do not fit even in a smaller type, every other one shows */
+/* Only on a phone, whose row holds the years alone: as many years as fit. From
+   a tablet up every year keeps its field and its year (js/modules/editor-fit.js) */
 .curve-editor-cell.thin-off { display: none; }
 .curve-editor-num {
     width: 100%;

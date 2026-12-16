@@ -43,6 +43,9 @@ const WIDTHS = {
   // A large phone: still below 701 px, where a closed input group is
   // display: none and the editor in it has no width
   'phone-600': { viewport: { width: 600, height: 900 }, hasTouch: true, isMobile: true },
+  // A large phone held upright: the Dutch readout over the editor is longest
+  // against this width
+  'phone-480': { viewport: { width: 480, height: 900 }, hasTouch: true, isMobile: true },
   tablet: { viewport: { width: 768, height: 1024 } },
   // A tablet with a touch screen: the row of fields, and taps whose touchend
   // the chart cancels, as on a phone
@@ -404,8 +407,79 @@ const SEQUENCES = [
     },
   },
   {
+    n: 5, tag: 'V6', widths: ['desktop'],
+    name: 'hover every year, pin and unpin, at widths from 701 to 1440 px, line and box view',
+    // Whether the legend stands in the title row once depended on how wide
+    // the pinned year's chip and the box view's readout were at the moment,
+    // and once moved down it stayed down; it happened only at the widths where
+    // the legend just fitted, which differ by language and view. So every
+    // width from a tablet's up is tried, in both views, with every year
+    // hovered (the readout follows it) and a year pinned and let go.
+    async run(s) {
+      const widths = Array.from({ length: 24 }, (_, k) => 701 + 32 * k).concat([1440]);
+      const tops = async () => {
+        const st = await readPage(s.page);
+        return { plot: st.plotTop, editor: st.editorTop };
+      };
+      for (const view of ['line', 'boxplot']) {
+        if (view === 'boxplot') await tap(s, '#boxplot-btn');
+        const moved = [];
+        for (const width of widths) {
+          await s.page.setViewportSize({ width, height: 1000 });
+          await settle(s.page, 250);
+          await s.page.mouse.move(1, 1);
+          await inView(s.page, '#returnChart');
+          await settle(s.page, 150);
+          const a = await tops();
+          const at = (await readPage(s.page)).chartXs;
+          const box = await s.page.locator('#returnChart').boundingBox();
+          const y = box.y + box.height * 0.6;
+          const seen = [];
+          if (view === 'boxplot') {
+            for (const x of at) {
+              await s.page.mouse.move(x, y);
+              await s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+              seen.push(await tops());
+            }
+          }
+          await s.page.mouse.click(at[8], y);
+          await settle(s.page, 150);
+          seen.push(await tops());
+          await s.page.locator('#chart-pin .hv-year-chip').click();
+          await s.page.mouse.move(1, 1);
+          await settle(s.page, 150);
+          seen.push(await tops());
+          const off = Math.max(...seen.map(t => Math.max(Math.abs(t.plot - a.plot), Math.abs(t.editor - a.editor))));
+          if (off >= 1) moved.push(`${width}: ${off.toFixed(0)} px`);
+        }
+        check(this.tag, `${view} view, ${widths.length} widths 701-1440: plot and editor tops unchanged by hover, pin and unpin`,
+          moved.length === 0, moved.join(', '));
+      }
+      await s.page.setViewportSize(WIDTHS.desktop.viewport);
+      await settle(s.page);
+      await editorChecks(this.tag, s, s.page, 'after the widths');
+    },
+  },
+  {
     n: 6, tag: 'stays-put', widths: ['phone', 'tablet'],
     name: 'switch parameter while narrow',
+    async run(s) {
+      const a = await readPage(s.page);
+      for (const param of ['monthly_rent', 'cpb_inflation', 'property_price', 'transfer_tax', 'mortgage_rate']) {
+        await tap(s, `.tv-tab[data-param="${param}"]`);
+        const b = await readPage(s.page);
+        check(this.tag, `${param}: editor top unchanged`, Math.abs(b.editorTop - a.editorTop) < 1,
+          `${a.editorTop} -> ${b.editorTop}`);
+        await editorChecks(this.tag, s, s.page, param);
+      }
+    },
+  },
+  {
+    // The readout above the editor is longer in Dutch: there it wrapped onto
+    // a second line for some parameters and not for others, at a tablet's
+    // width and on a large phone, and moved the editor
+    n: 6, tag: 'stays-put', widths: ['phone-480', 'tablet'], lang: 'nl',
+    name: 'switch parameter while narrow (Dutch)',
     async run(s) {
       const a = await readPage(s.page);
       for (const param of ['monthly_rent', 'cpb_inflation', 'property_price', 'transfer_tax', 'mortgage_rate']) {
@@ -449,6 +523,14 @@ const SEQUENCES = [
         const fields = st.labels.filter(l => l.field).length;
         const labels = st.labels.filter(l => l.shown).length;
         check(this.tag, `${param}: 17 fields and 17 labels`, fields === 17 && labels === 17, `${fields} fields, ${labels} labels`);
+        if (param === 'property_price') {
+          // In thousands of euros: the figures short enough for every year's field
+          const texts = await s.page.$$eval('#vertical-sliders-container .curve-editor-cell .curve-editor-num', ns => ns.map(n => n.value));
+          check(this.tag, 'property_price: shown in thousands of euros', texts.every(t => /^\d{1,3}(,\d{3})?$/.test(t) && Number(t.replace(',', '')) < 2000),
+            texts.slice(0, 3).join(' '));
+          const tab = await s.page.$eval('.tv-tab[data-param="property_price"]', n => n.textContent.replace(/\s+/g, ' ').trim());
+          check(this.tag, 'property_price tab: "Average sale price (€ ×1,000)"', tab === 'Average sale price (€ ×1,000)', tab);
+        }
       }
       await editorChecks(this.tag, s, s.page, 'parameters');
     },
@@ -574,8 +656,8 @@ const runs = new Set(results.map(r => r.seq)).size;
 const seconds = Math.round((Date.now() - started) / 1000);
 console.log('');
 console.log(`Pre-push routine (tests/prepush.mjs, local Chromium): ${runs} runs of `
-  + `${new Set(results.map(r => r.seq.split(' ')[0])).size} two-step sequences at 375 and 600 px with touch, `
-  + `768 px with and without touch and 1280 px, one in Dutch, ${results.length} checks in ${seconds} s: `
+  + `${new Set(results.map(r => r.seq.split(' ')[0])).size} two-step sequences at 375, 480 and 600 px with touch, `
+  + `768 px with and without touch, 1280 px and widths from 701 to 1440 px, two in Dutch, ${results.length} checks in ${seconds} s: `
   + `${count('PASS')} passed, ${count('FAIL')} failed${failTags.length ? ` (${failTags.join(', ')})` : ''}, `
   + `${count('KNOWN')} known${knownTags.length ? ` (${knownTags.join(', ')}, fixed in a later push)` : ''}.`
   + (count('FAIL') ? ' Not ready to push.' : ' Ready to push.'));

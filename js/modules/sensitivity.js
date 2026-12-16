@@ -100,7 +100,20 @@ function write(element, html) {
   if (element) element.innerHTML = html;
 }
 
+// The editor's readout as it is written into the page: the sentence for the
+// parameter shown, and under it, invisible, the sentence of every other
+// parameter with a figure of the widest kind. All of them share one grid cell
+// (css/curve-editor.css), so the line is always as wide as the longest of
+// them: switching parameter never changes its width, never wraps the row it
+// stands in, and so never moves the editor under it.
+export function sensitivityLine(entry, language = lang()) {
+  if (!entry) return '';
+  const ghosts = Object.keys(EDITOR_STEPS).map(param => '<span class="sens-ghost" aria-hidden="true">'
+    + `${sensitivityText(param, { year: entry.year, value: -88.88 }, language)}</span>`);
+  return `<span class="sens-now">${sensitivityText(entry.param, entry, language)}</span>${ghosts.join('')}`;
+}
+
 function render() {
   if (!elements) return;
-  if (last.editor) write(elements.tvpSensitivityValue, sensitivityText(last.editor.param, last.editor));
+  if (last.editor) write(elements.tvpSensitivityValue, sensitivityLine(last.editor));
 }

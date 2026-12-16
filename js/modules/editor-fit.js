@@ -7,16 +7,17 @@
 // whatever a width, a label or an inset does. What is left to decide here is
 // what fits at the spacing the chart gives: on a phone the years stand too
 // close to drag a point or to type under each one, so the editor takes a tap
-// on a year and one field for it; from a tablet up every year has its field,
-// in a smaller font where the spacing is tight, and every other one where even
-// that does not fit.
+// on a year and one field for it; from a tablet up every year has its field
+// and its year, in a smaller font where the spacing is tight. No field is ever
+// left out: the editor shows its figures short enough for that (the sale price
+// in thousands of euros, curve-editor.js).
 //
 // Pure: the curve editor measures, this decides, and the tests ask the same.
 
 // Under this spacing between two years (px) the editor works as on a phone:
 // about the year spacing of the chart on a phone's width.
 export const PHONE_SPACING = 28;
-// A value field's type size, at most and at least, before fields are thinned
+// A value field's type size, at most, and the least the row is set in
 export const FONT_MAX = 11;
 export const FONT_MIN = 8;
 // The widest a year's value field is, the least room between two, and the room
@@ -71,28 +72,27 @@ export function cellWidth(band) {
 }
 
 /**
- * How the value fields fit at a year spacing: { step, width, font }.
+ * How the value fields fit at a year spacing: { width, font }.
  *
  * widest: the widest of the values as the fields show them, in px at
- * FONT_MAX. Every field (step 1) in the full font where it fits; else in a
- * smaller font, down to FONT_MIN; where even that does not fit, every other
- * field (step 2, then 3), each as wide as the room its neighbours leave.
- * The fields never ask for more room than the spacing gives.
+ * FONT_MAX. Every year keeps its field, as wide as the spacing allows, in the
+ * full font where the widest value fits and in a smaller one where it does
+ * not, never under FONT_MIN (a single field whose own number is still longer
+ * is set smaller on its own by the editor). The field never asks for more
+ * room than the spacing gives.
  */
 export function fieldFit(band, widest) {
   const need = Number.isFinite(widest) && widest > 0 ? widest : 0;
-  let last = null;
-  for (let step = 1; step <= 3; step++) {
-    const width = cellWidth(band * step);
-    const room = width - CELL_INSET;
-    const font = need ? Math.min(FONT_MAX, (FONT_MAX * room) / need) : FONT_MAX;
-    last = { step, width, font: Math.floor(Math.max(font, 0) * 4) / 4 };
-    if (font >= FONT_MIN) return last;
-  }
-  return { ...last, font: FONT_MIN };
+  const width = cellWidth(band);
+  const room = width - CELL_INSET;
+  const font = need ? Math.min(FONT_MAX, (FONT_MAX * room) / need) : FONT_MAX;
+  return { width, font: Math.max(FONT_MIN, Math.floor(Math.max(font, 0) * 4) / 4) };
 }
 
-/** Every how many years a label `labelWidth` px wide can stand at this spacing. */
+/**
+ * Every how many years a label `labelWidth` px wide can stand at this spacing:
+ * for a phone's row of years only, which holds no fields.
+ */
 export function labelStep(band, labelWidth) {
   if (!(band > 0) || !(labelWidth > 0)) return 1;
   return Math.max(1, Math.ceil((labelWidth + 4) / band));

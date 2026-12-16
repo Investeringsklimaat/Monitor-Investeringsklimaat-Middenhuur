@@ -108,9 +108,16 @@
 }
 .hv-main .chart-head > * { pointer-events: auto; }
 .hv-main .chart-head > .box-readout { pointer-events: none; }
+/* In the box view the readout has a room of one width whatever the year's
+   figures: that of its widest year, measured by js/modules/cards.js
+   (--readout-room). The row wraps it onto a line of its own, or not, by that
+   room and not by its text, and the chart keeps the legend clear of it (it
+   reads this max-width, js/modules/chart.js). Hovering another year moves
+   nothing. In the line view it takes no room at all. */
 .chart-head .box-readout {
-    flex: 0 1 auto;
+    flex: 0 1 var(--readout-room, 420px);
     min-width: 0;
+    max-width: var(--readout-room, 420px);
     margin-left: auto;
     text-align: right;
     font-size: 11px;
@@ -120,7 +127,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.chart-head .box-readout[hidden] { display: block; visibility: hidden; }
+.chart-head .box-readout[hidden] { display: none; }
+.chart-head .box-readout.holds-room[hidden] { display: block; visibility: hidden; }
 
 /* The title, and beside it on its baseline the view switch as plain small
    text: the view shown a little darker. Each word is a button with room
@@ -145,10 +153,10 @@
 .view-sep { margin: 0 3px; color: #d1d5db; }
 
 /* The pinned year in the chart's title row; the row keeps its height without.
-   Its room is held while no year is pinned, so the legend the chart places in
-   the row (js/modules/chart.js) stands where it does with a chip or without:
+   Its box has one width, with a chip or without, so the legend the chart
+   places in the row (js/modules/chart.js) stands where it does either way:
    pinning a year moves neither the legend nor the plot under it. */
-.chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; min-width: 58px; margin-right: auto; }
+.chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; flex: none; width: 58px; margin-right: auto; }
 .chart-head .chart-pin .hv-year-chip { font-size: 12px; padding: 1px 7px; }
 
 /* What the dots or the boxes are: over the plot, under the title row and the
@@ -431,9 +439,11 @@ button.hv-year-chip:focus-visible { outline: 2px solid #2a78d6; outline-offset: 
         order: 3; flex-basis: 100%; text-align: left;
         /* two lines held, so the whole readout shows and nothing shifts */
         white-space: normal; line-height: 1.4; height: 2.8em;
+        max-width: none;
     }
     /* its row only while there is a readout: no empty room over the legend */
-    .chart-head .box-readout[hidden] { display: none; }
+    .chart-head .box-readout[hidden],
+    .chart-head .box-readout.holds-room[hidden] { display: none; }
 
     .hv-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .hv-card { height: 132px; padding: 6px 8px; }

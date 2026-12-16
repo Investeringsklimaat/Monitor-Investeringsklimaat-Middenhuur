@@ -34,6 +34,8 @@ const translations = {
     'Basic inflation': 'Inflation',
     'CPI growth': 'CPI growth',
     'Property price': 'Average sale price',
+    // The sale price's unit in the editor, which counts it in thousands of euros
+    'Unit thousand euros': '(€ ×1,000)',
     // Under the editor's head while the sale price is the parameter
     'Price note': '* The model buys at 80% of this price.',
     'Property price growth (YoY)': 'Property price growth (YoY)',
@@ -165,6 +167,7 @@ const translations = {
     'Basic inflation': 'Inflatie',
     'CPI growth': 'Inflatie (CPI)',
     'Property price': 'Gemiddelde verkoopprijs',
+    'Unit thousand euros': '(€ ×1.000)',
     // Under the editor's head while the sale price is the parameter
     'Price note': '* Het model koopt tegen 80% van deze prijs.',
     'Property price growth (YoY)': 'Prijsstijgingen Leegwaarde',

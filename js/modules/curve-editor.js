@@ -52,16 +52,27 @@ const LINE = '#7a7a7a';
 const TINT = '#dde5f0';
 
 // Range, a drag's rounding and display per parameter, in the units the server
-// sends (CPB inflation as a decimal, the rest as shown). A typed value is not
-// rounded.
+// sends (CPB inflation as a decimal, the rest as shown). scale turns a value
+// into what the editor shows and takes: CPB inflation in percent, the sale
+// price in thousands of euros ("490" is 490,000), so that its figure is as
+// short as the others' and every year keeps its field from a tablet's width
+// up. Only the editor counts in thousands: the Data tab, Excel and the
+// sensitivity keep whole euros. A typed value is not rounded.
 const SPECS = {
   mortgage_rate: { min: 0, max: 15, round: 0.01, decimals: 2, unit: '%', scale: 1 },
   monthly_rent: { min: 300, max: 4000, round: 1, decimals: 0, unit: '€', scale: 1 },
   cpb_inflation: { min: -0.02, max: 0.15, round: 0.001, decimals: 1, unit: '%', scale: 100 },
-  property_price: { min: 50000, max: 1500000, round: 500, decimals: 0, unit: '€', scale: 1 },
+  property_price: { min: 50000, max: 1500000, round: 500, decimals: 0, unit: '€', scale: 0.001 },
   transfer_tax: { min: 0, max: 20, round: 0.1, decimals: 1, unit: '%', scale: 1 },
 };
 const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scale: 1 };
+
+// A value as the editor shows it, back in the server's units. The sale price
+// comes back in whole euros: a figure in thousands with decimals ("50.035")
+// would otherwise carry the noise of the division into the Data tab and Excel.
+function unscaled(v, s) {
+  return s.scale < 1 ? Math.round(v / s.scale) : v / s.scale;
+}
 
 // px from a point that counts as pressing it; wider for a finger
 const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 26 : 16;
@@ -101,8 +112,8 @@ export class CurveEditor {
     // Away from a phone: the index of the row field that has the keyboard
     // (-1: none)
     this.typing = -1;
-    // How the value fields fit: every step'th one, in this font and width
-    this.fit = { step: 1, width: 42, font: FONT_MAX };
+    // How the value fields fit: in this font and width
+    this.fit = { width: 42, font: FONT_MAX };
     // Something asked to be drawn or measured while the editor had no width;
     // the next look at it with a width draws it all again
     this.owed = false;
@@ -390,7 +401,11 @@ export class CurveEditor {
     if (text === this.shown(i, true) || text === this.shown(i)) return;
     const v = readNumber(text, i18n.getCurrentLanguage(), s.min * s.scale, s.max * s.scale);
     if (!Number.isFinite(v)) { refresh(); return; }
-    const next = this.clamp(v / s.scale);
+    // A sale price typed in whole euros out of habit ("490000") is above any
+    // figure in thousands the field takes, and within the euros it takes: it
+    // is read as euros rather than clamped to the top of the range.
+    let next = this.clamp(unscaled(v, s));
+    if (s.scale < 1 && v > s.max * s.scale && v >= s.min && v <= s.max) next = this.clamp(v);
     if (next === this.values[i]) { refresh(); return; }
     this.values[i] = next;
     this.draw();
@@ -635,19 +650,20 @@ export class CurveEditor {
   }
 
   // The fields between the chart's years (editor-fit.js decides): one font for
-  // the row, smaller where the years stand close, and every other field where
-  // even that does not fit. A field whose own number is longer than the rest
-  // (a typed value with many decimals) is set smaller on its own, until the
-  // whole of it shows. On a phone only the years show, as many as fit.
+  // the row, smaller where the years stand close, and every year keeps its
+  // field and its year. A field whose own number is longer than the rest (a
+  // typed value with many decimals) is set smaller on its own, until the whole
+  // of it shows. On a phone only the years show, as many as fit.
   fitInputs() {
     if (!this.xs || !this.inputs.length) return;
     // Text is measured against the years' spacing: not while hidden
     if (this.hidden()) { this.owed = true; return; }
     const band = spacingOf(this.xs);
     let fit;
+    let step = 1;
     if (this.phone) {
-      const step = labelStep(band, this.measure(String(this.years[0])) * (9.5 / FONT_MAX));
-      fit = { step, width: Math.max(1, Math.floor(band * step) - 1), font: FONT_MAX };
+      step = labelStep(band, this.measure(String(this.years[0])) * (9.5 / FONT_MAX));
+      fit = { width: Math.max(1, Math.floor(band * step) - 1), font: FONT_MAX };
     } else {
       const widest = Math.max(...this.years.map((_, i) => this.measure(this.shown(i))));
       fit = fieldFit(band, widest);
@@ -657,7 +673,8 @@ export class CurveEditor {
     this.inputs.forEach((input, i) => {
       const cell = input.parentElement;
       cell.style.width = `${fit.width}px`;
-      cell.classList.toggle('thin-off', !keeps(i, fit.step));
+      // Only a phone's row of years is thinned; its fields are not in the row
+      cell.classList.toggle('thin-off', !keeps(i, step));
       input.style.fontSize = '';
       if (this.phone || !input.isConnected || !cell.offsetParent) return;
       let size = fit.font;
@@ -698,7 +715,7 @@ export class CurveEditor {
   fromPixel(x, y) {
     if (!this.xs || !this.chart.containPixel('grid', [x, y])) return null;
     const [, v] = this.chart.convertFromPixel('grid', [x, y]);
-    return [this.nearest(x), v / this.spec().scale];
+    return [this.nearest(x), unscaled(v, this.spec())];
   }
 
   // The year whose x is nearest

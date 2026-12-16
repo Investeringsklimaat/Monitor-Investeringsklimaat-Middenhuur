@@ -458,12 +458,18 @@ function yAxisLeft(min, max) {
 // into that row, centred over the chart as it has always been, where it clears
 // what is in the row; where it does not, it goes under the row. The note on
 // what the dots or the boxes are comes next, and the plot starts under it.
+//
+// What comes and goes in the row is given fixed room there (css/cards.css):
+// the pinned year a box of one width with a chip or without, and in the box
+// view the box readout its most, whatever its figures. The choice is made
+// against that room and not against what the row holds at the moment, so it
+// depends on the width, the language and the view alone: pinning a year,
+// letting it go or hovering another never moves the legend or the plot.
 const noteEl = () => document.getElementById('chart-note');
 const headEl = () => document.querySelector('.chart-container .chart-head');
 const ROW_H = 24;
 const LEGEND_CLEAR = 16;
 const LEGEND_PAD = 5;
-let legendInRow = true;
 let legendTop = 1;
 let contentTop = ROW_H + 2;
 function gridTop() {
@@ -489,10 +495,9 @@ function legendRect() {
 }
 
 // Where the legend, the note and the plot stand, worked out again after every
-// drawing and every change of size. lift false: only a move down is taken, so
-// a readout that grows and shrinks while years are hovered does not make the
-// legend jump up and down; the next drawing, resize or switch decides afresh.
-function placeTop({ lift = true } = {}) {
+// drawing and every change of size: the same answer for the same width,
+// language and view, whatever year is pinned or hovered.
+function placeTop() {
   if (!chart) return;
   const head = headEl();
   const dom = typeof chart.getDom === 'function' ? chart.getDom() : null;
@@ -508,23 +513,27 @@ function placeTop({ lift = true } = {}) {
       if (el.hidden || !el.getClientRects().length) continue;
       const r = el.getBoundingClientRect();
       // Only what stands in the first row; on a phone the readout has a row of its own
-      if (!r.width || r.top - hb.top > ROW_H / 2) continue;
-      if (el.classList.contains('box-readout')) rightStart = Math.min(rightStart, r.left - box.left);
-      else leftEnd = Math.max(leftEnd, r.right - box.left);
+      if (r.top - hb.top > ROW_H / 2) continue;
+      if (el.classList.contains('box-readout')) {
+        // The readout's room, not its text: it is never wider than this
+        const room = parseFloat(getComputedStyle(el).maxWidth);
+        rightStart = Math.min(rightStart, hb.right - box.left - (Number.isFinite(room) ? room : r.width));
+      } else if (r.width) {
+        // The title and the pinned year's box, each of a fixed width
+        leftEnd = Math.max(leftEnd, r.right - box.left);
+      }
     }
   }
   const rect = legendRect();
-  const fits = !rect || (rect.height <= ROW_H - 4
+  const inRow = !rect || (rect.height <= ROW_H - 4
     && rect.left >= leftEnd + LEGEND_CLEAR && rect.right <= rightStart - LEGEND_CLEAR);
-  const inRow = fits && (lift || legendInRow);
   const legendH = rect ? rect.height : 12;
   // The legend's top is that of its padding
   const nextLegendTop = (inRow ? Math.round((ROW_H - legendH) / 2) : Math.round(headH + 4)) - LEGEND_PAD;
   const nextContentTop = inRow ? Math.round(headH + 2) : Math.round(headH + 4 + legendH + 6);
   const note = noteEl();
   if (note) note.style.top = `${nextContentTop}px`;
-  if (inRow === legendInRow && nextLegendTop === legendTop && nextContentTop === contentTop) return;
-  legendInRow = inRow;
+  if (nextLegendTop === legendTop && nextContentTop === contentTop) return;
   legendTop = nextLegendTop;
   contentTop = nextContentTop;
   chart.setOption({ legend: { top: legendTop }, grid: { top: gridTop() } });
@@ -546,9 +555,10 @@ function watchNote() {
   noteWatcher.observe(note);
 }
 
-// What stands in the title row changes size on its own: the pinned year comes
-// and goes, the box readout follows the year. Watched, so the legend can move
-// under the row when they would meet.
+// The title row's height changes with what wraps in it (a language, a width,
+// the box readout's own row on a phone): watched, so the legend and the plot
+// follow. What comes and goes in the row has fixed room there, so a pinned or
+// hovered year changes nothing that is read here.
 let headWatcher = null;
 let headFrame = 0;
 function watchHead() {
@@ -556,7 +566,7 @@ function watchHead() {
   if (headWatcher || !head || typeof ResizeObserver !== 'function') return;
   headWatcher = new ResizeObserver(() => {
     if (headFrame) return;
-    headFrame = requestAnimationFrame(() => { headFrame = 0; placeTop({ lift: false }); });
+    headFrame = requestAnimationFrame(() => { headFrame = 0; placeTop(); });
   });
   headWatcher.observe(head);
   for (const el of head.children) headWatcher.observe(el);

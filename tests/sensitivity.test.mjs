@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { settingsFor, near } from './helpers.mjs';
 
-const { editorSensitivity, settingSensitivity, sensitivityText } = await import('../js/modules/sensitivity.js');
+const sensitivity = await import('../js/modules/sensitivity.js');
+const { editorSensitivity, settingSensitivity, sensitivityText, EDITOR_STEPS } = sensitivity;
 
 const mortgage = type => editorSensitivity('mortgage_rate', 2026, settingsFor(type), type);
 
@@ -40,4 +41,26 @@ test('readouts name the year, the unit and the step, in NL and EN', () => {
   assert.match(sensitivityText('property_price', { year: 2026, value: -0.2 }, 'nl'), /bij \+1% /);
   assert.match(sensitivityText('period', { year: 2026, value: 0.05 }, 'en'), /for \+1 year holding period/);
   assert.match(sensitivityText('ltv', { year: 2026, value: -0.1 }, 'nl'), /bij \+1 %-punt LTV/);
+});
+
+// The editor's readout line holds the sentence of every parameter (all but the
+// one shown invisible), so it is as wide whichever parameter is shown and a
+// switch of parameter moves nothing under it.
+test('the readout line holds the sentence of every parameter, the shown one visible', () => {
+  assert.equal(typeof sensitivity.sensitivityLine, 'function', 'sensitivityLine is exported');
+  for (const language of ['nl', 'en']) {
+    for (const shown of Object.keys(EDITOR_STEPS)) {
+      const entry = { param: shown, year: 2026, value: -0.786 };
+      const line = sensitivity.sensitivityLine(entry, language);
+      assert.ok(line.startsWith(`<span class="sens-now">${sensitivityText(shown, entry, language)}</span>`),
+        `${language} ${shown}: the shown sentence first`);
+      for (const param of Object.keys(EDITOR_STEPS)) {
+        const ghost = sensitivityText(param, { year: 2026, value: -88.88 }, language);
+        assert.ok(line.includes(`<span class="sens-ghost" aria-hidden="true">${ghost}</span>`),
+          `${language} ${shown}: holds ${param}`);
+      }
+      assert.equal(line.match(/<span class="sens-ghost"/g).length, Object.keys(EDITOR_STEPS).length);
+    }
+  }
+  assert.equal(sensitivity.sensitivityLine(null, 'en'), '');
 });

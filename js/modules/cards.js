@@ -394,21 +394,58 @@ function renderStanding(f) {
   els.normRun.textContent = run;
 }
 
+// The box readout for year index i, as it is shown.
+function boxReadoutText(i, year) {
+  const b = boxStatsAt(i);
+  const t = text();
+  return b && Number.isFinite(b.med)
+    ? `${year} · ${t.box.min} ${num(b.min)} · Q1 ${num(b.q1)} · ${t.box.med} ${num(b.med)} · Q3 ${num(b.q3)} · ${t.box.max} ${num(b.max)}`
+    : `${year}`;
+}
+
+// The readout's room in the title row is that of its widest year, in the
+// language and with the figures in force (css/cards.css reads it as
+// --readout-room): hovering another year changes nothing in the row, and the
+// legend beside it (js/modules/chart.js) stands as close as the real readout
+// lets it. Measured again only when those texts change, and not while the
+// row has no width (a hidden tab), which would measure nothing, nor on a
+// phone, where the readout wraps in a row of its own and takes no room beside
+// the legend.
+let roomFor = '';
+function holdReadoutRoom(box, s) {
+  const texts = s.years.map((year, i) => boxReadoutText(i, year));
+  const key = texts.join('\n');
+  if (key === roomFor || !box.getClientRects().length) return;
+  if (getComputedStyle(box).whiteSpace !== 'nowrap') return;
+  const shown = box.textContent;
+  const range = document.createRange();
+  let widest = 0;
+  for (const line of texts) {
+    box.textContent = line;
+    range.selectNodeContents(box);
+    widest = Math.max(widest, range.getBoundingClientRect().width);
+  }
+  box.textContent = shown;
+  if (!(widest > 0)) return;
+  roomFor = key;
+  box.style.setProperty('--readout-room', `${Math.ceil(widest) + 1}px`);
+}
+
 function renderBoxReadout(f) {
   const box = els.box;
   if (!box) return;
   const s = getSeries();
+  // The room is the box view's alone: in the line view the readout takes none
+  box.classList.toggle('holds-room', s.view === 'boxplot');
   if (s.view !== 'boxplot' || f.index < 0) {
     box.textContent = '';
     box.hidden = true;
+    if (s.view === 'boxplot') holdReadoutRoom(box, s);
     return;
   }
-  const b = boxStatsAt(f.index);
-  const t = text();
   box.hidden = false;
-  box.textContent = b && Number.isFinite(b.med)
-    ? `${f.year} · ${t.box.min} ${num(b.min)} · Q1 ${num(b.q1)} · ${t.box.med} ${num(b.med)} · Q3 ${num(b.q3)} · ${t.box.max} ${num(b.max)}`
-    : `${f.year}`;
+  holdReadoutRoom(box, s);
+  box.textContent = boxReadoutText(f.index, f.year);
 }
 
 // ---------- the slim bar ----------
@@ -436,7 +473,13 @@ function watchScroll() {
     if (above) barHeight = bar.offsetHeight;
   };
   window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', () => { measureBar(); update(); });
+  window.addEventListener('resize', () => {
+    measureBar();
+    update();
+    // A phone's width measures no room for the box readout: from a wider one it is
+    const s = getSeries();
+    if (els.box && s.view === 'boxplot') holdReadoutRoom(els.box, s);
+  });
   document.addEventListener('click', event => {
     if (event.target.closest('.tab-button, #compare-types')) requestAnimationFrame(update);
   });
