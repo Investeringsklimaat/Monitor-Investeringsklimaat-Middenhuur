@@ -1,5 +1,7 @@
 // utils.js - Utility functions
 
+import { roundTo } from './shown.js';
+
 // Text made safe to put into HTML: & < > " escaped, null and undefined as ''.
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -86,8 +88,11 @@ export function localeOf(language) {
 export function formatNumber(value, decimals, language,
   { grouping = false, maxDecimals = decimals } = {}) {
   if (!Number.isFinite(value)) return '—';
-  const body = Math.abs(value).toLocaleString(localeOf(language), {
-    minimumFractionDigits: decimals, maximumFractionDigits: Math.max(decimals, maxDecimals),
+  // Rounded by the page's one rule (shown.js) before it is written, so every
+  // place gives the same figure for the same value.
+  const most = Math.max(decimals, maxDecimals);
+  const body = Math.abs(roundTo(value, most)).toLocaleString(localeOf(language), {
+    minimumFractionDigits: decimals, maximumFractionDigits: most,
     useGrouping: grouping,
   });
   // A value that rounds to zero is shown without a sign.

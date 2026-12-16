@@ -10,7 +10,7 @@
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
 import { watchSize, formatNumber } from './utils.js';
-import { shownStanding } from './shown.js';
+import { shownStanding, shownDiffers } from './shown.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -188,9 +188,11 @@ function stats(values) {
 // over with every line drawn. It is shown only once an edit has moved the line
 // away from it, the rule the Chart.js version used: no line, no legend row, no
 // tooltip row before that, all three from here.
+// Departs: some year shows a different figure on two decimals, the test the
+// cards' grey change against the default uses too (shown.js shownDiffers).
 export function referenceDeparts(irr, reference) {
   if (!Array.isArray(reference) || !reference.length || !Array.isArray(irr)) return false;
-  return irr.some((val, idx) => Math.abs(val - (reference[idx] || 0)) > 0.01);
+  return irr.some((val, idx) => Number.isFinite(val) && shownDiffers(val, reference[idx] || 0));
 }
 function referenceShown() {
   return referenceDeparts(irrValues, originalIRRData);
@@ -242,9 +244,8 @@ function yMax() {
 }
 
 // A figure of one year for the end labels, in the language's own decimals.
-const fmt = v => (Number.isFinite(v) ? `${v.toLocaleString(
-  i18n.getCurrentLanguage() === 'nl' ? 'nl-NL' : 'en-GB',
-  { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%` : '');
+// Rounded as the cards round (shown.js), with a true minus sign.
+const fmt = v => (Number.isFinite(v) ? `${formatNumber(v, 2, i18n.getCurrentLanguage())}%` : '');
 
 // The figures of the hovered year, beside the crosshair, each at its own point
 // in its line's colour: plain text with a thin white outline, no box. No year,
@@ -764,16 +765,23 @@ function boxSeries(samples) {
   ];
 }
 
+// The foot of the y axis: 0, or the next even figure under the lowest value
+// drawn where one is below zero (−0.3 gives −2, −2.5 gives −4).
+export function axisFloor(values) {
+  const drawn = (values || []).filter(Number.isFinite);
+  if (!drawn.length) return 0;
+  return Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2);
+}
+
 function buildOption() {
   const isBox = view === 'boxplot';
   const samples = cloudSamples();
 
-  // Box whiskers may run below 0%; the line view keeps the 0% floor. A year
-  // without dots has no say in it.
-  const drawn = samples.flat().filter(Number.isFinite);
-  const yMin = isBox && drawn.length
-    ? Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2)
-    : 0;
+  // The axis starts at 0%, or lower, at the next even figure, where a box's
+  // whisker, a line or a dot runs below it. A year without dots has no say.
+  const yMin = isBox ? axisFloor(samples.flat())
+    : axisFloor([...samples.flat(), ...irrValues, ...capmValues,
+      ...(referenceShown() ? originalIRRData || [] : [])]);
   const yTop = yMax();
   const axisLeft = yAxisLeft(yMin, yTop);
   plotLeft = axisLeft.left;

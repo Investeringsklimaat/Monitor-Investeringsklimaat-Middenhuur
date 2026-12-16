@@ -205,8 +205,8 @@
     "field": "Interest (>10y)"
    },
    "used": {
-    "en": "Loan rate = this + the investor type's spread; January of each year, 2026 per the choice above",
-    "nl": "Leenrente = deze waarde + opslag van het beleggerstype; januari van elk jaar, 2026 volgens de keuze hierboven"
+    "en": "Loan rate = this + the investor type's spread; January of each year",
+    "nl": "Leenrente = deze waarde + opslag van het beleggerstype; januari van elk jaar"
    },
    "source": {
     "name": "DNB",
@@ -276,8 +276,8 @@
     "field": "Yield"
    },
    "used": {
-    "en": "Risk-free rate, per the choice above",
-    "nl": "Risicovrije rente, volgens de keuze hierboven"
+    "en": "Risk-free rate",
+    "nl": "Risicovrije rente"
    },
    "source": {
     "name": "ECB",

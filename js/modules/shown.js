@@ -10,13 +10,25 @@
 //
 // Display only: the calculation keeps every decimal.
 
-// A value rounded to two decimals, half away from zero, as toLocaleString
-// writes it; null where there is none.
-export function round2(value) {
-  if (value === null || value === undefined || !Number.isFinite(Number(value))) return null;
+// A value rounded to a number of decimals, half away from zero, the way the
+// figure is written: 4.895 is 4.90, though the computer holds it as
+// 4.894999…, which a plain Math.round would take down to 4.89. The value is
+// first read to twelve significant digits, which drops that last-bit error and
+// nothing a figure on the page shows. Null where there is none; never −0.
+// Every figure the page writes goes through this one function (utils.js
+// formatNumber, the cards, the chart's labels and hover figures, the Data tab).
+export function roundTo(value, decimals) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) return null;
   const v = Number(value);
-  const r = Math.sign(v) * Math.round(Math.abs(v) * 100) / 100;
+  const scale = Math.pow(10, decimals);
+  const scaled = Number((Math.abs(v) * scale).toPrecision(12));
+  const r = Math.sign(v) * Math.round(scaled) / scale;
   return r === 0 ? 0 : r;
+}
+
+// Two decimals: the IRR, the norm and their difference as the page shows them.
+export function round2(value) {
+  return roundTo(value, 2);
 }
 
 // The difference of two figures as shown: round2(a) − round2(b), itself on two
@@ -35,4 +47,12 @@ export function shownStanding(irr, capm) {
   const d = shownDiff(irr, capm);
   if (d === null) return null;
   return d > 0 ? 'above' : d < 0 ? 'below' : 'equal';
+}
+
+// Whether two figures show differently on two decimals: the one test for the
+// cards' grey change against the default and for the dashed reference line,
+// which is drawn once the line in force shows a figure the reference does not.
+export function shownDiffers(a, b) {
+  const d = shownDiff(a, b);
+  return d !== null && d !== 0;
 }

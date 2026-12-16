@@ -278,15 +278,25 @@ button.hv-year-chip { cursor: pointer; }
     white-space: nowrap;
 }
 .hv-norm-badge[hidden] { display: none; }
-/* one line held, so the change line under it never moves */
-.hv-norm-run { min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one line held, so the change line under it never moves; where the card is
+   too narrow for it the line wraps, so the year always shows */
+.hv-norm-run { min-height: 1.3em; white-space: normal; }
 
 /* the fourth card: one row per type, an IRR bar in a grey track, a dark tick
    at the year's CAPM norm */
-.hv-type-rows { display: grid; gap: 1px; margin-top: 3px; }
+.hv-type-rows {
+    display: grid;
+    /* the name in full; the bar takes what is left. The columns belong to the
+       list, so every row's track starts and ends at the same place and the
+       bars can be compared */
+    grid-template-columns: max-content minmax(16px, 1fr) 7ch;
+    gap: 1px 8px;
+    margin-top: 3px;
+}
 .hv-type-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 26% 7ch;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
     gap: 8px;
     width: 100%;
@@ -304,7 +314,7 @@ button.hv-year-chip { cursor: pointer; }
 }
 .hv-type-row:hover { background: #f0f0f0; }
 .hv-type-row.active { background: #e6e6e6; font-weight: 700; }
-.hv-type-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hv-type-name { white-space: nowrap; }
 .hv-type-track { position: relative; height: 8px; background: #e5e7eb; }
 .hv-type-bar { position: absolute; top: 0; bottom: 0; left: 0; background: #1d3f72; }
 .hv-type-tick {
@@ -369,6 +379,22 @@ button.hv-year-chip { cursor: pointer; }
     /* here a title may wrap: room for two lines in every card, so the
        figures stand level */
     .hv-card-label { white-space: normal; min-height: 2.7em; }
+    /* two lines held for the "since" line, so the change line stays put */
+    .hv-norm-run { min-height: 2.6em; }
+    /* the type's name on a line of its own, its bar and figure under it, so
+       the name shows in full in the narrowest card */
+    .hv-type-rows { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .hv-type-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        gap: 0 6px;
+        padding: 1px 2px;
+        font-size: 11px;
+    }
+    .hv-type-name { grid-column: 1 / -1; grid-row: 1; }
+    .hv-type-track { grid-column: 1; grid-row: 2; height: 5px; }
+    .hv-type-tick { top: -2px; bottom: -2px; }
+    .hv-type-value { grid-column: 2; grid-row: 2; }
 }
 
 @media (max-width: 700px) {
@@ -397,7 +423,8 @@ button.hv-year-chip { cursor: pointer; }
     .hv-card-value-row { gap: 5px; }
     .hv-diff .hv-unit { font-size: 12px; }
     .hv-norm-badge { font-size: 9px; padding: 1px 4px; letter-spacing: 0.02em; }
-    .hv-type-rows { gap: 2px; margin-top: 4px; }
+    .hv-type-rows { grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 4px; }
+    .hv-norm-run { min-height: 2.6em; }
     .hv-type-row {
         grid-template-columns: minmax(0, 1fr) auto;
         grid-template-rows: auto 4px;

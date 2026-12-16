@@ -3,8 +3,8 @@
 // source and what kind of figure it is. A sticky bar lists the two sections and
 // marks the one in view. The spreadsheet download is made from the same tables.
 
-import i18n from '../i18n.js';
-import { esc } from './utils.js';
+import i18n, { CARDS_TEXT } from '../i18n.js';
+import { esc, formatNumber, formatSigned } from './utils.js';
 import { registryPayload, investorTypesPayload, comparisonRows, valueRows } from './data-registry.js';
 import { download } from './xlsx.js';
 import * as inputs from './inputs.js';
@@ -22,18 +22,15 @@ const SECTIONS = [
   ['dp-values', 'Values per year'],
 ];
 
+// A figure in the language's own way, rounded by the page's one rule
+// (shown.js), with a true minus sign; thousands grouped as the table has them.
 function fmt(series, v) {
   if (v === null || v === undefined) return '';
-  const locale = lang() === 'nl' ? 'nl-NL' : 'en-GB';
-  return Number(v).toLocaleString(locale,
-    { minimumFractionDigits: series.decimals, maximumFractionDigits: series.decimals });
+  return formatNumber(Number(v), series.decimals, lang(), { grouping: true });
 }
-// A change in percentage points, signed: "+0,12 pp", "−0,40 pp".
+// A change in percentage points, signed: "+0,12 %-punt", "−0.40 pp".
 function fmtPp(v) {
-  const locale = lang() === 'nl' ? 'nl-NL' : 'en-GB';
-  const n = Math.abs(v).toLocaleString(locale,
-    { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${v > 0.004 ? '+' : v < -0.004 ? '−' : ''}${n} pp`;
+  return `${formatSigned(v, 2, lang())} ${CARDS_TEXT[lang() === 'en' ? 'en' : 'nl'].pp}`;
 }
 const unitLabel = s => (s.unit === 'EUR' ? '€' : s.unit);
 
@@ -49,10 +46,10 @@ function load() {
 // The CAPM norm is the same for every type and is given once, in the heading.
 function icFmt(row, v) {
   if (v === null || v === undefined) return '—';
-  const locale = lang() === 'nl' ? 'nl-NL' : 'en-GB';
-  return Number(v).toLocaleString(locale,
-    { minimumFractionDigits: row.decimals, maximumFractionDigits: row.decimals });
+  return formatNumber(Number(v), row.decimals, lang(), { grouping: true });
 }
+// A cell: a switch says on or off, anything else its figure.
+const icText = (row, c) => (c.text ? pick(c.text) : icFmt(row, c.value));
 const icUnit = u => (u === 'EUR' ? '€' : (u === 'yrs' ? t('yrs') : u));
 
 function icEffect(v) {
@@ -61,7 +58,7 @@ function icEffect(v) {
 }
 
 function icCellClass(c) {
-  return c.value === null || c.value === undefined ? 'ic-na' : (c.status ? `st-${c.status}` : '');
+  return (c.value === null || c.value === undefined) && !c.text ? 'ic-na' : (c.status ? `st-${c.status}` : '');
 }
 
 function typesNorm() {
@@ -89,7 +86,7 @@ function typesTable() {
         const eff = c.effect !== undefined && c.effect !== null
           ? `<small class="ic-eff">${icEffect(c.effect)}</small>` : '';
         return `<td class="ic-cell ${icCellClass(c)}${off ? ' ic-off' : ''}${c.edited ? ' ic-edited' : ''}" data-ic-row="${r.id}"`
-          + ` data-ic-type="${x.id}"><span>${esc(icFmt(r, c.value))}</span>${eff}</td>`;
+          + ` data-ic-type="${x.id}"><span>${esc(icText(r, c))}</span>${eff}</td>`;
       }).join('');
       return `<tr class="${r.id === 'irr' ? 'ic-res' : (r.differs ? 'ic-diff' : 'ic-same')}"><th class="dp-name">`
         + `<span>${esc(pick(r.label))}</span></th><td class="dp-unit">${esc(icUnit(r.unit))}</td>${tds}</tr>`;
@@ -139,7 +136,7 @@ function showIcTip(td, ev) {
       ? `<div><b>${esc(pick(IC.types.find(x => x.id === id).label))}</b>: ${t('Source')}: `
         + `${esc(sources[i])}, ${IC.year}</div>` : '')).join('');
   tip.innerHTML = `<b>${esc(pick(r.label))} · ${IC.year}${typeName}</b>
-    <div>${esc(icFmt(r, c0.value))} ${esc(icUnit(r.unit))}${status}</div>${srcHtml}
+    <div>${esc(icText(r, c0))} ${esc(icUnit(r.unit))}${status}</div>${srcHtml}
     ${c0.effect !== undefined && c0.effect !== null && td.dataset.icType
     ? `<div class="dp-tip-chg">${icEffect(c0.effect)}</div>` : ''}`;
   tip.hidden = false;
@@ -151,7 +148,7 @@ function seriesById(id) { return REG.series.find(s => s.id === id); }
 function cellClass(s, y) {
   const v = s.values[y];
   if (v === null || v === undefined) return 'dp-empty';
-  return `st-${s.status[y] || 'actual'}`;
+  return `st-${s.status[y] || 'actual'}${s.edited && s.edited[y] ? ' dp-edited' : ''}`;
 }
 
 // The switch of the risk-free rate row: off, the norm takes the risk-free
@@ -207,8 +204,8 @@ function renderTable() {
   const body = REG.groups.map(g => {
     const rows = REG.series.filter(s => s.group === g.id).map(s => {
       const cells = years.map(y =>
-        `<td class="${cellClass(s, y)}" data-series="${s.id}" data-year="${y}">${
-          esc(fmt(s, s.values[y]))}</td>`).join('');
+        `<td class="${cellClass(s, y)}" data-series="${s.id}" data-year="${y}"><span>${
+          esc(fmt(s, s.values[y]))}</span></td>`).join('');
       const name = `<span>${esc(pick(s.label))}</span>`;
       const src = s.source && s.source.name
         ? `<small class="dp-src">${t('Source')}: ${esc(s.source.name)}</small>` : '';
@@ -218,8 +215,11 @@ function renderTable() {
     }).join('');
     return `<tr class="dp-group"><th colspan="${years.length + 2}">${esc(pick(g.label))}</th></tr>${rows}`;
   }).join('');
+  const legend = REG.series.some(s => s.edited && Object.keys(s.edited).length)
+    ? `<span class="ic-norm"><span class="ic-legend"><span class="ic-swatch" aria-hidden="true"></span> ${
+      esc(t('Edited legend'))}</span></span>` : '';
   return `<section class="dp-section" id="dp-values">
-    <h3>${t('Values per year')}</h3>
+    <h3>${t('Values per year')}${legend}</h3>
     <div class="dp-table-wrap"><table class="dp-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   </section>`;
 }
@@ -263,7 +263,7 @@ function saveWorkbook() {
   const types = IC.types.length;
   const values = valueRows(l);
   download([
-    ['Data', values, [18, 40, 8, 40, 36].concat(REG.years.map(() => 10))],
+    ['Data', values, [18, 40, 8, 40, 36].concat(REG.years.map(() => 10), [34])],
     [name, rows, [18, 44, 7].concat(
       Array(types).fill(14), Array(Math.max(0, types - 1)).fill(22), [90, 40])],
   ], 'Monitor-Investeringsklimaat-Middenhuur.xlsx');
@@ -305,8 +305,9 @@ function showTip(td, ev) {
   const y = td.dataset.year;
   const v = s.values[y];
   if (v === null || v === undefined) return hideTip();
+  const edited = s.edited && s.edited[y] ? ` · ${t('Edited value')}` : '';
   tip.innerHTML = `<b>${esc(pick(s.label))} · ${y}</b><div>${esc(fmt(s, v))} ${
-    esc(unitLabel(s))} · ${t(s.status[y] || 'actual')}</div>
+    esc(unitLabel(s))} · ${t(s.status[y] || 'actual')}${edited}</div>
     ${s.source && s.source.name ? `<div>${t('Source')}: ${esc(s.source.name)}, ${y}</div>` : ''}`;
   tip.hidden = false;
   return placeTip(ev);

@@ -39,7 +39,14 @@ test('an edited price and loan share are listed as used, and marked', () => {
   assert.equal(row('ltv').cells.private.value, 50);
   assert.equal(row('ltv').cells.private.edited, true);
   assert.notEqual(row('ltv').cells.institutional.edited, true, 'an unchanged type is not marked');
-  assert.equal(row('ltv').cells.private.effect, undefined, 'no default effect under an edited value');
+  // The effect under the edited value is worked out on the settings in force
+  // (beta moves only the norm): 50% against the institutional 40%
+  const effect = row('ltv').cells.private.effect;
+  assert.ok(Number.isFinite(effect), 'an effect under the edited value');
+  reg.setLiveResults(null);
+  const before = reg.investorTypesPayload(2026).rows.find(r => r.id === 'ltv').cells.private.effect;
+  reg.setLiveResults({ inputs: () => now });
+  assert.notEqual(effect, before, 'not the effect at 75%');
 
   const [, rows] = reg.comparisonRows(2026, 'nl');
   const head = rows[0];

@@ -78,6 +78,8 @@
 .ig-tax .ig-name { font-weight: 400; }
 .ig-tax .ig-rh, .ig-tax .ig-td { padding-top: 0; padding-bottom: 0; line-height: 17px; }
 .ig-static { font-variant-numeric: tabular-nums; }
+/* a tax the reader changed in the Market group: tinted as an edited value */
+.ig-static.edited { background: #dde5f0; font-weight: 600; padding: 0 3px; }
 
 /* Model: two blocks, each named after the card it moves */
 .ig-model { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; font-size: 12px; }

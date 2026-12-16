@@ -24,6 +24,7 @@ import * as inputs from './inputs.js';
 import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
 import { settingSensitivity } from './sensitivity.js';
+import { heldEdits } from './api.js';
 
 const GROUPS = ['market', 'investor', 'model'];
 const HINT_KEYS = { market: 'Editor hint', investor: 'Inputs hint', model: 'Inputs hint' };
@@ -89,7 +90,10 @@ export function openGroupName() {
 function showHint() {
   const hint = document.getElementById('ig-hint');
   if (!hint) return;
-  const key = HINT_KEYS[openName];
+  // A touch screen taps: the editor's hint says so there
+  const touch = window.matchMedia && (window.matchMedia('(hover: none)').matches
+    || window.matchMedia('(pointer: coarse)').matches);
+  const key = HINT_KEYS[openName] === 'Editor hint' && touch ? 'Editor hint touch' : HINT_KEYS[openName];
   hint.setAttribute('data-i18n', key);
   hint.textContent = i18n.t(key);
 }
@@ -108,6 +112,7 @@ export function refreshMarks() {
     tab.classList.toggle('ig-changed', on);
     tab.title = on ? t('changedTab') : '';
   });
+  if (page) syncTaxes();
 }
 
 /** Redraw for the tab in force (called when the investor type changes). */
@@ -247,8 +252,35 @@ function taxCell(type, key) {
     const value = Number(c.tax_rate) * (Number(c.implied_roi) - Number(c.implied_interest) * ltv);
     return `${fmt(value * 100, 2)}%`;
   }
+  if (key === 'transfer_tax') {
+    const used = transferTaxInUse(rates.reference_year);
+    if (used) return rate(used.value / 100);
+  }
   const value = rates.taxes?.[key];
   return value === undefined ? '—' : rate(value);
+}
+
+// The transfer tax the calculation uses in a year, in percent: the reader's
+// edit in the Market group where there is one, else the published rate; and
+// whether it is an edit.
+export function transferTaxInUse(year) {
+  if (!year) return null;
+  const held = ((heldEdits().transfer_tax || {}).modified || {})[String(year)];
+  if (held !== undefined && Number.isFinite(Number(held))) return { value: Number(held), edited: true };
+  const published = D.transferTaxValues()[Number(year)];
+  return Number.isFinite(published) ? { value: published, edited: false } : null;
+}
+
+// The read-only taxes on the rates in use, the transfer tax following an edit
+// in the Market group (called by the page after every edit and reset).
+function syncTaxes() {
+  document.querySelectorAll('#ig-investor [data-tax]').forEach(cell => {
+    const type = cell.dataset.type;
+    const key = cell.dataset.tax;
+    cell.textContent = taxCell(type, key);
+    const used = key === 'transfer_tax' ? transferTaxInUse((page.taxRates || {})[type]?.reference_year) : null;
+    cell.classList.toggle('edited', Boolean(used && used.edited));
+  });
 }
 
 const TAX_ROWS = ['transfer_tax', 'corporate_tax', 'vat', 'box3'];
@@ -338,9 +370,7 @@ function render() {
 // Every control, tax and note on the values in force.
 function sync() {
   document.querySelectorAll('#ig-investor .ig-input, #ig-model .ig-input').forEach(box => syncBox(box));
-  document.querySelectorAll('#ig-investor [data-tax="box3"]').forEach(cell => {
-    cell.textContent = taxCell(cell.dataset.type, 'box3');
-  });
+  syncTaxes();
   // What each switch uses, on and off
   const switchNote = (key, on, off) => {
     const note = document.querySelector(`#ig-model [data-note="${key}"]`);

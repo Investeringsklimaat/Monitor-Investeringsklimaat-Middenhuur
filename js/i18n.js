@@ -14,6 +14,7 @@ const translations = {
     // The curve editor's head
     'Adjust the inputs': 'Adjust the inputs',
     'Editor hint': 'Drag a point or type a value below. Double-click a point to reset it.',
+    'Editor hint touch': 'Drag a point or type a value below. Double-tap a point to reset it.',
     // The input frame's groups, its hint for Investor and Model, its restore
     'Group market': 'Market',
     'Group investor': 'Investor',
@@ -139,6 +140,7 @@ const translations = {
     // The curve editor's head
     'Adjust the inputs': 'Gegevens aanpassen',
     'Editor hint': 'Sleep een punt of typ hieronder een waarde. Dubbelklik op een punt om het te herstellen.',
+    'Editor hint touch': 'Sleep een punt of typ hieronder een waarde. Dubbeltik op een punt om het te herstellen.',
     // The input frame's groups, its hint for Investor and Model, its restore
     'Group market': 'Markt',
     'Group investor': 'Belegger',
@@ -259,6 +261,7 @@ export const DEMO_TEXT = {
   nl: {
     typeButton: 'Toont het rendement met de belastingen en huidige instellingen van elk type.',
     curveDrag: 'Sleep een punt omhoog of omlaag, of zijwaarts over meerdere jaren. Dubbelklik zet een punt terug.',
+    curveDragTouch: 'Sleep een punt omhoog of omlaag, of zijwaarts over meerdere jaren. Dubbeltik zet een punt terug.',
     curveNumber: 'De waarde van dat jaar. Typ en druk op Enter; Tab gaat naar het volgende jaar.',
     resetAll: 'Zet alle gegevens terug: markt, belegger en DCF-model. Het gekozen type blijft.',
     groupMarket: 'Markt: de gegevens per jaar, zoals hypotheekrente, huur en prijs.',
@@ -266,6 +269,7 @@ export const DEMO_TEXT = {
     groupModel: 'DCF-model: de instellingen die voor alle typen gelden.',
     inputSlider: 'Sleep om in te stellen; de grafiek, de kaarten en de Data-tab volgen direct.',
     inputValue: 'Typ een waarde en druk op Enter of klik weg. Esc zet het getal terug.',
+    inputValueTouch: 'Typ een waarde en druk op Enter of tik ernaast.',
     inputReset: 'Zet alleen deze waarde terug op de standaard.',
     inputSwitch: 'Zet aan of uit; de grafiek volgt direct. Eronder staat wat dan gebruikt wordt.',
     inputLocked: 'Kies dit type bovenaan, of Gemiddeld, om deze kolom aan te passen.',
@@ -273,12 +277,15 @@ export const DEMO_TEXT = {
     chartYear: 'Wijs een jaar aan; de kaarten tonen dat jaar. Klik om het vast te zetten.',
     chartYearTouch: 'Tik op een jaar; de kaarten tonen dat jaar en het blijft vastgezet.',
     chartPin: 'Het vastgezette jaar. Klik op \u00d7 om terug te gaan naar het laatste jaar.',
+    chartPinTouch: 'Het vastgezette jaar. Tik op \u00d7 om terug te gaan naar het laatste jaar.',
     typeSummary: 'De instellingen van dit type. Klik om ze onder de grafiek aan te passen, bij Belegger.',
+    typeSummaryTouch: 'De instellingen van dit type. Tik om ze onder de grafiek aan te passen, bij Belegger.',
     pageTitle: 'Middenhuurwoningen zijn huurwoningen met een huurprijs tussen de sociale huur en de vrije sector.',
   },
   en: {
     typeButton: "Shows the return with each type's taxes and current settings.",
     curveDrag: 'Drag a point up or down, or sideways across several years. Double-click undoes a point.',
+    curveDragTouch: 'Drag a point up or down, or sideways across several years. Double-tap undoes a point.',
     curveNumber: "That year's value. Type and press Enter; Tab goes to the next year.",
     resetAll: 'Restores every input: market, investor and DCF model. The chosen type stays.',
     groupMarket: 'Market: the values per year, such as the mortgage rate, rent and price.',
@@ -286,6 +293,7 @@ export const DEMO_TEXT = {
     groupModel: 'DCF model: the settings that hold for every type.',
     inputSlider: 'Drag to set; the chart, the cards and the Data tab follow at once.',
     inputValue: 'Type a value and press Enter or click away. Esc puts the number back.',
+    inputValueTouch: 'Type a value and press Enter or tap elsewhere.',
     inputReset: 'Restores only this value to its default.',
     inputSwitch: 'Switch on or off; the chart follows at once. Below it stands what is then used.',
     inputLocked: 'Choose this type at the top, or Average, to change this column.',
@@ -293,7 +301,9 @@ export const DEMO_TEXT = {
     chartYear: 'Point at a year; the cards show that year. Click to pin it.',
     chartYearTouch: 'Tap a year; the cards show that year and it stays pinned.',
     chartPin: 'The pinned year. Click \u00d7 to go back to the latest year.',
+    chartPinTouch: 'The pinned year. Tap \u00d7 to go back to the latest year.',
     typeSummary: "This type's settings. Click to change them under the chart, in Investor.",
+    typeSummaryTouch: "This type's settings. Tap to change them under the chart, in Investor.",
     pageTitle: 'Mid-market rental homes have rents between social housing and the free sector, where the starting rent has no cap.',
   },
 };
@@ -321,6 +331,10 @@ class I18n {
   }
 
   updateDOM() {
+    // The page says which language it is in, for the browser and for screen
+    // readers; the tab's title follows with the rest (data-i18n on <title>).
+    if (document.documentElement) document.documentElement.lang = this.currentLanguage;
+
     // Update all elements with data-i18n attribute (text content / placeholder)
     document.querySelectorAll('[data-i18n]').forEach(element => {
       const key = element.getAttribute('data-i18n');
@@ -456,7 +470,7 @@ export const INPUTS_TEXT = {
     normBlock: 'Vereist rendement (CAPM norm)',
     opCost: 'Exploitatiekosten',
     rentSpread: 'Huuropslag op CPB-inflatie',
-    longtermInflation: 'Lange termijn inflatie (CPB)',
+    longtermInflation: 'Langetermijninflatie (CPB)',
     useCpbExit: 'Gebruik CPB-gebaseerde groei',
     beta: 'Beta',
     liqPremium: 'Liquiditeitspremie',

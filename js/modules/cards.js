@@ -10,7 +10,7 @@
 import i18n, { CARDS_TEXT } from '../i18n.js';
 import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding } from './chart.js';
 import { createYearState } from './year-state.js';
-import { round2, shownDiff } from './shown.js';
+import { round2, shownDiff, shownDiffers } from './shown.js';
 
 const TYPES = ['institutional', 'private', 'foreign'];
 
@@ -292,14 +292,17 @@ function renderPin(snap) {
   if (pinned) pin.append(pinChip(pinned, false));
 }
 
-// A small grey change against the default, once there is one worth showing.
-function delta(node, now, was) {
+// A small grey change against the default: the difference of the two figures
+// as shown (2.84 against 2.78 is +0.06), so the IRR card and the difference
+// card agree, shown once those figures differ, the test the dashed reference
+// line is drawn by too (shown.js).
+export function deltaText(now, was) {
+  if (!Number.isFinite(now) || !Number.isFinite(was) || !shownDiffers(now, was)) return '';
   const t = text();
-  if (Number.isFinite(now) && Number.isFinite(was) && Math.abs(now - was) >= 0.005) {
-    node.textContent = `${num(now - was, true)} ${t.pp} ${t.vsDefault}`;
-  } else {
-    node.textContent = '';
-  }
+  return `${num(shownDiff(now, was), true)} ${t.pp} ${t.vsDefault}`;
+}
+function delta(node, now, was) {
+  node.textContent = deltaText(now, was);
 }
 
 function render() {
