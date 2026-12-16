@@ -1,13 +1,15 @@
-// investor-type.js - The investor-type buttons: which type is active, the DCF
-// settings each type brings with it, and the readout of its taxes.
+// investor-type.js - The investor-type buttons: which type is active, the
+// settings each type brings with it, and the line under the buttons: the
+// type's settings in brief, or on the average's tab what the average is.
 //
 // Moved out of main.js as it was; the page hands over what it shares with
 // initInvestorType().
 
-import { getTaxRegime, setTypeSettings } from './api.js';
+import { setTypeSettings } from './api.js';
 import * as D from './dataset.js';
-import { showInvestorPanel } from './investor-panel.js';
-import i18n from '../i18n.js';
+import * as inputs from './inputs.js';
+import i18n, { INPUTS_TEXT } from '../i18n.js';
+import { formatNumber } from './utils.js';
 
 let controls = null;
 let stateManager = null;
@@ -30,43 +32,15 @@ export function initInvestorType(page) {
 
 // Investor-type buttons select a TAX REGIME (data/taxes.json) together with that
 // type's own LTV, mortgage spread and period — the only DCF settings that
-// differ by type (INVESTOR_DCF_SETTINGS in modules/dataset.js gives where each
-// starts). Everything else stays where the user left it, and so do these three
-// for each type: a type that is left keeps them, and has them again when the
-// reader comes back to it.
-
-// Per type, the three settings as they stood when the reader left it. A type
-// with no entry is on its defaults. The type in force is not read from here:
-// its settings are the ones the controls hold.
-const heldSettings = {};
-
-// The three settings the controls hold, which are the type in force's own.
-function settingsInForce() {
-  return {
-    ltv: controls.ltvSlider.getValue() / 100,
-    period: controls.periodSlider.getValue(),
-    mortgage_spread: stateManager.getDCFParams().mortgageSpread,
-  };
-}
+// differ by type. Those are held per type in the one state (modules/inputs.js),
+// so a type that is left keeps them and has them again when the reader comes
+// back to it; everything else is shared.
 
 // A type's own three settings as they stand now (decimals, as the data gives
-// the defaults).
+// the defaults). The average has the defaults; its line is the mean of the
+// three types, each on its own.
 export function typeSettings(type) {
-  if (type && type === activeInvestorType && type !== D.AVERAGE_TYPE
-      && controls && controls.ltvSlider && controls.periodSlider) {
-    return settingsInForce();
-  }
-  return heldSettings[type] || investorDcfSettings(type);
-}
-
-// A type back on its defaults the next time it is opened; every type when none
-// is named.
-export function forgetTypeSettings(type = null) {
-  if (type) {
-    delete heldSettings[type];
-    return;
-  }
-  Object.keys(heldSettings).forEach(key => { delete heldSettings[key]; });
+  return inputs.typeValues(type);
 }
 
 // The type in force. The page opens on the average (OPENING_TYPE, which is not
@@ -99,25 +73,18 @@ export function initializeInvestorPresets() {
       // settings and taxes — the jump the reader saw on clicking a tab twice.
       if (!type || type === activeInvestorType) return;
 
-      // The type being left keeps its own settings. The average has none.
-      if (activeInvestorType !== D.AVERAGE_TYPE) {
-        heldSettings[activeInvestorType] = settingsInForce();
-      }
-
       activeInvestorType = type;
       buttons.forEach(btn => btn.classList.toggle('active', btn === button));
 
-      // The type's own DCF settings come with it: as the reader left them, or
-      // its defaults the first time.
-      applyInvestorSettings(type, heldSettings[type]);
+      // The type's own settings come with it from the state, as the reader
+      // left them or on its defaults.
       applyTypeView(type);
-      showInvestorPanel(activeInvestorType);
+      updateTypeSummary();
 
       pendingRecalculation = true;
       try {
         await updateIRRData();
         await updateRequiredReturnData();
-        await updateTaxRegimeReadout();
         // The readout above the editor is a return, so it is the type's own:
         // worked out again here, or it would keep the one before the switch
         // until another parameter tab was opened.
@@ -129,113 +96,31 @@ export function initializeInvestorPresets() {
   });
 
   // The page is already rendered with the active type applied, so this only
-  // has to catch the buttons and the readout up — no recalculation.
+  // has to catch the buttons and the line under them up — no recalculation.
   buttons.forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-preset') === activeInvestorType);
   });
   applyTypeView(activeInvestorType);
-  updateTaxRegimeReadout();
+  updateTypeSummary();
 }
 
-// Default DCF settings (decimals) for an investor type; the shared defaults for
-// null or a type without its own entry.
-function investorDcfSettings(type) {
-  return D.investorDcfSettings(type);
-}
-
-// Set LTV, mortgage spread and period to the type's defaults.
-export function applyInvestorDefaults(type) {
-  applyInvestorSettings(type, investorDcfSettings(type));
-}
-
-// Set LTV, mortgage spread and period to the settings given, the type's
-// defaults when none are. The spread is read from the state manager by every
-// calculation, so it is set there as well as on the slider.
-function applyInvestorSettings(type, own = null) {
-  const settings = own || investorDcfSettings(type);
-  if (!settings) return;
-
-  const toPercent = value => Math.round(value * 10000) / 100;
-
-  if (controls.ltvSlider) {
-    controls.ltvSlider.setValue(toPercent(settings.ltv));
-  }
-  if (controls.periodSlider) {
-    controls.periodSlider.setValue(settings.period);
-  }
-  if (controls.mortgageSpreadSlider) {
-    controls.mortgageSpreadSlider.setValue(toPercent(settings.mortgage_spread));
-  }
-
-  const dcf = stateManager.getDCFParams();
-  stateManager.setDCFParams(dcf.rentSpread, dcf.longtermInflation, settings.mortgage_spread, dcf.useCpbExit);
-}
-
-// One-line readout of the taxes in force for the active type. Box 3 is shown at
-// the LTV currently set, since it is computed from that rather than stored.
-export async function updateTaxRegimeReadout() {
-  // Before the controls exist (i18n fires languageChanged at startup) the LTV is
-  // unknown; initializeInvestorPresets() renders the readout once it is.
-  if (!controls.ltvSlider) return;
-  const ltv = controls.ltvSlider.getValue() / 100;
-  // The average has no regime of its own; the readout carries its note instead.
-  if (activeInvestorType === D.AVERAGE_TYPE) {
-    renderAverageReadout();
-    return;
-  }
-  const data = activeInvestorType ? await getTaxRegime(ltv, activeInvestorType) : null;
-  renderTaxRegimeReadout(data, ltv);
-}
-
-// The average has no tax regime: the tax line is left out on its tab, and its
-// note stands under the type tabs instead.
-function showAverageNote(onAverage) {
-  const readout = document.getElementById('investor-regime-readout');
+// The line under the type buttons, one line high on all four tabs so nothing
+// moves on a switch. On a type's tab: its loan share, mortgage spread and
+// holding period as they stand, a link to where they are set (the Investor
+// group under the chart). On the average's tab: what the average is.
+export function updateTypeSummary() {
+  const summary = document.getElementById('type-summary');
   const note = document.getElementById('average-note');
-  if (readout) readout.hidden = onAverage;
+  const onAverage = activeInvestorType === D.AVERAGE_TYPE;
   if (note) note.hidden = !onAverage;
-}
-
-function renderAverageReadout() {
-  showAverageNote(true);
-}
-
-function renderTaxRegimeReadout(data, ltv) {
-  showAverageNote(false);
-  const readout = document.getElementById('investor-regime-readout');
-  if (!readout) return;
-
-  if (!data || !data.taxes || data.taxes.length === 0) {
-    readout.textContent = i18n.t('No investor type selected');
-    readout.classList.remove('has-regime');
-    return;
-  }
-
-  const labels = {
-    transfer_tax: 'Transfer tax',
-    corporate_tax: 'Corporate tax',
-    vat: 'VAT',
-    box3: 'Box 3'
-  };
-
-  const parts = data.taxes.map(tax => {
-    const label = i18n.t(labels[tax.key] || tax.key);
-    const rate = formatTaxRate(tax.rate);
-    if (tax.key === 'box3') {
-      return `${label} ${rate} (${i18n.t('at LTV')} ${Math.round(ltv * 100)}%)`;
-    }
-    return `${label} ${rate}`;
-  });
-
-  const year = data.reference_year ? ` — ${data.reference_year}` : '';
-  readout.textContent = parts.join(' · ') + year;
-  readout.classList.add('has-regime');
-}
-
-// Percentages without trailing zeros: 8% rather than 8.00%, 1.77% rather than 1.7712%.
-function formatTaxRate(rate) {
-  const pct = rate * 100;
-  const rounded = Math.abs(pct - Math.round(pct)) < 0.005 ? pct.toFixed(0) : pct.toFixed(2).replace(/0+$/, '');
-  // In the page's language: 1,77% in Dutch.
-  return `${i18n.getCurrentLanguage() === 'nl' ? rounded.replace('.', ',') : rounded}%`;
+  if (!summary) return;
+  summary.hidden = onAverage;
+  if (onAverage) return;
+  const lang = i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl';
+  const t = INPUTS_TEXT[lang];
+  const own = inputs.typeValues(activeInvestorType);
+  const pct = (v, d) => `${formatNumber(v * 100, d, lang)}%`;
+  summary.textContent = [`LTV ${pct(own.ltv, 0)}`, `${t.spreadShort} ${pct(own.mortgage_spread, 2)}`,
+    `${own.period} ${t.years}`].join(' · ');
+  summary.title = t.summaryTitle;
 }

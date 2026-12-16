@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { settingsFor, near } from './helpers.mjs';
 
-const { editorSensitivity, panelSensitivity, sensitivityText } = await import('../js/modules/sensitivity.js');
+const { editorSensitivity, settingSensitivity, sensitivityText } = await import('../js/modules/sensitivity.js');
 
 const mortgage = type => editorSensitivity('mortgage_rate', 2026, settingsFor(type), type);
 
@@ -25,9 +25,9 @@ test('the other inputs give a number with the expected sign', () => {
   assert.ok(editorSensitivity('monthly_rent', 2026, s, 'institutional') > 0, 'rent up, return up');
   assert.ok(editorSensitivity('transfer_tax', 2026, s, 'institutional') < 0, 'tax up, return down');
   for (const setting of ['ltv', 'opCost', 'period']) {
-    assert.ok(Number.isFinite(panelSensitivity(setting, 2026, settingsFor('private'), 'private')), setting);
+    assert.ok(Number.isFinite(settingSensitivity(setting, 2026, settingsFor('private'), 'private')), setting);
   }
-  assert.ok(panelSensitivity('opCost', 2026, settingsFor('private'), 'private') < 0, 'costs up, return down');
+  assert.ok(settingSensitivity('opCost', 2026, settingsFor('private'), 'private') < 0, 'costs up, return down');
 });
 
 test('readouts name the year, the unit and the step, in NL and EN', () => {

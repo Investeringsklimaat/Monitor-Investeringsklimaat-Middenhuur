@@ -81,9 +81,8 @@ export function irrCurve(settings, investorType, ask = null) {
  * The average return per entry year across the three investor types.
  *
  * Equal weights: the plain mean of the three lines. Each type keeps its own
- * loan share, rate spread and holding period — the three settings the panel
- * leaves out on the average's tab — as the reader left them on that type's own
- * tab, and takes the settings the reader shares between the types (operating
+ * loan share, rate spread and holding period — the three columns of the
+ * Investor group — as the reader set them, and takes the settings the reader shares between the types (operating
  * costs, the rent spread, the long-term inflation, the exit basis) and the
  * per-year edits as they stand now. So the line is always the mean of the three
  * lines the type tabs draw.
@@ -222,92 +221,4 @@ export async function resetToDefaults(investorType = null) {
     ...irrPayload(inputs.years, values),
     required_return_values: norm.map(row => (Number.isFinite(row.value) ? row.value : 0)),
   };
-}
-
-// ---------------------------------------------------------------------------
-// The taxes in force.
-
-/**
- * The active type's regime, for the readout under the buttons.
- *
- * Every tax in the regime with its rate for the reference year — the last year
- * the rate table covers, which is what is in force now — including the ones
- * that are zero. Box 3 is not a stored rate but the figure its components give
- * at the loan share set, which is why the readout moves with the LTV.
- */
-export async function getTaxRegime(ltv, investorType = null) {
-  const regime = D.taxRegime(investorType);
-  if (!regime) return { investor_type: null, taxes: [] };
-
-  const years = Object.keys(regime.transfer_tax || {}).map(Number).sort((a, b) => a - b);
-  const referenceYear = years.length ? years[years.length - 1] : null;
-
-  const taxes = [];
-  for (const key of ['transfer_tax', 'corporate_tax', 'vat']) {
-    if (regime[key] === undefined || regime[key] === null) continue;
-    taxes.push({ key, rate: referenceYear ? D.rateForYear(regime[key], referenceYear) : 0,
-      derived: false });
-  }
-
-  const components = regime.box3_components;
-  if (components) {
-    const box3Years = Object.keys(components).map(Number).sort((a, b) => a - b);
-    const year = referenceYear || box3Years[box3Years.length - 1];
-    taxes.push({ key: 'box3', rate: D.box3EffectiveRate(components, year, ltv),
-      derived: true, ltv });
-  }
-
-  return { investor_type: investorType, reference_year: referenceYear, taxes };
-}
-
-// ---------------------------------------------------------------------------
-// The settings panel.
-
-/** The reference loan share, spread and holding period for a type. */
-function settingsReference(investorType) {
-  const entry = ((D.data().investorSettings || {}).settings || {})[investorType || ''] || {};
-  const defaults = D.investorDcfSettings(investorType);
-  const out = {};
-  for (const key of ['ltv', 'mortgage_spread', 'period']) {
-    out[key] = (entry[key] || {}).value ?? defaults[key];
-  }
-  return out;
-}
-
-/**
- * What each per-type setting does to the latest year's return: the return as
- * the settings stand, and the return with that one setting back at its
- * reference. The difference is the note beside the setting. Both are of one
- * year, the latest that has a return as the settings stand.
- */
-export async function investorSettingsEffects(investorType, dcf) {
-  const reference = settingsReference(investorType);
-  const current = {
-    ltv: dcf.ltv ?? reference.ltv,
-    mortgage_spread: dcf.mortgageSpread ?? reference.mortgage_spread,
-    period: dcf.period ?? reference.period,
-  };
-  const shared = {
-    opCost: dcf.opCost ?? DEFAULTS.op_cost,
-    rentSpread: dcf.rentSpread ?? DEFAULTS.rent_spread,
-    longtermInflation: dcf.longtermInflation ?? DEFAULTS.longterm_inflation,
-    useCpbExit: dcf.useCpbExit ?? true,
-  };
-  const inputs = D.engineInputs(investorType, edits);
-
-  const curve = values => engine.curve(inputs, {
-    ...shared, ltv: values.ltv, mortgageSpread: values.mortgage_spread, period: values.period,
-  });
-
-  const standing = curve(current);
-  let at = standing.length - 1;
-  while (at >= 0 && !Number.isFinite(standing[at])) at--;
-  const irr = at >= 0 ? standing[at] : null;
-  const effects = {};
-  for (const key of ['ltv', 'mortgage_spread', 'period']) {
-    const referenceIrr = curve({ ...current, [key]: reference[key] })[at] ?? null;
-    effects[key] = { reference_irr: referenceIrr,
-      delta: irr === null || referenceIrr === null ? null : irr - referenceIrr };
-  }
-  return { year: at >= 0 ? inputs.years[at] : null, irr, effects };
 }

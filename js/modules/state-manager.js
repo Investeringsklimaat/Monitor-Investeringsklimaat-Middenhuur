@@ -31,19 +31,6 @@ export class StateManager {
     // Global state for maintaining IRR data across parameters
     this.globalIRRData = null;
 
-    // DCF parameters (CPB-related and mortgage spread)
-    this.dcfParams = {
-      rentSpread: 0.01,        // Default: 1%
-      longtermInflation: 0.022, // Default: 2.2%
-      mortgageSpread: 0.0153,   // Default: 1.53%
-      useCpbExit: true          // Default: use CPB inflation (checked by default)
-    };
-
-    // Whether the risk-free rate follows the mortgage rate: the switch in the
-    // panel as it was last applied, which is what the norm is worked out with.
-    this.rfFollowsMortgage = true;
-
-
   }
 
   // Get current IRR data
@@ -293,30 +280,6 @@ export class StateManager {
     };
   }
 
-  // Get DCF parameters
-  getDCFParams() {
-    return { ...this.dcfParams };
-  }
-
-  // Set DCF parameters
-  setDCFParams(rentSpread, longtermInflation, mortgageSpread, useCpbExit = false) {
-    this.dcfParams.rentSpread = rentSpread;
-    this.dcfParams.longtermInflation = longtermInflation;
-    this.dcfParams.mortgageSpread = mortgageSpread;
-    this.dcfParams.useCpbExit = useCpbExit;
-    console.log(`StateManager: DCF params updated - rentSpread=${rentSpread}, longtermInflation=${longtermInflation}, mortgageSpread=${mortgageSpread}, useCpbExit=${useCpbExit}`);
-  }
-
-  // Reset DCF parameters to defaults
-  resetDCFParams() {
-    this.dcfParams.rentSpread = 0.01;
-    this.dcfParams.longtermInflation = 0.022;
-    this.dcfParams.mortgageSpread = 0.0153;
-    this.dcfParams.useCpbExit = true;  // Default: use CPB inflation (checked)
-    this.rfFollowsMortgage = true;
-    console.log('StateManager: DCF params reset to defaults');
-  }
-
   // Reset all state
   resetAll() {
     // Clear parameter states
@@ -340,9 +303,6 @@ export class StateManager {
 
     // Clear global IRR data
     this.globalIRRData = null;
-
-    // Reset DCF parameters
-    this.resetDCFParams();
 
     // Reset other state
     this.isFirstUpdate = true;

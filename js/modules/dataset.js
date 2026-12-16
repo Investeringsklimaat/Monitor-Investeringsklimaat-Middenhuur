@@ -431,7 +431,7 @@ export function taxRegime(type) {
   return taxRegimes()[String(type)] || null;
 }
 
-/** Rate in force per tax, per type, for the settings panel. */
+/** Rate in force per tax, per type, for the Investor group. */
 export function investorTaxRates() {
   const out = {};
   for (const [type, regime] of Object.entries(taxRegimes())) {
@@ -445,7 +445,7 @@ export function investorTaxRates() {
     }
     if (regime.box3_components) entry.box3_components = regime.box3_components;
     // The landlord levy is folded into social's corporate tax for 2013-2022
-    // only, so the panel can say where that part comes from.
+    // only, so the Investor group can say where that part comes from.
     if (type === 'social') entry.landlord_levy_years = [2013, 2022];
     out[type] = entry;
   }

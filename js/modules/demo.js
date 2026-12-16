@@ -28,13 +28,18 @@ const GAP = 12;
 export const HINTS = [
   { id: 'pageTitle', selector: ".hv-title-main" },
   { id: 'typeButton', selector: ".hv-types .investor-preset-btn" },
-  { id: 'panelNumber', selector: "#nc-panel .nc-num, #nc-panel .nc-edit" },
-  { id: 'modalSlider', selector: "#modal-ltv-slider, #modal-mortgage-spread-slider, #modal-opcost-slider, #modal-period-slider, #modal-rent-spread-slider, #modal-longterm-inflation-slider" },
-  { id: 'modalCapm', selector: "#modal-beta-slider, #modal-liq-premium-slider" },
-  { id: 'modalValue', selector: "#modal-ltv-value, #modal-mortgage-spread-value, #modal-opcost-value, #modal-period-value, #modal-rent-spread-value, #modal-longterm-inflation-value" },
+  { id: 'typeSummary', selector: "#type-summary" },
+  { id: 'chartPin', selector: "#chart-pin .hv-year-chip" },
+  { id: 'chartYear', selector: "#returnChart" },
   { id: 'curveDrag', selector: "#vertical-sliders-container .curve-editor-chart" },
   { id: 'curveNumber', selector: "#vertical-sliders-container .curve-editor-num" },
   { id: 'resetAll', selector: "#reset-defaults" },
+  { id: 'groupTab', selector: ".ig-group-tab" },
+  { id: 'inputLocked', selector: "#ig-investor .ig-input.ig-locked, #ig-investor .ig-input.ig-locked *" },
+  { id: 'inputReset', selector: ".ig-reset" },
+  { id: 'inputSlider', selector: ".ig-range" },
+  { id: 'inputValue', selector: ".ig-num" },
+  { id: 'inputSwitch', selector: ".ig-switch" },
   { id: 'demoToggle', selector: "#demo-toggle" },
 ];
 
@@ -507,15 +512,9 @@ function step(hit) {
   stepArm = setTimeout(arm, 400);
 }
 
-// Whether a phone hint is up over the page, from the moment it is shown. Who
-// asks does not take a tap made meanwhile as meant for itself: with a hint up,
-// a tap on the dimmed page round the DCF panel does not close the panel.
+// Whether the explanations are on.
 export function explanationsOn() {
   return on;
-}
-
-export function hintUp() {
-  return Boolean(shield);
 }
 
 // The step put away: by the next press, or by demo mode being switched off.

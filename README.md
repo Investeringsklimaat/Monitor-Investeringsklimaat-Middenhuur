@@ -36,10 +36,17 @@ their average, on two tabs:
   default type. The page opens on **Gemiddeld / Average**, the first of the
   four buttons, which draws the average of the three investor types against the
   CAPM norm, with the three types' dots together around it; a note under the
-  buttons says a weighted average is still to come. The three types follow it. A box
-  plot in place of the dots, the quick DCF panel, and the per-year editor above
-  the chart, where the mortgage rate, the rent, inflation, the transaction price
-  and the transfer tax can be moved year by year and the chart follows.
+  buttons says a weighted average is still to come. The three types follow it;
+  on a type's tab the line under the buttons gives its loan share, mortgage
+  spread and holding period. Above the chart stand four cards with the figures
+  of one year, and a box plot can stand in place of the dots. Everything that
+  can be changed sits once, in the frame under the chart, in three groups:
+  **Market**, the per-year editor, where the mortgage rate, the rent,
+  inflation, the transaction price and the transfer tax can be moved year by
+  year; **Investor**, the loan share, mortgage spread and holding period of
+  each type, with its taxes; and **Model**, the assumptions every type shares
+  (operating costs, rent growth, long-term inflation, beta, the liquidity
+  premium). The chart, the cards and the Data tab follow every change at once.
 - **Data** — the investor types side by side for a chosen purchase year, every
   series the model reads with its publisher and what kind of figure each year's
   value is, and a spreadsheet of both tables.
@@ -104,6 +111,8 @@ js/
     engine.js       the investment, year by year
     dataset.js      the published data, prepared for the engine
     api.js          what the page asks for, answered in this browser
+    inputs.js       the one state of the Investor and Model settings
+    input-groups.js the frame under the chart: Market, Investor, Model
     data-registry.js  the Data tab's two tables
     chart.js, curve-editor.js, ... the drawing
 data/               the published series, as JSON

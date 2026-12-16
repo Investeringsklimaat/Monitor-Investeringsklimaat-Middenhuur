@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="css/data-page.css">
     <link rel="stylesheet" href="css/header.css">
     <link rel="stylesheet" href="css/curve-editor.css">
+    <link rel="stylesheet" href="css/input-groups.css">
     <link rel="stylesheet" href="css/demo.css">
     <link rel="stylesheet" href="css/cards.css">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -52,8 +53,10 @@
     <!-- The main block: the investor type and its settings, the four cards for
          one year (js/modules/cards.js), the chart and its notes -->
     <div class="hv-main">
-        <!-- What the analysis tabs show: the investor type, its taxes and the DCF
-             settings. Hidden on the Data tab. -->
+        <!-- Who invests: the investor type, and under it one line, as high on
+             all four tabs: the type's settings in brief, a link to where they
+             are set (js/modules/investor-type.js), or on the average's tab what
+             the average is. Hidden on the Data tab. -->
         <section class="hv-lens" id="analysis-bar">
             <div class="hv-lens-row">
                 <div class="hv-types" role="group" aria-label="Investor type">
@@ -63,19 +66,11 @@
                     <button class="investor-preset-btn" data-preset="foreign" data-i18n="Corporate">Bedrijfsmatig</button>
                 </div>
                 <a href="#data-sources" class="hv-compare" id="compare-types" data-i18n="Compare investor types">Vergelijk beleggerstypen (Data) →</a>
-                <div class="hv-lens-actions">
-                    <div class="hv-dcf-pair" role="group" aria-label="DCF">
-                        <button class="hv-action" id="customize-dcf-btn" data-i18n="Quick DCF adjustment">DCF snel aanpassen</button>
-                    </div>
-                </div>
-                <!-- On the average's tab only: what the average is -->
+            </div>
+            <div class="hv-lens-sub">
+                <a href="#inputs-frame" class="hv-type-summary" id="type-summary" hidden></a>
                 <p class="hv-average-note" id="average-note" data-i18n="Average note">* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.</p>
             </div>
-            <!-- Settings of the active investor type: a toggle row with a summary,
-                 collapsed until opened. Rendered by js/modules/investor-panel.js. -->
-            <section id="nc-panel" class="nc-panel" hidden></section>
-            <!-- Taxes in force for the active investor type; Box 3 at the LTV set -->
-            <div id="investor-regime-readout" class="investor-regime-readout" data-i18n="No investor type selected">Geen beleggerstype geselecteerd</div>
         </section>
 
         <!-- Drawn by js/modules/cards.js -->
@@ -85,6 +80,9 @@
         <div class="chart-container">
             <div class="chart-head">
                 <h4 style="margin: 0;" data-i18n="IRR Analysis">IRR analyse</h4>
+                <!-- The pinned year, with its ×; nothing while no year is pinned
+                     (js/modules/cards.js) -->
+                <span class="chart-pin" id="chart-pin"></span>
                 <!-- In the box view: the shown year's box in figures (js/modules/cards.js) -->
                 <span class="box-readout" id="box-readout" hidden></span>
                 <div class="chart-type-toggle">
@@ -105,37 +103,50 @@
             </div>
         </div>
 
-        <!-- Per-year values of one parameter, edited on a line chart
-             (js/modules/curve-editor.js), joined to the chart above: its years
-             stand under the chart's years. The tabs set the hidden select,
-             which the rest of the page reads. -->
-        <div class="time-variants tv-editor">
+        <!-- Everything that can be changed, in one frame joined to the chart:
+             three groups as tabs (js/modules/input-groups.js). Market is the
+             per-year editor (js/modules/curve-editor.js), whose years stand
+             under the chart's years; its parameter tabs set the hidden select,
+             which the rest of the page reads. Investor and Model are drawn by
+             js/modules/input-groups.js from the one state in js/modules/inputs.js. -->
+        <div class="time-variants tv-editor" id="inputs-frame">
             <div class="tv-title-row">
                 <h4 class="tv-title" data-i18n="Adjust the inputs">Gegevens aanpassen</h4>
-                <p class="tv-hint"><span class="tv-hint-icon" aria-hidden="true">&#x2195;</span><span data-i18n="Editor hint">Sleep een punt of typ hieronder een waarde. Dubbelklik op een punt om het te herstellen.</span></p>
-            </div>
-            <div class="tv-tabs" role="tablist">
-                <button type="button" class="tv-tab" role="tab" data-param="mortgage_rate" aria-selected="true"><span data-i18n="Mortgage rate">Hypotheekrente</span> <span class="tv-unit">(%)</span></button>
-                <button type="button" class="tv-tab" role="tab" data-param="monthly_rent" aria-selected="false"><span data-i18n="Average monthly rent">Maandhuur</span> <span class="tv-unit">(&euro;)</span></button>
-                <button type="button" class="tv-tab" role="tab" data-param="cpb_inflation" aria-selected="false"><span data-i18n="Basic inflation">Inflatie</span> <span class="tv-unit">(%)</span></button>
-                <button type="button" class="tv-tab" role="tab" data-param="property_price" aria-selected="false"><span data-i18n="Property price">Transactieprijs</span> <span class="tv-unit">(&euro;)</span></button>
-                <button type="button" class="tv-tab" role="tab" data-param="transfer_tax" aria-selected="false"><span data-i18n="Transfer tax">Overdrachtsbelasting</span> <span class="tv-unit">(%)</span></button>
-            </div>
-            <select id="time-variant-param" class="select-input" hidden>
-                <option value="mortgage_rate">mortgage_rate</option>
-                <option value="monthly_rent">monthly_rent</option>
-                <option value="cpb_inflation">cpb_inflation</option>
-                <option value="property_price">property_price</option>
-                <option value="transfer_tax">transfer_tax</option>
-            </select>
-            <div class="tv-sub">
-                <span class="tvp-sensitivity" id="tvp-sensitivity-value"></span>
-                <div class="tv-actions">
-                    <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter" disabled>Deze parameter herstellen</button>
-                    <button id="reset-defaults" class="tv-btn" data-i18n="Reset to Default" disabled>Standaard herstellen</button>
+                <div class="ig-groups" role="tablist" aria-label="Groups">
+                    <button type="button" class="ig-group-tab" role="tab" id="ig-tab-market" data-group="market" aria-controls="ig-market" aria-selected="true"><span data-i18n="Group market">Markt</span><span class="ig-mark" aria-hidden="true" hidden></span></button>
+                    <button type="button" class="ig-group-tab" role="tab" id="ig-tab-investor" data-group="investor" aria-controls="ig-investor" aria-selected="false" tabindex="-1"><span data-i18n="Group investor">Belegger</span><span class="ig-mark" aria-hidden="true" hidden></span></button>
+                    <button type="button" class="ig-group-tab" role="tab" id="ig-tab-model" data-group="model" aria-controls="ig-model" aria-selected="false" tabindex="-1"><span data-i18n="Group model">Model</span><span class="ig-mark" aria-hidden="true" hidden></span></button>
                 </div>
+                <p class="tv-hint"><span class="tv-hint-icon" aria-hidden="true">&#x2195;</span><span id="ig-hint" data-i18n="Editor hint">Sleep een punt of typ hieronder een waarde. Dubbelklik op een punt om het te herstellen.</span></p>
+                <button id="reset-defaults" class="tv-btn ig-restore" data-i18n="Restore defaults" disabled>Standaard herstellen</button>
             </div>
-            <div id="vertical-sliders-container"></div>
+            <div class="ig-panels">
+                <div class="ig-panel" id="ig-market" data-group="market" role="tabpanel" aria-labelledby="ig-tab-market">
+                    <div class="tv-tabs" role="tablist">
+                        <button type="button" class="tv-tab" role="tab" data-param="mortgage_rate" aria-selected="true"><span data-i18n="Mortgage rate">Hypotheekrente</span> <span class="tv-unit">(%)</span></button>
+                        <button type="button" class="tv-tab" role="tab" data-param="monthly_rent" aria-selected="false"><span data-i18n="Average monthly rent">Maandhuur</span> <span class="tv-unit">(&euro;)</span></button>
+                        <button type="button" class="tv-tab" role="tab" data-param="cpb_inflation" aria-selected="false"><span data-i18n="Basic inflation">Inflatie</span> <span class="tv-unit">(%)</span></button>
+                        <button type="button" class="tv-tab" role="tab" data-param="property_price" aria-selected="false"><span data-i18n="Property price">Transactieprijs</span> <span class="tv-unit">(&euro;)</span></button>
+                        <button type="button" class="tv-tab" role="tab" data-param="transfer_tax" aria-selected="false"><span data-i18n="Transfer tax">Overdrachtsbelasting</span> <span class="tv-unit">(%)</span></button>
+                    </div>
+                    <select id="time-variant-param" class="select-input" hidden>
+                        <option value="mortgage_rate">mortgage_rate</option>
+                        <option value="monthly_rent">monthly_rent</option>
+                        <option value="cpb_inflation">cpb_inflation</option>
+                        <option value="property_price">property_price</option>
+                        <option value="transfer_tax">transfer_tax</option>
+                    </select>
+                    <div class="tv-sub">
+                        <span class="tvp-sensitivity" id="tvp-sensitivity-value"></span>
+                        <div class="tv-actions">
+                            <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter" disabled>Deze parameter herstellen</button>
+                        </div>
+                    </div>
+                    <div id="vertical-sliders-container"></div>
+                </div>
+                <div class="ig-panel ig-off" id="ig-investor" data-group="investor" role="tabpanel" aria-labelledby="ig-tab-investor" aria-hidden="true"></div>
+                <div class="ig-panel ig-off" id="ig-model" data-group="model" role="tabpanel" aria-labelledby="ig-tab-model" aria-hidden="true"></div>
+            </div>
         </div>
 
         <!-- With the explanations on: a line from the point held in the editor
@@ -160,90 +171,6 @@
            <span data-i18n="credits">© 2026 prof. dr. Dirk Brounen, dr. Xudong Sun (Universiteit Maastricht) en prof. dr. Arno van der Vlist (Rijksuniversiteit Groningen/Amsterdam School of Real Estate) · Data: CBS, DNB, ECB, CPB, Belastingdienst</span> ·
            <span data-i18n="Source code (open source)">Broncode (open source)</span>: <a href="https://github.com/Investeringsklimaat/Monitor-Investeringsklimaat-Middenhuur" target="_blank" rel="noopener">GitHub</a></p>
     </footer>
-
-    <!-- DCF Customization Modal: while it is open the keyboard stays in it
-         (js/modules/dcf-modal.js) -->
-    <div id="dcf-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="dcf-title" tabindex="-1">
-        <div class="modal-content">
-            <span class="close-modal">&times;</span>
-            <h2 id="dcf-title" data-i18n="DCF">DCF</h2>
-
-            <div class="modal-body">
-                <h3 data-i18n="Expected IRR Parameters">Verwachte IRR Parameters</h3>
-                <div class="modal-control-group dcf-per-type">
-                    <label for="modal-ltv-slider"><span data-i18n="LTV">LTV</span>: <span class="modal-value-container"><input type="text" id="modal-ltv-value" class="modal-value-input" value="40"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="0" max="90" value="40" class="slider" id="modal-ltv-slider">
-                    <div class="sensitivity-info" id="modal-ltv-sensitivity"></div>
-                </div>
-
-                <div class="modal-control-group dcf-per-type">
-                    <label for="modal-mortgage-spread-slider"><span data-i18n="Mortgage Spread">Mortgage Spread</span>: <span class="modal-value-container"><input type="text" id="modal-mortgage-spread-value" class="modal-value-input" value="1.53"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="-100" max="500" value="153" step="1" class="slider" id="modal-mortgage-spread-slider">
-                    <div class="sensitivity-info" data-i18n="Added to base mortgage rate">Toegevoegd aan basis hypotheekrente</div>
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="modal-opcost-slider"><span data-i18n="Op Cost">Op Kosten</span>: <span class="modal-value-container"><input type="text" id="modal-opcost-value" class="modal-value-input" value="23"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="10" max="50" value="23" class="slider" id="modal-opcost-slider">
-                    <div class="sensitivity-info" id="modal-opcost-sensitivity"></div>
-                </div>
-
-                <div class="modal-control-group dcf-per-type">
-                    <label for="modal-period-slider"><span data-i18n="Period">Periode</span>: <span class="modal-value-container"><input type="text" id="modal-period-value" class="modal-value-input" value="15"><span class="modal-value-unit" data-i18n="yrs">jaar</span></span></label>
-                    <input type="range" min="5" max="30" value="15" class="slider" id="modal-period-slider">
-                    <div class="sensitivity-info" id="modal-period-sensitivity"></div>
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="modal-rent-spread-slider"><span data-i18n="Rent: CPB+">Huuropslag Inflatie+</span> <span class="modal-value-container"><input type="text" id="modal-rent-spread-value" class="modal-value-input" value="1.0"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="-20" max="150" value="10" step="1" class="slider" id="modal-rent-spread-slider">
-                    <div class="sensitivity-info" data-i18n="Rent growth = CPB + spread">Huurgroei = CPB + opslag</div>
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="modal-longterm-inflation-slider"><span data-i18n="LT Inflation">Lange Termijn Inflatie (CPB)</span>: <span class="modal-value-container"><input type="text" id="modal-longterm-inflation-value" class="modal-value-input" value="2.2"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="5" max="100" value="22" step="1" class="slider" id="modal-longterm-inflation-slider">
-                    <div class="sensitivity-info" data-i18n="For years beyond 2026">Voor jaren na 2026</div>
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="use-cpb-exit-checkbox" style="display: flex; align-items: center; justify-content: flex-start; cursor: pointer;">
-                        <input type="checkbox" id="use-cpb-exit-checkbox" checked style="width: 16px; height: 16px; margin: 0 8px 0 0; cursor: pointer; flex-shrink: 0;">
-                        <span style="flex: 1;" data-i18n="Use CPB-based Growth">Gebruik CPB-gebaseerde Groei</span>
-                    </label>
-                    <!-- What is used, with the switch on or off (js/modules/dcf-modal.js) -->
-                    <div class="sensitivity-info" id="use-cpb-exit-note" data-i18n="CPB growth on">Aan: huur en exitwaarde volgen de inflatie (CPB).</div>
-                </div>
-
-                <h3 data-i18n="CAPM Norm Parameters">CAPM Norm</h3>
-                <div class="modal-control-group">
-                    <label for="modal-beta-slider"><span data-i18n="Beta">Beta</span>: <span class="modal-value-container"><input type="text" id="modal-beta-value" class="modal-value-input" value="0.63"><span class="modal-value-unit"></span></span></label>
-                    <input type="range" min="30" max="100" value="63" class="slider" id="modal-beta-slider">
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="modal-liq-premium-slider"><span data-i18n="Liq premium">Liq Premie</span>: <span class="modal-value-container"><input type="text" id="modal-liq-premium-value" class="modal-value-input" value="0.25"><span class="modal-value-unit">%</span></span></label>
-                    <input type="range" min="0" max="100" value="25" class="slider" id="modal-liq-premium-slider">
-                </div>
-
-                <div class="modal-control-group">
-                    <label for="rf-follows-mortgage-checkbox" style="display: flex; align-items: center; justify-content: flex-start; cursor: pointer;">
-                        <input type="checkbox" id="rf-follows-mortgage-checkbox" checked style="width: 16px; height: 16px; margin: 0 8px 0 0; cursor: pointer; flex-shrink: 0;">
-                        <span style="flex: 1;" data-i18n="Risk-free rate follows the mortgage rate">Risicovrije rente volgt de hypotheekrente</span>
-                    </label>
-                    <div class="sensitivity-info" id="rf-follows-note" data-i18n="Rf follows on">Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.</div>
-                </div>
-            </div>
-
-            <div class="modal-footer">
-                <!-- The panel's own settings back to what this investor type starts
-                     on; the per-year edits and everything else are left alone. -->
-                <button class="modal-button cancel modal-restore" id="reset-dcf" data-i18n="Reset to default">Standaard herstellen</button>
-                <button class="modal-button cancel" id="cancel-dcf-changes" data-i18n="Close">Sluiten</button>
-                <button class="modal-button apply" id="apply-dcf-changes" data-i18n="Apply Changes">Wijzigingen toepassen</button>
-            </div>
-        </div>
-    </div>
 
     <script type="module" src="js/i18n.js"></script>
     <script type="module" src="js/main.js"></script>

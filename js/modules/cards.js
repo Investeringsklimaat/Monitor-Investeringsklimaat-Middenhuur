@@ -162,17 +162,17 @@ function build() {
   root.innerHTML = '';
   els = {};
 
-  const head = el('div', 'hv-cards-head');
-  els.year = el('div', 'hv-year');
-  els.hint = el('span', 'hv-cards-hint', touch() ? t.hintTouch : t.hint);
-  head.append(els.year, els.hint);
-
   const grid = el('div', 'hv-cards-grid');
+  els.years = [];
   const card = (key, label, dot) => {
     const c = el('div', `hv-card hv-card-${key}`);
     const l = el('div', 'hv-card-label');
     if (dot) l.append(el('span', `hv-dot hv-dot-${dot}`));
-    l.append(document.createTextNode(label));
+    // The year the cards show stands in each title, in figures of one width,
+    // so the title keeps its length from year to year.
+    const year = el('span', 'hv-card-year');
+    l.append(document.createTextNode(label), document.createTextNode(' \u00b7 '), year);
+    els.years.push(year);
     c.append(l);
     return c;
   };
@@ -180,12 +180,7 @@ function build() {
   const irr = card('irr', t.irr, 'irr');
   els.irr = el('div', 'hv-card-value hv-irr');
   els.irrDelta = el('div', 'hv-card-delta');
-  // Under the IRR's line: the way to the DCF panel's assumptions, the same
-  // panel as the DCF button at the top (js/modules/dcf-modal.js opens it and
-  // gives the keyboard back to this link when it closes).
-  const adjust = el('button', 'hv-card-link hv-dcf-link', t.adjust);
-  adjust.type = 'button';
-  irr.append(els.irr, el('div', 'hv-card-sub', t.irrLine), adjust, els.irrDelta);
+  irr.append(els.irr, el('div', 'hv-card-sub', t.irrLine), els.irrDelta);
 
   const capm = card('capm', t.capm, 'capm');
   els.capm = el('div', 'hv-card-value hv-capm');
@@ -229,7 +224,7 @@ function build() {
   types.append(list);
 
   grid.append(irr, capm, diff, types);
-  root.append(head, grid);
+  root.append(grid);
   els.grid = grid;
 
   // The slim bar: the same figures on one line, fixed at the top.
@@ -257,35 +252,42 @@ function build() {
   TYPES.forEach(type => { els.barTypes[type] = item(t.typeShort[type], 'hv-slim-type'); });
 
   els.box = document.getElementById('box-readout');
+  els.pin = document.getElementById('chart-pin');
 }
 
-const touch = () => Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
-
-// The year indicator: the year shown; a pinned year carries its ×.
-function yearIndicator(target, snap) {
+// A pinned year as a dark chip with its ×, which unpins it.
+function pinChip(year, muted) {
   const t = text();
+  const chip = el('button', `hv-year-chip pinned${muted ? ' muted' : ''}`);
+  chip.type = 'button';
+  chip.setAttribute('aria-label', t.unpin);
+  chip.title = t.unpin;
+  chip.append(el('span', 'hv-year-num', String(year)), el('span', 'hv-year-x', '\u00d7'));
+  chip.addEventListener('click', () => state.unpin());
+  return chip;
+}
+
+// The slim bar's year: the year shown; a pinned year carries its ×.
+function yearIndicator(target, snap) {
   target.innerHTML = '';
-  target.append(el('span', 'hv-year-label', t.year));
   if (snap.pinned !== null && String(snap.pinned) === String(snap.year)) {
-    const chip = el('button', 'hv-year-chip pinned');
-    chip.type = 'button';
-    chip.setAttribute('aria-label', t.unpin);
-    chip.title = t.unpin;
-    chip.append(el('span', 'hv-year-num', String(snap.year)), el('span', 'hv-year-x', '×'));
-    chip.addEventListener('click', () => state.unpin());
-    target.append(chip);
+    target.append(pinChip(snap.year, false));
   } else {
     target.append(el('span', 'hv-year-chip', String(snap.year ?? '')));
-    if (snap.pinned !== null) {
-      const back = el('button', 'hv-year-chip pinned muted');
-      back.type = 'button';
-      back.setAttribute('aria-label', t.unpin);
-      back.title = t.unpin;
-      back.append(el('span', 'hv-year-num', String(snap.pinned)), el('span', 'hv-year-x', '×'));
-      back.addEventListener('click', () => state.unpin());
-      target.append(back);
-    }
+    if (snap.pinned !== null) target.append(pinChip(snap.pinned, true));
   }
+}
+
+// The chart's title row: the pinned year with its ×, nothing while none is.
+function renderPin(snap) {
+  const pin = els.pin;
+  if (!pin) return;
+  const pinned = snap.pinned === null ? '' : String(snap.pinned);
+  if (pin.dataset.year === pinned && pin.dataset.lang === lang()) return;
+  pin.dataset.year = pinned;
+  pin.dataset.lang = lang();
+  pin.innerHTML = '';
+  if (pinned) pin.append(pinChip(pinned, false));
 }
 
 // A small grey change against the default, once there is one worth showing.
@@ -304,7 +306,8 @@ function render() {
   const f = figuresFor(snap.year);
   const t = text();
 
-  yearIndicator(els.year, snap);
+  els.years.forEach(node => { node.textContent = String(snap.year ?? ''); });
+  renderPin(snap);
   els.irr.textContent = pct(f.irr);
   els.capm.textContent = pct(f.capm);
   // The unit in smaller type, so the badge fits beside the figure ("%-punt")
@@ -336,7 +339,6 @@ function render() {
 
   // The slim bar
   yearIndicator(els.barYear, snap);
-  els.barYear.querySelector('.hv-year-label')?.remove();
   els.barIrr.textContent = pct(f.irr);
   els.barCapm.textContent = pct(f.capm);
   els.barDiff.textContent = pp(f.diff);

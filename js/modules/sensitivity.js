@@ -1,17 +1,18 @@
 // sensitivity.js - How much the return moves for a small change in one input:
 // the readout above the per-year editor for the parameter it shows, and the
-// lines under LTV, op cost and period in the DCF panel.
+// lines beside LTV, holding period and operating costs in the Investor and
+// Model groups (js/modules/input-groups.js).
 //
 // Each is a difference in percentage points: the return of a purchase in the
 // latest year with that one input raised, less the return as drawn. A rate
 // (mortgage rate, inflation, transfer tax) is raised by one percentage point,
-// a rent or a price by 1%; in the panel the loan share and the operating costs
+// a rent or a price by 1%; the loan share and the operating costs
 // by one percentage point and the holding period by a year. The engine is run
 // again on the raised input; nothing asked here is kept or drawn.
 
 import i18n, { SENSITIVITY_TEXT } from '../i18n.js';
 import { irrCurve } from './api.js';
-import { AVERAGE_TYPE, bumpInput } from './dataset.js';
+import { bumpInput } from './dataset.js';
 import { esc, formatSigned } from './utils.js';
 
 let elements = null;
@@ -36,8 +37,8 @@ export const EDITOR_STEPS = {
   property_price: { share: 0.01 },
 };
 
-// And the panel's own three.
-export const PANEL_STEPS = {
+// And the three settings beside which a readout stands.
+export const SETTING_STEPS = {
   ltv: now => ({ ltv: now.ltv + 0.01 }),
   opCost: now => ({ opCost: now.opCost + 0.01 }),
   period: now => ({ period: now.period + 1 }),
@@ -58,11 +59,11 @@ export function editorSensitivity(param, year, now, type, base = irrCurve(now, t
   return difference(base.values[i], raised[i]);
 }
 
-/** The same for one of the panel's settings: 'ltv', 'opCost' or 'period'. */
-export function panelSensitivity(setting, year, now, type, base = irrCurve(now, type)) {
+/** The same for one of the settings: 'ltv', 'opCost' or 'period'. */
+export function settingSensitivity(setting, year, now, type, base = irrCurve(now, type)) {
   const i = base.inputs.years.indexOf(year);
   if (i < 0) return null;
-  const raised = irrCurve({ ...now, ...PANEL_STEPS[setting](now) }, type).values;
+  const raised = irrCurve({ ...now, ...SETTING_STEPS[setting](now) }, type).values;
   return difference(base.values[i], raised[i]);
 }
 
@@ -71,28 +72,17 @@ function difference(from, to) {
 }
 
 // What was last worked out, so a language switch only writes it again.
-let last = { editor: null, panel: {} };
+let last = { editor: null };
 
-// Work out every readout for the line in force.
+// Work out the editor's readout for the line in force.
 export function updateSensitivities() {
   const type = investorType();
   const now = settings();
   const years = stateManager.yearsData || [];
   if (!years.length) return;
   const year = Math.max(...years);
-  // The return as it stands, worked out once for all four.
-  const base = irrCurve(now, type);
-
   const param = stateManager.currentParam;
-  last.editor = param ? { param, year, value: editorSensitivity(param, year, now, type, base) } : null;
-
-  // The average has no loan share and no holding period of its own to raise.
-  const own = type !== AVERAGE_TYPE;
-  last.panel = {
-    ltv: own ? { year, value: panelSensitivity('ltv', year, now, type, base) } : null,
-    opCost: { year, value: panelSensitivity('opCost', year, now, type, base) },
-    period: own ? { year, value: panelSensitivity('period', year, now, type, base) } : null,
-  };
+  last.editor = param ? { param, year, value: editorSensitivity(param, year, now, type) } : null;
   render();
 }
 
@@ -113,7 +103,4 @@ function write(element, html) {
 function render() {
   if (!elements) return;
   if (last.editor) write(elements.tvpSensitivityValue, sensitivityText(last.editor.param, last.editor));
-  write(elements.ltvSensitivity, sensitivityText('ltv', last.panel.ltv));
-  write(elements.opcostSensitivity, sensitivityText('opCost', last.panel.opCost));
-  write(elements.periodSensitivity, sensitivityText('period', last.panel.period));
 }

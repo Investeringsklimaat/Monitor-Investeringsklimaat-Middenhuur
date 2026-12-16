@@ -43,30 +43,9 @@ body {
     margin-bottom: 12px;
 }
 
-.tab-button, .customize-dcf-btn {
+.tab-button {
     font-size: clamp(11px, 0.9vw, 13px);
     padding: clamp(6px, 0.8vw, 9px) clamp(12px, 1.2vw, 16px);
-}
-
-/* Modal responsive sizing - Compact to avoid scrolling */
-.modal-content {
-    width: 85%;
-    max-width: 550px;
-    max-height: 85vh;
-    overflow-y: auto;
-}
-
-.modal-body {
-    padding: clamp(12px, 1.5vw, 20px);
-}
-
-.modal-control-group {
-    margin-bottom: clamp(8px, 1vw, 12px);
-}
-
-.modal-control-group label {
-    font-size: clamp(10px, 0.85vw, 12px);
-    margin-bottom: 4px;
 }
 
 /* Vertical sliders responsive alignment - Short bars, focus on chart */
@@ -90,7 +69,7 @@ canvas {
 }
 
 /* Button responsive sizing - More compact */
-.button, .modal-button {
+.button {
     font-size: clamp(11px, 0.9vw, 13px);
     padding: clamp(6px, 0.8vw, 10px) clamp(12px, 1.5vw, 18px);
 }
@@ -102,7 +81,7 @@ canvas {
 }
 
 /* Sensitivity info responsive - More compact */
-.sensitivity-info, .tvp-sensitivity {
+.tvp-sensitivity {
     font-size: clamp(9px, 0.75vw, 11px);
 }
 
@@ -110,29 +89,6 @@ canvas {
 .time-variants {
     display: flex;
     flex-direction: column;
-}
-
-/* Modal header and footer compact */
-.modal-content h2 {
-    font-size: clamp(16px, 1.5vw, 20px);
-    margin-bottom: clamp(12px, 1.5vw, 20px);
-    padding-bottom: clamp(8px, 1vw, 12px);
-}
-
-.modal-content h3 {
-    font-size: clamp(13px, 1.2vw, 16px);
-    margin-top: clamp(12px, 1.5vw, 18px);
-    margin-bottom: clamp(8px, 1vw, 12px);
-}
-
-.modal-footer {
-    padding: clamp(10px, 1.2vw, 15px);
-    gap: clamp(8px, 1vw, 12px);
-}
-
-/* Slider inputs in modal */
-.slider {
-    height: 6px;
 }
 
 /* Firefox-specific responsive adjustments - Short bars */
@@ -149,18 +105,9 @@ canvas {
         flex-direction: column;
     }
     
-    .customize-dcf-btn {
-        margin-left: 0;
-        margin-top: 10px;
-    }
-    
     .vertical-sliders-container {
         overflow-x: scroll;
         -webkit-overflow-scrolling: touch;
-    }
-
-    .modal-content {
-        width: 95%;
     }
 }
 
@@ -190,9 +137,7 @@ canvas {
 
 /* Print styles */
 @media print {
-    .tab-navigation,
-    .button,
-    .modal {
+    .tab-navigation, .button {
         display: none !important;
     }
     

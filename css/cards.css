@@ -33,17 +33,36 @@
     border: 0;
     border-bottom: 1px solid #e0e0e0;
 }
-.hv-main .hv-lens .nc-panel { margin: 10px -16px 0; }
-.hv-main .hv-lens .investor-regime-readout[hidden] { display: none; }
-/* on the average's tab: what the average is, small and grey under the tabs */
+/* The line under the type tabs: the type's settings in brief, a link to the
+   Investor group; on the average's tab what the average is. Both stand in one
+   grid cell and the one not in use is only made invisible, so the line has the
+   same height on all four tabs and nothing under it moves on a switch. */
+.hv-lens-sub {
+    display: grid;
+    margin-top: 8px;
+    min-height: 1.4em;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+.hv-lens-sub > * { grid-area: 1 / 1; }
+.hv-lens-sub > [hidden] { display: block; visibility: hidden; }
+.hv-type-summary {
+    justify-self: start;
+    color: #2a78d6;
+    text-decoration: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 3px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.hv-type-summary:hover { color: #1c5aa6; text-decoration-style: solid; }
 .hv-average-note {
-    flex: 1 0 100%;
-    margin: -4px 0 0;
+    margin: 0;
     font-size: 10.5px;
     line-height: 1.4;
     color: #8a8a8a;
+    align-self: center;
 }
-.hv-average-note[hidden] { display: none; }
 .hv-compare {
     font-size: 12px;
     color: #2a78d6;
@@ -68,7 +87,7 @@
    curve and values at the bottom of the window the whole chart still shows
    below the slim bar; a large screen keeps a taller chart. */
 .hv-main .chart-container #returnChart {
-    height: clamp(400px, calc(100vh - 320px), 700px);
+    height: clamp(400px, calc(100vh - 334px), 700px);
     min-height: 400px;
 }
 .chart-head .box-readout {
@@ -83,6 +102,10 @@
     text-overflow: ellipsis;
 }
 .chart-head .box-readout[hidden] { display: block; visibility: hidden; }
+
+/* The pinned year in the chart's title row; the row keeps its height without */
+.chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; margin-right: auto; }
+.chart-head .chart-pin .hv-year-chip { font-size: 12px; padding: 1px 7px; }
 
 /* What the dots or the boxes are: over the plot, under the legend, in line
    with the plot's left edge (the chart leaves room for it, js/modules/chart.js) */
@@ -99,24 +122,11 @@
 
 /* ---------- the four cards ---------- */
 .hv-cards { margin: 12px 0 10px; }
-.hv-cards-head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 28px;
-    margin-bottom: 6px;
-}
 .hv-year {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-variant-numeric: tabular-nums;
-}
-.hv-year-label {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #6b7280;
 }
 .hv-year-chip {
     display: inline-flex;
@@ -138,7 +148,6 @@ button.hv-year-chip { cursor: pointer; }
 .hv-year-chip.muted { background: #fff; color: #555; border-color: #9a9a9a; font-weight: 500; }
 .hv-year-chip.muted:hover { background: #f0f0f0; }
 .hv-year-x { font-weight: 400; }
-.hv-cards-hint { font-size: 11px; color: #8a8a8a; }
 
 .hv-cards-grid {
     display: grid;
@@ -148,9 +157,10 @@ button.hv-year-chip { cursor: pointer; }
 .hv-card {
     box-sizing: border-box;
     /* one fixed height for the four, set by the tallest content (the CAPM
-       card's three-line sub-text plus the change line), so nothing moves when
-       the year, type, language or change against the default changes */
-    height: 120px;
+       card's title with its year on two lines, its sub-text and the change
+       line), so nothing moves when the year, type, language or change against
+       the default changes */
+    height: 136px;
     padding: 7px 12px 6px;
     border: 1px solid #e0e0e0;
     background: #fff;
@@ -160,6 +170,10 @@ button.hv-year-chip { cursor: pointer; }
 .hv-card-label {
     font-size: 11px;
     line-height: 1.35;
+    /* room for two lines in every card, so the figures stand level whether
+       or not a title with its year wraps (the CAPM title does in Dutch at
+       some widths) */
+    min-height: 2.7em;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: #4a4a4a;
@@ -183,30 +197,9 @@ button.hv-year-chip { cursor: pointer; }
 .hv-irr { color: #1d3f72; }
 .hv-capm { color: #c4623a; }
 .hv-diff { color: #1a1a1a; }
+.hv-card-year { display: inline-block; min-width: 4ch; font-variant-numeric: tabular-nums; }
 .hv-card-sub { font-size: 11px; line-height: 1.3; color: #6b7280; }
 .hv-card-delta { font-size: 11px; line-height: 1.3; color: #8a8a8a; min-height: 1.3em; }
-/* the first card's way to the DCF panel: a link like "Compare investor types",
-   smaller, on one line, so the card keeps its height */
-.hv-card-link {
-    display: block;
-    max-width: 100%;
-    margin: 1px 0 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-size: 10.5px;
-    line-height: 1.3;
-    color: #2a78d6;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    text-align: left;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-}
-.hv-card-link:hover { color: #1c5aa6; }
 
 /* the third card: white, dark figure, a dark grey bar at its left edge and a
    badge of the same grey beside the figure (no red or green: the same for
@@ -324,12 +317,8 @@ button.hv-year-chip { cursor: pointer; }
     .hv-title-main { font-size: 17px; }
     .hv-subtitle { font-size: 11.5px; }
     .hv-main { padding: 10px 10px 8px; }
-    .hv-main .hv-lens .nc-panel { margin: 8px -10px 0; }
     .hv-compare { margin-right: 0; }
-    /* the column of the bar: the note right under the tabs */
-    .hv-average-note { flex: none; order: 1; margin: -4px 0 0; }
-    .hv-lens-row .hv-compare { order: 2; }
-    .hv-lens-row .hv-lens-actions { order: 3; }
+    .hv-lens-sub { margin-top: 6px; }
     .hv-main .chart-container #returnChart { height: 440px; min-height: 440px; }
     .chart-plot .chart-note { left: 0; right: 0; }
     .chart-head .box-readout {
@@ -345,7 +334,6 @@ button.hv-year-chip { cursor: pointer; }
     .hv-card-label { font-size: 10px; text-transform: none; letter-spacing: 0; }
     .hv-card-value { font-size: 19px; }
     .hv-card-sub, .hv-card-delta { font-size: 10px; }
-    .hv-card-link { font-size: 10px; }
     .hv-card-value-row { gap: 5px; }
     .hv-diff .hv-unit { font-size: 12px; }
     .hv-norm-badge { font-size: 9px; padding: 1px 4px; letter-spacing: 0.02em; }
@@ -360,7 +348,6 @@ button.hv-year-chip { cursor: pointer; }
     .hv-type-track { grid-column: 1 / -1; grid-row: 2; height: 4px; }
     .hv-type-tick { top: -2px; bottom: -2px; }
     .hv-type-value { grid-column: 2; grid-row: 1; }
-    .hv-cards-hint { font-size: 10px; }
 
     .hv-slimbar { gap: 4px 12px; padding: 5px 10px; font-size: 11px; }
     .hv-slim-type { display: none; }
