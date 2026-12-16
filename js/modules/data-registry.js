@@ -77,7 +77,7 @@ function rfOriginalSpec(reg) {
   const rf = reg.series.find(spec => spec.id === 'rf') || {};
   const bond = reg.series.find(spec => spec.store && spec.store.file === 'nl_bond_10y.json') || {};
   return { id: RF_ORIGINAL_ID, group: rf.group || 'capm',
-    label: { en: 'Risk-free rate (government bond)', nl: 'Risicovrije rente (staatsobligaties)' },
+    label: { en: 'Government bond yield', nl: 'Rente op staatsobligaties' },
     unit: '%', decimals: rf.decimals ?? 2,
     used: { en: 'CAPM norm, when Original is chosen', nl: 'CAPM-norm, bij de keuze Origineel' },
     source: bond.source || null, derived: true };
@@ -97,6 +97,9 @@ export function registryPayload() {
   const chosen = rfSeries();
   const specs = [];
   for (const spec of reg.series) {
+    // The bond yield row is shown once: as the government bond yield under the
+    // risk-free rate. The registry's own bond_10y row holds the same values.
+    if (spec.id === 'bond_10y') continue;
     specs.push(spec);
     if (spec.id === 'rf') specs.push(rfOriginalSpec(reg));
   }
