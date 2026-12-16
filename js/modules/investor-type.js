@@ -188,7 +188,7 @@ export async function updateTaxRegimeReadout() {
 }
 
 // The average has no tax regime: the tax line is left out on its tab, and its
-// note stands under the chart instead.
+// note stands under the type tabs instead.
 function showAverageNote(onAverage) {
   const readout = document.getElementById('investor-regime-readout');
   const note = document.getElementById('average-note');

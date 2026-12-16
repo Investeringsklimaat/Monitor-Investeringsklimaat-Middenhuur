@@ -24,8 +24,8 @@
 .hv-main {
     background: #fff;
     border: 1.5px solid #333;
-    padding: 14px 16px 12px;
-    margin: 0 0 14px;
+    padding: 14px 16px 10px;
+    margin: 0 0 10px;
 }
 .hv-main .hv-lens {
     margin: 0;
@@ -35,6 +35,15 @@
 }
 .hv-main .hv-lens .nc-panel { margin: 10px -16px 0; }
 .hv-main .hv-lens .investor-regime-readout[hidden] { display: none; }
+/* on the average's tab: what the average is, small and grey under the tabs */
+.hv-average-note {
+    flex: 1 0 100%;
+    margin: -4px 0 0;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: #8a8a8a;
+}
+.hv-average-note[hidden] { display: none; }
 .hv-compare {
     font-size: 12px;
     color: #2a78d6;
@@ -55,7 +64,13 @@
     height: auto;
     overflow: visible;
 }
-.hv-main .chart-container #returnChart { height: 520px; min-height: 520px; }
+/* The chart's height follows the window's, so that with the curve editor's
+   curve and values at the bottom of the window the whole chart still shows
+   below the slim bar; a large screen keeps a taller chart. */
+.hv-main .chart-container #returnChart {
+    height: clamp(400px, calc(100vh - 312px), 700px);
+    min-height: 400px;
+}
 .chart-head .box-readout {
     flex: 1;
     min-width: 0;
@@ -69,16 +84,18 @@
 }
 .chart-head .box-readout[hidden] { display: block; visibility: hidden; }
 
-.chart-notes {
-    display: flex;
-    gap: 6px 32px;
-    flex-wrap: wrap;
-    border-top: 1px solid #eee;
-    padding-top: 8px;
-    margin-top: 4px;
+/* What the dots or the boxes are: over the plot, under the legend, in line
+   with the plot's left edge (the chart leaves room for it, js/modules/chart.js) */
+.chart-plot { position: relative; }
+.chart-plot .chart-note {
+    position: absolute;
+    top: 21px;
+    left: 44px;
+    right: 62px;
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
 }
-.chart-notes .chart-note { margin: 0; flex: 1 1 360px; }
-.chart-notes .chart-note[hidden] { display: none; }
 
 /* ---------- the four cards ---------- */
 .hv-cards { margin: 12px 0 10px; }
@@ -130,10 +147,13 @@ button.hv-year-chip { cursor: pointer; }
 }
 .hv-card {
     box-sizing: border-box;
-    height: 136px;
-    padding: 10px 12px;
+    /* one fixed height for the four, set by the tallest content (the CAPM
+       card's three-line sub-text plus the change line), so nothing moves when
+       the year, type, language or change against the default changes */
+    height: 120px;
+    padding: 7px 12px 6px;
     border: 1px solid #e0e0e0;
-    background: #fafafa;
+    background: #fff;
     overflow: hidden;
     font-variant-numeric: tabular-nums;
 }
@@ -154,27 +174,31 @@ button.hv-year-chip { cursor: pointer; }
 .hv-dot-irr { background: #1d3f72; }
 .hv-dot-capm { background: #c4623a; }
 .hv-card-value {
-    margin: 4px 0 2px;
+    margin: 2px 0 1px;
     font-size: 26px;
-    line-height: 1.15;
+    line-height: 1.1;
     font-weight: 700;
     white-space: nowrap;
 }
 .hv-irr { color: #1d3f72; }
 .hv-capm { color: #c4623a; }
-.hv-diff { color: #4b5563; }
-.hv-card-sub { font-size: 11px; line-height: 1.35; color: #6b7280; }
-.hv-card-delta { font-size: 11px; line-height: 1.35; color: #8a8a8a; min-height: 1.35em; }
+.hv-diff { color: #1a1a1a; }
+.hv-card-sub { font-size: 11px; line-height: 1.3; color: #6b7280; }
+.hv-card-delta { font-size: 11px; line-height: 1.3; color: #8a8a8a; min-height: 1.3em; }
 
-/* the fourth card: one row per type, one neutral bar style, from a zero line */
-.hv-type-rows { display: grid; gap: 3px; margin-top: 6px; }
+/* the third card: white, dark figure, a dark bar at its left edge */
+.hv-card-diff { background: #fff; border-left: 3px solid #1a1a1a; }
+
+/* the fourth card: one row per type, an IRR bar in a grey track, a dark tick
+   at the year's CAPM norm */
+.hv-type-rows { display: grid; gap: 1px; margin-top: 3px; }
 .hv-type-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 26% 7ch;
     align-items: center;
     gap: 8px;
     width: 100%;
-    padding: 2px 4px;
+    padding: 1px 4px;
     margin: 0;
     border: 0;
     border-radius: 0;
@@ -182,17 +206,35 @@ button.hv-year-chip { cursor: pointer; }
     color: #1a1a1a;
     font: inherit;
     font-size: 12px;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
 }
 .hv-type-row:hover { background: #f0f0f0; }
 .hv-type-row.active { background: #e6e6e6; font-weight: 700; }
 .hv-type-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hv-type-track { position: relative; height: 8px; }
-.hv-type-zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #9a9a9a; }
-.hv-type-bar { position: absolute; top: 0; bottom: 0; background: #6b7280; }
-.hv-type-row.active .hv-type-bar { background: #333; }
+.hv-type-track { position: relative; height: 8px; background: #e5e7eb; }
+.hv-type-bar { position: absolute; top: 0; bottom: 0; left: 0; background: #1d3f72; }
+.hv-type-tick {
+    position: absolute; top: -3px; bottom: -3px; width: 2px;
+    margin-left: -1px; background: #1a1a1a;
+}
+.hv-type-tick[hidden] { display: none; }
 .hv-type-value { text-align: right; }
+
+/* the sensitivity line under the chart: neutral text, the value in a pill */
+#tvp-sensitivity-value { color: #4b5563; font-weight: 400; }
+#tvp-sensitivity-value b {
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid #d1d5db;
+    border-radius: 999px;
+    background: #fff;
+    color: #1a1a1a;
+    font-weight: 600;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+}
 
 /* ---------- the slim bar ---------- */
 .hv-slimbar {
@@ -235,7 +277,12 @@ button.hv-year-chip { cursor: pointer; }
     .hv-main { padding: 10px 10px 8px; }
     .hv-main .hv-lens .nc-panel { margin: 8px -10px 0; }
     .hv-compare { margin-right: 0; }
-    .hv-main .chart-container #returnChart { height: 380px; min-height: 380px; }
+    /* the column of the bar: the note right under the tabs */
+    .hv-average-note { flex: none; order: 1; margin: -4px 0 0; }
+    .hv-lens-row .hv-compare { order: 2; }
+    .hv-lens-row .hv-lens-actions { order: 3; }
+    .hv-main .chart-container #returnChart { height: 440px; min-height: 440px; }
+    .chart-plot .chart-note { left: 0; right: 0; }
     .chart-head .box-readout {
         order: 3; flex-basis: 100%; text-align: left;
         /* two lines held, so the whole readout shows and nothing shifts */
@@ -243,7 +290,7 @@ button.hv-year-chip { cursor: pointer; }
     }
 
     .hv-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .hv-card { height: 144px; padding: 8px; }
+    .hv-card { height: 132px; padding: 6px 8px; }
     .hv-card-label { font-size: 10px; text-transform: none; letter-spacing: 0; }
     .hv-card-value { font-size: 19px; }
     .hv-card-sub, .hv-card-delta { font-size: 10px; }
@@ -256,6 +303,7 @@ button.hv-year-chip { cursor: pointer; }
         font-size: 10.5px;
     }
     .hv-type-track { grid-column: 1 / -1; grid-row: 2; height: 4px; }
+    .hv-type-tick { top: -2px; bottom: -2px; }
     .hv-type-value { grid-column: 2; grid-row: 1; }
     .hv-cards-hint { font-size: 10px; }
 

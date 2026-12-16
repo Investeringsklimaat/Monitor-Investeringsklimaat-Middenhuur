@@ -9,7 +9,8 @@ import { defaultValues } from './modules/parameters.js';
 import { ParameterSlider } from './modules/sliders.js';
 import { CurveEditor } from './modules/curve-editor.js';
 import { initializeChart, updateChart, destroyChart, getView, setView,
-         setCloudBases } from './modules/chart.js';
+         setCloudBases, plotEdges, irrPointAt, liftYear, onPlotChange } from './modules/chart.js';
+import { initYearGuide } from './modules/year-guide.js';
 import {
   calculateRequiredReturn,
   getParameterData,
@@ -47,9 +48,9 @@ import {
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
-import { initDemo } from './modules/demo.js';
+import { initDemo, explanationsOn } from './modules/demo.js';
 import * as engine from './modules/engine.js';
-import { initCards, holdYear, shownYear } from './modules/cards.js';
+import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
 
 // Initialize state manager
 const stateManager = new StateManager();
@@ -140,6 +141,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // The four cards above the chart, read from the chart's own series
   initCards({ activeType, typeValues: typeLines, defaults: defaultsFor });
+  joinEditorToChart();
   initializeCompareLink();
 
   // Load initial parameter data
@@ -523,6 +525,20 @@ function getUIReferences() {
   elements.chartContainer = document.getElementById('returnChart');
 }
 
+// The curve editor under the chart: its years under the chart's years, the
+// year the page shows marked in both, and with the explanations on a guide
+// from the point held in the editor up to the chart's IRR point of that year.
+let yearGuide = null;
+function joinEditorToChart() {
+  const editor = controls.verticalSliders;
+  if (!editor) return;
+  editor.alignTo(plotEdges);
+  onPlotChange(() => editor.align());
+  onShownYear(year => editor.setCurrentYear(year));
+  editor.setCurrentYear(shownYear());
+  yearGuide = initYearGuide({ editor, irrPointAt, explanationsOn });
+}
+
 // Initialize controls
 function initializeControls() {
   // Setup IRR parameter sliders - DCF modal sliders apply on "Apply Changes" click
@@ -611,8 +627,13 @@ function initializeControls() {
     elements.verticalSlidersContainer,
     editorChanged,
     () => stateManager.originalParamData.values,
-    // A year dragged or focused in the editor is the year the cards show
-    year => holdYear(year),
+    // A year the pointer is on, dragged or focused in the editor is the year
+    // the cards show, marked in the chart too
+    year => {
+      holdYear(year);
+      liftYear(year);
+      if (yearGuide) yearGuide.hold(year);
+    },
   );
 
   // Parameter tabs drive the (hidden) select the rest of the page reads

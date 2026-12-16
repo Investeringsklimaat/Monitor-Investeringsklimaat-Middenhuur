@@ -3,34 +3,59 @@
     background: #fff;
     border: 1px solid #e0e0e0;
     padding: 0 16px 8px;
-    margin: 12px 0;
+    margin: 10px 0 12px;
 }
-.tv-head {
+/* In the block with the chart: one frame, a thin line between the two */
+.hv-main .tv-editor {
+    border: 0;
+    border-top: 1px solid #e0e0e0;
+    padding: 0;
+    margin: 0;
+}
+/* Row 1: the title, and how to use it in small grey text */
+.tv-title-row {
     display: flex;
-    align-items: flex-end;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 8px 16px;
+    gap: 2px 16px;
     flex-wrap: wrap;
+    padding: 8px 0 1px;
+}
+.tv-title { margin: 0; font-size: 13px; font-weight: 700; }
+.tv-hint { margin: 0; font-size: 10.5px; line-height: 1.4; color: #8a8a8a; }
+.tv-hint-icon { margin-right: 4px; color: #6b7280; }
+/* Row 2: the parameters, each with its unit */
+.tv-tabs {
+    display: flex; overflow-x: auto; scrollbar-width: none;
     border-bottom: 1px solid #e0e0e0;
 }
-.tv-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
 .tv-tabs::-webkit-scrollbar { display: none; }
 .tv-tab {
     background: transparent; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
-    padding: 12px 14px 9px; font-size: 12.5px; color: #707070; white-space: nowrap; cursor: pointer;
+    padding: 6px 14px 5px; font-size: 12.5px; color: #707070; white-space: nowrap; cursor: pointer;
 }
 .tv-tab:first-child { padding-left: 0; }
 .tv-tab:hover { color: #1a1a1a; }
 .tv-tab[aria-selected="true"] { color: #1a1a1a; font-weight: 700; border-bottom-color: #333; }
-.tv-actions { display: flex; gap: 8px; padding-bottom: 8px; }
+.tv-unit { font-weight: 400; }
+/* Row 3: the sensitivity, and the two resets at the right */
+.tv-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    padding: 5px 0 0;
+    font-size: 11.5px;
+}
+.tv-sub .tvp-sensitivity { margin: 0; }
+.tv-actions { display: flex; gap: 8px; margin-left: auto; }
 .tv-btn {
     border: 1px solid #333; border-radius: 0; background: #fff; color: #1a1a1a;
-    padding: 5px 10px; font-size: 11.5px; cursor: pointer; white-space: nowrap;
+    padding: 3px 10px; font-size: 11.5px; cursor: pointer; white-space: nowrap;
 }
 .tv-btn:hover { background: #333; color: #fff; }
 .tv-btn:disabled, .tv-btn:disabled:hover { color: #aaa; border-color: #d4d4d4; background: #fff; cursor: default; }
-.tv-sub { padding: 8px 0 0; font-size: 11.5px; }
-.tv-sub .tvp-sensitivity { margin: 0; }
 
 /* The editor scrolls sideways on a narrow screen rather than squeezing 17 years.
    The width it needs is asked of what is inside the scrolling box, not of the
@@ -40,11 +65,11 @@
 .curve-editor-chart, .curve-editor-values { min-width: 760px; }
 .curve-editor-chart {
     width: 100%;
-    height: 120px;
+    height: 108px;
     touch-action: none;   /* a drag on the chart edits it instead of scrolling */
     user-select: none;
 }
-.curve-editor-values { position: relative; height: 40px; }
+.curve-editor-values { position: relative; height: 36px; }
 .curve-editor-cell {
     position: absolute;
     top: 0;
@@ -69,14 +94,35 @@
 }
 .curve-editor-num:hover { border-bottom-color: #333; }
 .curve-editor-num:focus { outline: none; border: 1px solid #2a78d6; color: #1a1a1a; background: #fff; }
-/* an edited year: its value boxed in ink on a light fill, its year in ink with a dot */
-.curve-editor-num.edited { color: #1a1a1a; font-weight: 700; border: 1px solid #1a1a1a; background: #f0f0f0; }
-.curve-editor-cell.edited .curve-editor-year { color: #1a1a1a; font-weight: 700; }
-.curve-editor-cell.edited .curve-editor-year::before { content: '\2022\00a0'; }
-.curve-editor-num.flash { background: #f0f0f0; }
+/* an edited year: a light tint in its cell, as in its point */
+.curve-editor-num.edited { color: #1a1a1a; font-weight: 600; background: #dde5f0; }
+.curve-editor-num.flash { background: #eef1f5; }
+/* the year the page shows: its value and year in bold ink, a dark underline */
+.curve-editor-cell.current .curve-editor-num { color: #1a1a1a; font-weight: 700; border-bottom: 2px solid #1a1a1a; }
+.curve-editor-cell.current:not(.edited) .curve-editor-num { background: #f0f0f0; }
+.curve-editor-cell.current .curve-editor-year { color: #1a1a1a; font-weight: 700; }
 .curve-editor-year { font-size: 9.5px; color: #9a9a9a; }
+/* Under the chart, the editor reaches into the block's padding: room for the
+   axis's figures left of the years that stand under the chart's. */
+.hv-main #vertical-sliders-container { margin: 0 -16px; }
+
+/* The guide from the point held in the editor to the chart's IRR point */
+.hv-main { position: relative; }
+.hv-guide { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hv-guide[hidden] { display: none; }
+.hv-guide-line {
+    position: absolute; width: 0; margin-left: -0.5px;
+    border-left: 1px dashed #4b5563;
+}
+.hv-guide-year {
+    position: absolute; transform: translate(-50%, -50%);
+    padding: 0 3px; background: #fff; border: 1px solid #c7cbd1;
+    font-size: 10px; line-height: 13px; color: #374151; font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 700px) {
     .tv-editor { padding: 0 10px 6px; }
-    .tv-actions { width: 100%; padding-bottom: 8px; flex-wrap: wrap; }
+    .hv-main #vertical-sliders-container { margin: 0 -10px; }
+    .tv-actions { width: 100%; flex-wrap: wrap; }
     .tv-actions .tv-btn { flex: 1; }
 }

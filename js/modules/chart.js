@@ -346,7 +346,7 @@ export function periodsOf(irr, capm) {
 function periodSeries() {
   const width = chart ? chart.getWidth() : 0;
   const grid = buildGridRight();
-  const band = years.length ? Math.max(0, width - 44 - grid) / years.length : 0;
+  const band = years.length ? Math.max(0, width - GRID_LEFT - grid) / years.length : 0;
   const data = periodsOf(irrValues, capmValues).map(p => {
     const text = i18n.t(PERIOD_LABEL[p.kind]);
     // About 6.1 px a character at 10 px mono, and a little air either side.
@@ -378,6 +378,33 @@ function periodSeries() {
 }
 
 const buildGridRight = () => (view === 'boxplot' ? 58 : 62);
+const GRID_LEFT = 44;
+// Room under the plot for the year labels, and no more: the curve editor's
+// years follow right under them.
+const GRID_BOTTOM = 24;
+
+// The note on what the dots or the boxes are stands over the plot, under the
+// legend (css/cards.css places it); the plot starts under the note.
+const noteEl = () => document.getElementById('chart-note');
+function gridTop() {
+  const note = noteEl();
+  const h = note && note.offsetParent ? note.offsetHeight : 0;
+  return h ? 22 + h + 8 : 34;
+}
+let noteWatcher = null;
+function watchNote() {
+  const note = noteEl();
+  if (noteWatcher || !note || typeof ResizeObserver !== 'function') return;
+  let last = null;
+  noteWatcher = new ResizeObserver(() => {
+    const top = gridTop();
+    if (!chart || top === last) return;
+    last = top;
+    chart.setOption({ grid: { top } });
+    plotMoved();
+  });
+  noteWatcher.observe(note);
+}
 
 // Every year under the axis where there is room for all of them; ECharts
 // thins them out where there is not. Read again on every resize.
@@ -505,10 +532,14 @@ function lineSeries() {
       type: 'line',
       z: 3,
       data: originalIRRData || [],
-      symbol: 'none',
+      // A hollow point per year, white inside, smaller than the main lines'.
+      symbol: 'circle',
+      symbolSize: 5,
+      showAllSymbol: true,
       silent: true,
       lineStyle: { width: 2, type: [6, 5], color: COLORS.ref, opacity: refShown ? 0.95 : 0 },
-      itemStyle: { color: COLORS.ref }
+      itemStyle: { color: '#fff', borderColor: COLORS.ref, borderWidth: 1.5,
+        opacity: refShown ? 0.95 : 0 }
     },
     {
       // The DCF as the reader has set it — their plan, or the market events —
@@ -628,7 +659,7 @@ function buildOption() {
     animationEasingUpdate: 'cubicInOut',
     textStyle: { fontFamily: MONO },
     // Room on the right for the end labels
-    grid: { left: 44, right: buildGridRight(), top: 34, bottom: 36 },
+    grid: { left: GRID_LEFT, right: buildGridRight(), top: gridTop(), bottom: GRID_BOTTOM },
     legend: {
       top: 2,
       data: legendData,
@@ -681,7 +712,7 @@ function buildOption() {
       boundaryGap: true,
       axisLine: { lineStyle: { color: '#d1d5db' } },
       axisTick: { show: false },
-      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, margin: 12,
+      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, margin: 8,
         // Every year where there is room for it, in both views
         interval: xInterval(),
         formatter: xLabelFormatter,
@@ -772,7 +803,19 @@ export function onChartChange(fn) {
   changeListeners.push(fn);
 }
 function changed() {
+  if (editorYear !== null) applyEditorYear();
   changeListeners.forEach(fn => fn());
+  plotMoved();
+}
+
+// Told when the plot may have moved or changed size without new figures (a
+// resize, the note over it changing height), and after every drawing.
+const plotListeners = [];
+export function onPlotChange(fn) {
+  plotListeners.push(fn);
+}
+function plotMoved() {
+  plotListeners.forEach(fn => fn());
 }
 
 // The year the cards show (bold under the axis) and the year pinned (a line).
@@ -784,6 +827,51 @@ export function setYearMarks(shown, pinned) {
     xAxis: { axisLabel: { formatter: xLabelFormatter } },
     series: [pinSeries()]
   });
+}
+
+// Where the plot's first and last year bands begin and end, in the window's
+// pixels: the curve editor puts its years under these (js/modules/curve-editor.js).
+export function plotEdges() {
+  if (!chart) return null;
+  const box = chart.getDom().getBoundingClientRect();
+  if (!box.width) return null;
+  return { left: box.left + GRID_LEFT, right: box.right - buildGridRight(), count: years.length };
+}
+
+// The IRR point of a year, in the window's pixels, where it is drawn now
+// (while the line glides to new figures, where it is on the way).
+export function irrPointAt(year) {
+  if (!chart) return null;
+  const i = years.findIndex(y => String(y) === String(year));
+  if (i < 0 || !Number.isFinite(irrValues[i])) return null;
+  const box = chart.getDom().getBoundingClientRect();
+  let x = null;
+  let y = null;
+  try {
+    const series = chart.getModel().getSeries().find(m => m.id === 'irr');
+    const el = series && series.getData().getItemGraphicEl(i);
+    if (el && Number.isFinite(el.x) && Number.isFinite(el.y)) { x = el.x; y = el.y; }
+  } catch (e) { /* drawn by ECharts' own rules; the figures below are where it ends */ }
+  if (x === null) [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [i, irrValues[i]]);
+  return { x: box.left + x, y: box.top + y };
+}
+
+// The year held in the curve editor: its IRR point lifted, as under the
+// crosshair. Kept through every redraw until let go.
+let editorYear = null;
+let liftedIndex = -1;
+function applyEditorYear() {
+  if (!chart) return;
+  const i = editorYear === null ? -1 : years.findIndex(y => String(y) === String(editorYear));
+  if (liftedIndex >= 0 && liftedIndex !== i) {
+    chart.dispatchAction({ type: 'downplay', seriesId: 'irr', dataIndex: liftedIndex });
+  }
+  if (i >= 0 && view === 'line') chart.dispatchAction({ type: 'highlight', seriesId: 'irr', dataIndex: i });
+  liftedIndex = i;
+}
+export function liftYear(year) {
+  editorYear = year === undefined ? null : year;
+  applyEditorYear();
 }
 
 // The checkbox on the reader's own line. ECharts' own idea of a hidden series
@@ -808,6 +896,7 @@ function handleResize() {
     xAxis: { axisLabel: { interval: xInterval() } },
     series: [periodSeries()]
   });
+  plotMoved();
 }
 
 export function destroyChart() {
@@ -842,6 +931,7 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
   if (stopWatchingSize) stopWatchingSize();
   stopWatchingSize = watchSize(chartContainer, handleResize);
 
+  watchNote();
   chart.setOption(buildOption(), true);
   renderedView = view;
   changed();

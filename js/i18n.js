@@ -16,6 +16,9 @@ const translations = {
     'Compare investor types': 'Compare investor types (Data) \u2192',
     'Box note': 'The boxes show the minimum, first quartile, median, third quartile and maximum of the illustrated returns; these are not actual data. The orange line is the CAPM Norm.',
     'Average note': '* Average of the institutional, private and corporate investor types; a weighted average will follow.',
+    // The curve editor's head
+    'Adjust the inputs': 'Adjust the inputs',
+    'Editor hint': 'Drag a point or type a value below. Double-click a point to reset it.',
     'Private': 'Private',
     'Institutional': 'Institutional',
     'Social': 'Social',
@@ -158,6 +161,9 @@ const translations = {
     'Compare investor types': 'Vergelijk beleggerstypen (Data) \u2192',
     'Box note': 'De boxen tonen minimum, eerste kwartiel, mediaan, derde kwartiel en maximum van de geïllustreerde rendementen; dit zijn geen werkelijke data. De oranje lijn is de CAPM Norm.',
     'Average note': '* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.',
+    // The curve editor's head
+    'Adjust the inputs': 'Gegevens aanpassen',
+    'Editor hint': 'Sleep een punt of typ hieronder een waarde. Dubbelklik op een punt om het te herstellen.',
     'Private': 'Particulier',
     'Institutional': 'Institutioneel',
     'Social': 'Sociaal',

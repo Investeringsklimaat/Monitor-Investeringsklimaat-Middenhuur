@@ -68,6 +68,8 @@
                         <button class="hv-action" id="customize-dcf-btn" data-i18n="Quick DCF adjustment">DCF snel aanpassen</button>
                     </div>
                 </div>
+                <!-- On the average's tab only: what the average is -->
+                <p class="hv-average-note" id="average-note" data-i18n="Average note">* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.</p>
             </div>
             <!-- Settings of the active investor type: a toggle row with a summary,
                  collapsed until opened. Rendered by js/modules/investor-panel.js. -->
@@ -94,28 +96,30 @@
                     </button>
                 </div>
             </div>
-            <!-- ECharts renders into a div, not a canvas -->
-            <div id="returnChart"></div>
+            <!-- ECharts renders into a div, not a canvas. What the dots or the
+                 boxes are stands over the plot, under the legend; the chart
+                 leaves room for it (js/modules/chart.js). -->
+            <div class="chart-plot">
+                <p class="chart-note" id="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>
+                <div id="returnChart"></div>
+            </div>
         </div>
-        <!-- What the dots or the boxes are, and on the average's tab what the
-             average is -->
-        <div class="chart-notes">
-            <p class="chart-note" id="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>
-            <p class="chart-note" id="average-note" data-i18n="Average note">* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.</p>
-        </div>
-    </div>
 
-    <!-- Per-year values of one parameter, edited on a line chart
-         (js/modules/curve-editor.js). The tabs set the hidden select,
-         which the rest of the page reads. -->
-    <div class="time-variants tv-editor">
-        <div class="tv-head">
+        <!-- Per-year values of one parameter, edited on a line chart
+             (js/modules/curve-editor.js), joined to the chart above: its years
+             stand under the chart's years. The tabs set the hidden select,
+             which the rest of the page reads. -->
+        <div class="time-variants tv-editor">
+            <div class="tv-title-row">
+                <h4 class="tv-title" data-i18n="Adjust the inputs">Gegevens aanpassen</h4>
+                <p class="tv-hint"><span class="tv-hint-icon" aria-hidden="true">&#x2195;</span><span data-i18n="Editor hint">Sleep een punt of typ hieronder een waarde. Dubbelklik op een punt om het te herstellen.</span></p>
+            </div>
             <div class="tv-tabs" role="tablist">
-                <button type="button" class="tv-tab" role="tab" data-param="mortgage_rate" aria-selected="true" data-i18n="Mortgage rate">Hypotheekrente</button>
-                <button type="button" class="tv-tab" role="tab" data-param="monthly_rent" aria-selected="false" data-i18n="Average monthly rent">Maandhuur</button>
-                <button type="button" class="tv-tab" role="tab" data-param="cpb_inflation" aria-selected="false" data-i18n="Basic inflation">Inflatie</button>
-                <button type="button" class="tv-tab" role="tab" data-param="property_price" aria-selected="false" data-i18n="Property price">Transactieprijs</button>
-                <button type="button" class="tv-tab" role="tab" data-param="transfer_tax" aria-selected="false" data-i18n="Transfer tax">Overdrachtsbelasting</button>
+                <button type="button" class="tv-tab" role="tab" data-param="mortgage_rate" aria-selected="true"><span data-i18n="Mortgage rate">Hypotheekrente</span> <span class="tv-unit">(%)</span></button>
+                <button type="button" class="tv-tab" role="tab" data-param="monthly_rent" aria-selected="false"><span data-i18n="Average monthly rent">Maandhuur</span> <span class="tv-unit">(&euro;)</span></button>
+                <button type="button" class="tv-tab" role="tab" data-param="cpb_inflation" aria-selected="false"><span data-i18n="Basic inflation">Inflatie</span> <span class="tv-unit">(%)</span></button>
+                <button type="button" class="tv-tab" role="tab" data-param="property_price" aria-selected="false"><span data-i18n="Property price">Transactieprijs</span> <span class="tv-unit">(&euro;)</span></button>
+                <button type="button" class="tv-tab" role="tab" data-param="transfer_tax" aria-selected="false"><span data-i18n="Transfer tax">Overdrachtsbelasting</span> <span class="tv-unit">(%)</span></button>
             </div>
             <select id="time-variant-param" class="select-input" hidden>
                 <option value="mortgage_rate">mortgage_rate</option>
@@ -124,15 +128,22 @@
                 <option value="property_price">property_price</option>
                 <option value="transfer_tax">transfer_tax</option>
             </select>
-            <div class="tv-actions">
-                <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter" disabled>Deze parameter herstellen</button>
-                <button id="reset-defaults" class="tv-btn" data-i18n="Reset to Default" disabled>Standaard herstellen</button>
+            <div class="tv-sub">
+                <span class="tvp-sensitivity" id="tvp-sensitivity-value"></span>
+                <div class="tv-actions">
+                    <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter" disabled>Deze parameter herstellen</button>
+                    <button id="reset-defaults" class="tv-btn" data-i18n="Reset to Default" disabled>Standaard herstellen</button>
+                </div>
             </div>
+            <div id="vertical-sliders-container"></div>
         </div>
-        <div class="tv-sub">
-            <span class="tvp-sensitivity" id="tvp-sensitivity-value"></span>
+
+        <!-- With the explanations on: a line from the point held in the editor
+             up to the chart's IRR point of that year (js/modules/year-guide.js) -->
+        <div class="hv-guide" id="hv-guide" aria-hidden="true" hidden>
+            <div class="hv-guide-line"></div>
+            <span class="hv-guide-year"></span>
         </div>
-        <div id="vertical-sliders-container"></div>
     </div>
 
     </div> <!-- End of main-analysis tab -->

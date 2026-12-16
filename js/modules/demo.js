@@ -127,6 +127,18 @@ function place() {
     top = Math.min(window.innerHeight - height - 8, Math.max(8, anchorY - height / 2));
     from = { x: side === 'left' ? left + width : left, y: Math.min(top + height - 6, Math.max(top + 6, anchorY)) };
     to = { x: side === 'left' ? box.left : box.right, y: anchorY };
+  } else if (active.id === 'curveDrag' && active.x !== undefined) {
+    // The curve editor: beside the pointer and above the curve, clear of the
+    // guide that runs up from the point to the chart (js/modules/year-guide.js)
+    // and of the year on it, which lie on the pointer's vertical line.
+    const width = NOTE_WIDTH;
+    note.style.width = `${width}px`;
+    const height = note.offsetHeight;
+    const onRight = anchorX + 24 + width <= viewWidth() - 8;
+    left = onRight ? anchorX + 24 : Math.max(8, anchorX - 24 - width);
+    top = Math.max(8, box.top - 6 - height);
+    from = { x: onRight ? left : left + width, y: top + height - 6 };
+    to = { x: anchorX, y: anchorY };
   } else {
     // No margin: right beside the element, or above or below a wide one.
     const width = NOTE_WIDTH;
@@ -489,6 +501,10 @@ function step(hit) {
 // Whether a phone hint is up over the page, from the moment it is shown. Who
 // asks does not take a tap made meanwhile as meant for itself: with a hint up,
 // a tap on the dimmed page round the DCF panel does not close the panel.
+export function explanationsOn() {
+  return on;
+}
+
 export function hintUp() {
   return Boolean(shield);
 }

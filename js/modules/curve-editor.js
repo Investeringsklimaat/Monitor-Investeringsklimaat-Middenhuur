@@ -28,8 +28,13 @@ if (echarts.env.browser.newEdge) {
 }
 
 const INK = '#1a1a1a';
-const MUTED = '#9a9a9a';
+const MUTED = '#8a8a8a';
 const LINE = '#7a7a7a';
+// An edited year: a light tint in its point and its value cell (the cell's in
+// css/curve-editor.css)
+const TINT = '#dde5f0';
+// The plot's own margins where it does not stand under the chart's years
+const OWN_GRID = { left: 52, right: 12 };
 
 // Range, a drag's rounding and display per parameter, in the units the server
 // sends (CPB inflation as a decimal, the rest as shown). A typed value is not
@@ -61,6 +66,14 @@ export class CurveEditor {
     this.drag = null;
     this.frozenRange = null;
     this.inputs = [];
+    // The year the page shows (the cards' year), marked here as in the chart
+    this.current = null;
+    // The year the pointer is on, while no point is dragged
+    this.hovered = null;
+    // Where the plot stands: under the chart's years (getEdges gives them) or
+    // in its own margins
+    this.getEdges = null;
+    this.grid = { ...OWN_GRID };
 
     document.addEventListener('languageChanged', () => this.draw());
   }
@@ -82,6 +95,7 @@ export class CurveEditor {
     this.ensureChart();
     this.buildInputs();
     this.draw(true);
+    this.align();
   }
 
   getValues() {
@@ -112,6 +126,50 @@ export class CurveEditor {
     this.draw();
   }
 
+  // The year the page shows: a larger hollow point, its value cell marked.
+  setCurrentYear(year) {
+    const next = year === null || year === undefined ? null : String(year);
+    if (next === this.current) return;
+    this.current = next;
+    this.draw();
+  }
+
+  // getEdges() gives the window's x of where the chart's first year band
+  // begins and the last one ends, and its number of years. Where the editor
+  // has the same years and is not scrolled sideways, its plot takes the same
+  // margins, so each year stands under the chart's.
+  alignTo(getEdges) {
+    this.getEdges = getEdges;
+    this.align();
+  }
+
+  align() {
+    if (!this.chart) return;
+    let next = { ...OWN_GRID };
+    const edges = this.getEdges ? this.getEdges() : null;
+    const box = this.chart.getDom().getBoundingClientRect();
+    const scrolled = this.container.scrollWidth > this.container.clientWidth + 1;
+    if (edges && box.width && !scrolled && edges.count === this.years.length) {
+      const left = Math.round((edges.left - box.left) * 100) / 100;
+      const right = Math.round((box.right - edges.right) * 100) / 100;
+      // Room left for the axis's figures, and the plot inside the box
+      if (left >= 40 && right >= 0) next = { left, right };
+    }
+    if (next.left === this.grid.left && next.right === this.grid.right) return;
+    this.grid = next;
+    this.draw(true);
+  }
+
+  // A year's point in the window's pixels, for the guide to the chart
+  pointAt(year) {
+    if (!this.chart) return null;
+    const i = this.years.findIndex(y => String(y) === String(year));
+    if (i < 0) return null;
+    const box = this.chart.getDom().getBoundingClientRect();
+    const [x, y] = this.chart.convertToPixel('grid', [i, this.display(this.values[i])]);
+    return { x: box.left + x, y: box.top + y };
+  }
+
   // ---------- drawing ----------
 
   ensureChart() {
@@ -128,6 +186,7 @@ export class CurveEditor {
     watchSize(el, () => {
       if (!this.chart) return;
       this.chart.resize();
+      this.align();
       this.placeInputs();
     });
     this.bind();
@@ -165,7 +224,7 @@ export class CurveEditor {
     return {
       animation: false,
       textStyle: { fontFamily: MONO },
-      grid: { left: 52, right: 12, top: 10, bottom: 6 },
+      grid: { left: this.grid.left, right: this.grid.right, top: 10, bottom: 6 },
       tooltip: { show: false },
       xAxis: {
         type: 'category',
@@ -225,9 +284,21 @@ export class CurveEditor {
           id: 'edit',
           type: 'line',
           z: 5,
-          data: cur.map((v, i) => this.edited(i)
-            ? { value: v, symbol: 'circle', symbolSize: 10, itemStyle: { color: INK, borderColor: '#fff', borderWidth: 2 } }
-            : { value: v, symbol: 'circle', symbolSize: 7, itemStyle: { color: '#fff', borderColor: MUTED, borderWidth: 1.5 } }),
+          // Every point hollow; an edited one tinted, the year shown larger.
+          data: cur.map((v, i) => {
+            const edited = this.edited(i);
+            const current = String(this.years[i]) === this.current;
+            return {
+              value: v,
+              symbol: 'circle',
+              symbolSize: current ? 12 : (edited ? 9 : 7),
+              itemStyle: {
+                color: edited ? TINT : '#fff',
+                borderColor: current || edited ? INK : MUTED,
+                borderWidth: current ? 2 : 1.5,
+              },
+            };
+          }),
           showAllSymbol: true,
           lineStyle: { width: 1.5, color: LINE },
           emphasis: { scale: 1.3 },
@@ -308,6 +379,7 @@ export class CurveEditor {
       const edited = this.edited(i);
       input.classList.toggle('edited', edited);
       input.parentElement.classList.toggle('edited', edited);
+      input.parentElement.classList.toggle('current', String(this.years[i]) === this.current);
       const focused = document.activeElement === input;
       if (!force && focused) return;
       input.value = this.shown(i, focused);
@@ -369,6 +441,16 @@ export class CurveEditor {
     if (this.onYear) this.onYear(year);
   }
 
+  // The pointer on a point holds its year as a drag does; off it, the year
+  // goes back to a field that has the keyboard, or is let go.
+  hover(year) {
+    if (year === this.hovered) return;
+    this.hovered = year;
+    if (year !== null) { this.holdYear(year); return; }
+    const i = this.inputs.indexOf(document.activeElement);
+    this.holdYear(i >= 0 ? this.years[i] : null);
+  }
+
   // finished: false for one more move of a drag still going on, true for an
   // edit that is finished (a typed value, a point put back), 'drag' for the
   // end of a drag, whose last move may be in force already.
@@ -424,6 +506,7 @@ export class CurveEditor {
       const { last, moved } = this.drag;
       this.drag = null;
       this.frozenRange = null;
+      this.hovered = null;
       this.holdYear(null);
       this.draw();
       if (moved) this.changed('drag');
@@ -435,11 +518,14 @@ export class CurveEditor {
     // touch screen as well, the chart hears nothing of a mouse outside itself.
     zr.on('mousemove', e => {
       if (!this.drag) {
-        zr.setCursorStyle(this.hit(e.offsetX, e.offsetY) >= 0 ? 'ns-resize' : 'default');
+        const i = this.hit(e.offsetX, e.offsetY);
+        zr.setCursorStyle(i >= 0 ? 'ns-resize' : 'default');
+        this.hover(i >= 0 ? this.years[i] : null);
       } else if (!this.drag.byMouse) {
         move(e.offsetX, e.offsetY);
       }
     });
+    zr.on('globalout', () => { if (!this.drag) this.hover(null); });
     document.addEventListener('mousemove', event => {
       if (!this.drag || !this.drag.byMouse) return;
       // A mouse button that came up where the page could not see it (a menu,

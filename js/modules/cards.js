@@ -79,6 +79,14 @@ export function yearState() {
   return state;
 }
 
+// Told of the year the cards show, whenever it changes (the curve editor marks
+// it as the chart does).
+const shownWatchers = [];
+let lastShown;
+export function onShownYear(fn) {
+  shownWatchers.push(fn);
+}
+
 // The curve editor: a point dragged or a field focused holds its year.
 export function holdYear(year) {
   if (!state) return;
@@ -110,6 +118,21 @@ export function figuresFor(year) {
     diff: ok(irr) && ok(capm) && capm !== 0 ? irr - capm : null,
     types,
     defaults: { irr: at(def.irr), capm: at(def.capm) },
+  };
+}
+
+// The fourth card's bars, in percent of the track: one scale for the three
+// rows, from zero to the year's CAPM norm, or to the highest of the three where
+// one is above it, so a bar can pass the norm's tick. A negative or missing
+// return leaves its track empty. tick is null where there is no norm above zero.
+export function typeBars(capm, values) {
+  const norm = Number.isFinite(capm) && capm > 0 ? capm : null;
+  const vals = values.filter(Number.isFinite);
+  const top = Math.max(norm ?? 0, ...vals, 0);
+  const scale = top > 0 ? top : 1;
+  return {
+    widths: values.map(v => (Number.isFinite(v) && v > 0 ? (v / scale) * 100 : 0)),
+    tick: norm === null ? null : (norm / scale) * 100,
   };
 }
 
@@ -179,9 +202,9 @@ function build() {
     row.setAttribute('aria-label', t.switchTo(t.typeNames[type]));
     const name = el('span', 'hv-type-name', t.typeNames[type]);
     const track = el('span', 'hv-type-track');
-    const zero = el('span', 'hv-type-zero');
     const fill = el('span', 'hv-type-bar');
-    track.append(zero, fill);
+    const tick = el('span', 'hv-type-tick');
+    track.append(fill, tick);
     const value = el('span', 'hv-type-value');
     row.append(name, track, value);
     row.addEventListener('click', () => {
@@ -189,7 +212,7 @@ function build() {
       if (button) button.click();
     });
     list.append(row);
-    els.rows[type] = { row, fill, zero, value };
+    els.rows[type] = { row, fill, tick, value };
   });
   types.append(list);
 
@@ -279,26 +302,16 @@ function render() {
     ? f.defaults.irr - f.defaults.capm : null;
   delta(els.diffDelta, f.diff, defDiff);
 
-  // Bars on one scale for the three rows, from zero, so a negative return
-  // runs to the left of the zero line.
-  const vals = TYPES.map(type => f.types[type]).filter(Number.isFinite);
-  const lo = Math.min(0, ...vals);
-  const hi = Math.max(0, ...vals, lo + 1e-9);
-  const span = hi - lo || 1;
+  const scale = typeBars(f.capm, TYPES.map(type => f.types[type]));
   const active = page.activeType();
-  TYPES.forEach(type => {
-    const v = f.types[type];
+  TYPES.forEach((type, k) => {
     const r = els.rows[type];
     r.row.classList.toggle('active', type === active);
     r.row.setAttribute('aria-pressed', String(type === active));
-    r.value.textContent = pct(v);
-    r.zero.style.left = `${((0 - lo) / span) * 100}%`;
-    if (Number.isFinite(v)) {
-      r.fill.style.left = `${((Math.min(0, v) - lo) / span) * 100}%`;
-      r.fill.style.width = `${(Math.abs(v) / span) * 100}%`;
-    } else {
-      r.fill.style.width = '0';
-    }
+    r.value.textContent = pct(f.types[type]);
+    r.fill.style.width = `${scale.widths[k]}%`;
+    r.tick.hidden = scale.tick === null;
+    if (scale.tick !== null) r.tick.style.left = `${scale.tick}%`;
   });
 
   // The slim bar
@@ -313,6 +326,10 @@ function render() {
   // box view a light readout of the year's box.
   setYearMarks(snap.year, snap.pinned);
   renderBoxReadout(f);
+  if (snap.year !== lastShown) {
+    lastShown = snap.year;
+    shownWatchers.forEach(fn => fn(snap.year));
+  }
 }
 
 function renderBoxReadout(f) {
@@ -334,20 +351,33 @@ function renderBoxReadout(f) {
 
 // ---------- the slim bar ----------
 
-// Shown while the cards are above the top of the window and their tab is the
-// one open; worked out again on every scroll, resize and page-tab switch.
+// Shown once the cards have slipped under the place where the bar sits, while
+// their tab is the one open; worked out again on every scroll, resize and
+// page-tab switch. Appearing that early, the bar leaves the chart's head in
+// view below it.
+let barHeight = 0;
+function measureBar() {
+  if (!bar.hidden) { barHeight = bar.offsetHeight; return; }
+  bar.style.visibility = 'hidden';
+  bar.hidden = false;
+  barHeight = bar.offsetHeight;
+  bar.hidden = true;
+  bar.style.visibility = '';
+}
 function watchScroll() {
   const update = () => {
     const box = root.getBoundingClientRect();
-    const above = box.height > 0 && box.bottom < 0;
+    const above = box.height > 0 && box.bottom < barHeight;
     if (bar.hidden === !above) return;
     bar.hidden = !above;
     bar.setAttribute('aria-hidden', String(!above));
+    if (above) barHeight = bar.offsetHeight;
   };
   window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
+  window.addEventListener('resize', () => { measureBar(); update(); });
   document.addEventListener('click', event => {
     if (event.target.closest('.tab-button, #compare-types')) requestAnimationFrame(update);
   });
+  measureBar();
   update();
 }

@@ -58,3 +58,20 @@ test('the cards open on 2026 with the default figures', () => {
   near(assert, f.types.private, 0.271, 0.0005, 'private');
   near(assert, f.types.foreign, 3.831, 0.0005, 'corporate');
 });
+
+test('the fourth card scales its bars to the CAPM norm or the highest type', () => {
+  // 2026: all three below the norm, so the track ends at the tick
+  let b = cards.typeBars(6.46, [4.25, 0.27, 3.83]);
+  assert.equal(b.tick, 100);
+  near(assert, b.widths[0], 4.25 / 6.46 * 100, 1e-9, 'below the norm');
+  // a year with a type above the norm: that bar fills the track, the tick sits inside
+  b = cards.typeBars(5, [8, 4, -1]);
+  assert.equal(b.widths[0], 100);
+  assert.equal(b.tick, 5 / 8 * 100);
+  assert.equal(b.widths[1], 50);
+  assert.equal(b.widths[2], 0, 'a negative return leaves the track empty');
+  // no norm: no tick
+  b = cards.typeBars(null, [2, null, 1]);
+  assert.equal(b.tick, null);
+  assert.deepEqual(b.widths, [100, 0, 50]);
+});
