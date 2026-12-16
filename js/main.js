@@ -14,7 +14,6 @@ import {
   calculateRequiredReturn,
   getParameterData,
   applyParameterChanges,
-  resetToDefaults as apiResetToDefaults,
   irrCurve,
   averageCurve,
   editedParams,
@@ -27,6 +26,7 @@ import {
   hideCalculating,
 } from './modules/utils.js';
 import { StateManager } from './modules/state-manager.js';
+import { restoreDefaults } from './modules/reset.js';
 import { initSensitivity, updateSensitivities } from './modules/sensitivity.js';
 import { initTabs, initializeTabNavigation } from './modules/tabs.js';
 import {
@@ -39,7 +39,7 @@ import {
 } from './modules/investor-type.js';
 import * as inputs from './modules/inputs.js';
 import { initInputGroups, openGroup, refreshMarks, showType,
-         updateGroupSensitivities, setEditorPhone } from './modules/input-groups.js';
+         updateGroupSensitivities, setEditorPhone, onGroupOpen } from './modules/input-groups.js';
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
@@ -446,6 +446,9 @@ function joinEditorToChart() {
   if (!editor) return;
   editor.alignTo(yearPositions);
   onPlotChange(() => editor.align());
+  // Market opened: on a phone the editor had no width while it was closed and
+  // drew nothing, so it draws once now from what it holds
+  onGroupOpen(name => { if (name === 'market') editor.refresh(); });
   onShownYear(year => editor.setCurrentYear(year));
   editor.setCurrentYear(shownYear());
   yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
@@ -468,9 +471,9 @@ function initializeControls() {
   controls.verticalSliders = new CurveEditor(
     elements.verticalSlidersContainer,
     editorChanged,
-    // The published values; none while a reset has cleared them and the data
-    // is being read again
-    () => (stateManager.originalParamData ? stateManager.originalParamData.values : null),
+    // The published values. A reset replaces them in one step and never
+    // clears them (modules/reset.js), so there always are some.
+    () => stateManager.originalParamData.values,
     // A year the pointer is on, dragged or focused in the editor is the year
     // the cards show, marked in the chart too
     year => {
@@ -773,35 +776,26 @@ async function handleResetToDefaults() {
     // one below.
     inputs.resetAll();
 
-    // Reset state manager, including the cached per-year values: the edits are
-    // cleared, so the editor must read the data again rather than restore what
-    // it had.
-    stateManager.resetAll();
-    stateManager.clearParameterStates();
-
-    const data = await apiResetToDefaults(activeType());
-
-    // Update state with fresh data
-    stateManager.setIRRData(data.irr_values);
-    stateManager.requiredReturnData = data.required_return_values;
-    stateManager.yearsData = data.years;
-    stateManager.isFirstUpdate = true;
-
-    // Force complete chart redraw after reset
-    destroyChart();
-    initializeChart(elements.chartContainer, data.years, data.irr_values,
-      data.required_return_values, referenceLine());
+    // The edits are cleared and the data read again; the shared state, the
+    // editor and the chart are then replaced from that reading in one go
+    // (modules/reset.js), so nothing that redraws on the way finds it empty.
+    await restoreDefaults({
+      state: stateManager,
+      param: elements.timeVariantParam ? elements.timeVariantParam.value : stateManager.currentParam,
+      investorType: activeType(),
+      editor: controls.verticalSliders,
+      rebuildChart: data => {
+        destroyChart();
+        initializeChart(elements.chartContainer, data.years, data.irr_values,
+          data.required_return_values, referenceLine());
+      },
+    });
 
     publishAverageCloud();
 
     // The settings line under the type tabs, which the reset may have changed
     updateTypeSummary();
-    updateGroupSensitivities();
-
-    // Reload parameter data
-    if (elements.timeVariantParam) {
-      await loadParameterData(elements.timeVariantParam.value);
-    }
+    updateAllSensitivities();
   } catch (error) {
     console.error('Error resetting to defaults:', error);
   } finally {

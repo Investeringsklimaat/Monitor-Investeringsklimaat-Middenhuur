@@ -15,6 +15,14 @@
 // points only show the course: a tap on a year gives one field for that year
 // under the editor, with a reset beside it.
 //
+// The editor sits in the Market group. On a phone a closed group is
+// display: none, so the editor then has no width: anything it measured there
+// (the years' x, whether it works as on a phone) would be wrong, and anything
+// it drew would be drawn into nothing. While it has no width it therefore
+// neither measures nor draws, and only notes that it owes a drawing; when it
+// has a width again (refresh(), called when Market is opened, and its own size
+// watcher) it draws once, from the state it holds by then.
+//
 // Same interface as the VerticalSliders it replaces (setData, getValues,
 // resetValues), so every edit goes through the existing time-variant path
 // (/apply_parameter_changes) and the results are the ones the sliders gave.
@@ -95,6 +103,9 @@ export class CurveEditor {
     this.typing = -1;
     // How the value fields fit: every step'th one, in this font and width
     this.fit = { step: 1, width: 42, font: FONT_MAX };
+    // Something asked to be drawn or measured while the editor had no width;
+    // the next look at it with a width draws it all again
+    this.owed = false;
 
     document.addEventListener('languageChanged', () => this.draw(true));
   }
@@ -173,19 +184,38 @@ export class CurveEditor {
 
   align() {
     if (!this.chart) return;
+    // Hidden, there is nothing to measure: the years' x, the phone mode and
+    // the drawing stay as they were, and the editor is drawn again once shown
+    if (this.hidden()) { this.owed = true; return; }
     const el = this.chart.getDom();
     // The editor's canvas may not have heard of its own new size yet
-    if (el.clientWidth && this.chart.getWidth() !== el.clientWidth) this.chart.resize();
+    if (this.chart.getWidth() !== el.clientWidth || this.chart.getHeight() !== el.clientHeight) {
+      this.chart.resize();
+    }
     const at = this.getPositions ? this.getPositions() : null;
     const box = el.getBoundingClientRect();
-    let xs = at && box.width && at.xs.length === this.years.length
-      ? localPositions(at.xs, box.left) : null;
+    let xs = at && at.xs.length === this.years.length ? localPositions(at.xs, box.left) : null;
     if (xs && !xs.every(x => x >= 0 && x <= box.width)) xs = null;
     const same = xs && this.xs && xs.every((x, i) => Math.abs(x - this.xs[i]) < 0.01);
-    if (same || (!xs && !this.xs)) return;
+    if (!this.owed && (same || (!xs && !this.xs))) return;
+    this.owed = false;
     this.xs = xs;
     this.setPhone(xs ? isPhone(spacingOf(xs)) : false);
     this.draw(true);
+  }
+
+  // Whether the editor has no width to measure or draw in: its group closed
+  // on a phone (display: none), or not yet laid out
+  hidden() {
+    return !this.chart || !(this.chart.getDom().clientWidth > 0);
+  }
+
+  // The editor shown again (its group opened, or its width back from zero):
+  // the chart's years read again and, if anything was asked of it while it
+  // was hidden or the years moved, drawn once from what it holds now. Does
+  // nothing while it is still hidden, and nothing more when nothing changed.
+  refresh() {
+    this.align();
   }
 
   setPhone(phone) {
@@ -199,7 +229,7 @@ export class CurveEditor {
   // A year's point in the window's pixels, for the guide to the chart: at the
   // chart's own x for that year.
   pointAt(year) {
-    if (!this.chart || !this.xs) return null;
+    if (!this.chart || !this.xs || this.hidden()) return null;
     const i = this.years.findIndex(y => String(y) === String(year));
     if (i < 0) return null;
     const box = this.chart.getDom().getBoundingClientRect();
@@ -221,12 +251,9 @@ export class CurveEditor {
     this.container.appendChild(this.row);
     this.buildPick();
     this.chart = echarts.init(el, null, { renderer: 'canvas' });
-    watchSize(el, () => {
-      if (!this.chart) return;
-      this.chart.resize();
-      this.align();
-      this.placeInputs();
-    });
+    // A change of size, the return from no width included (utils.js), is
+    // one more look: align() resizes the canvas and redraws what moved.
+    watchSize(el, () => this.refresh());
     this.bind();
   }
 
@@ -614,6 +641,8 @@ export class CurveEditor {
   // whole of it shows. On a phone only the years show, as many as fit.
   fitInputs() {
     if (!this.xs || !this.inputs.length) return;
+    // Text is measured against the years' spacing: not while hidden
+    if (this.hidden()) { this.owed = true; return; }
     const band = spacingOf(this.xs);
     let fit;
     if (this.phone) {
@@ -652,6 +681,10 @@ export class CurveEditor {
 
   draw(full = false) {
     if (!this.chart || !this.years.length) return;
+    // Hidden: drawn in full once it is shown (refresh)
+    if (this.hidden()) { this.owed = true; return; }
+    // Asked of it while hidden and not yet done: the years read again first
+    if (this.owed) { this.align(); return; }
     // Nothing is drawn until the chart has given the years' positions
     if (!this.xs) { this.chart.clear(); this.placeInputs(); return; }
     this.chart.setOption(this.option(), full);

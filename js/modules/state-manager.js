@@ -78,13 +78,6 @@ export class StateManager {
     return previousParam;
   }
 
-  // Check if we have state for a parameter
-  // Drop the cached per-year values, so the next load reads the server again.
-  clearParameterStates() {
-    this.parameterStates = {};
-    this.originalParamData = null;
-  }
-
   hasParameterState(paramType) {
     return !!this.parameterStates[paramType];
   }
@@ -210,104 +203,122 @@ export class StateManager {
 
   // Process parameter data from API
   processParameterData(data) {
-    let paramYears = [];
-    let paramValues = [];
+    const series = readSeries(data, this.yearsData);
+    this.originalParamData = series.original;
+    this.currentParamData = series.current;
+    this.parameterStates[this.currentParam] = this.cachedState(series);
+    return series.result;
+  }
 
-    // Create map of years to values
-    const yearToValueMap = {};
-    for (let i = 0; i < data.years.length; i++) {
-      yearToValueMap[data.years[i]] = data.values[i];
-    }
-
-    // Use years from main chart or from data
-    if (this.yearsData.length > 0) {
-      const sortedYears = [...this.yearsData].sort((a, b) => a - b);
-
-      for (let year of sortedYears) {
-        paramYears.push(year);
-        paramValues.push(yearToValueMap[year] !== undefined ? yearToValueMap[year] : 0);
+  // A parameter's entry in the cache, with the chart's numbers it was read with
+  cachedState(series) {
+    const state = series.state;
+    if (this.globalIRRData) {
+      state.irrData = [...this.globalIRRData];
+      if (this.requiredReturnData.length > 0) {
+        state.requiredReturnData = [...this.requiredReturnData];
       }
+    }
+    return state;
+  }
+
+  // Everything back to what a fresh reading gives (Restore defaults): the
+  // chart's numbers (defaults: years, irr_values, required_return_values) and
+  // the per-year series of the parameter in force (paramData, as
+  // getParameterData gives it), with every other parameter's cache dropped so
+  // that it is read again. All of it is worked out first and then put in
+  // place in one step: nothing is set to null or emptied on the way, so
+  // whatever runs during a reset (the editor redrawn after the chart is
+  // rebuilt) finds either the old state whole or the new one whole.
+  // Without paramData (the reading failed) the published series already held
+  // stands in for it: the edits are gone from the calculation either way, so
+  // the values in force go back to the published ones too, rather than an
+  // edit staying on screen that the calculation no longer has. An empty list
+  // of years or returns leaves the ones held, as a single update does.
+  // Gives the series for the editor with the parameter it belongs to
+  // ({ years, values, unit, param }), or null when there is none.
+  resetTo(defaults, param, paramData) {
+    const years = defaults.years && defaults.years.length ? defaults.years : this.yearsData;
+    const irr = [...(defaults.irr_values || [])];
+    const held = this.originalParamData;
+    let name = param;
+    let series = null;
+    if (paramData) {
+      series = readSeries(paramData, years);
+    } else if (held && Array.isArray(held.values) && held.values.length) {
+      name = this.currentParam;
+      series = readSeries({ years: held.years, values: held.values, original: held.values,
+        unit: held.unit }, years);
+    }
+
+    if (irr.length) {
+      this.irrData = irr;
+      this.globalIRRData = [...irr];
+    }
+    if (defaults.required_return_values) this.requiredReturnData = defaults.required_return_values;
+    this.yearsData = years;
+    this.isFirstUpdate = true;
+    if (series) {
+      this.currentParam = name;
+      this.originalParamData = series.original;
+      this.currentParamData = series.current;
+      this.parameterStates = { [name]: this.cachedState(series) };
     } else {
-      paramYears = data.years;
-      paramValues = data.values;
+      this.parameterStates = {};
     }
+    return series ? { ...series.result, param: name } : null;
+  }
+}
 
-    // The reference the editor measures an edit against is the stored series,
-    // which the server sends as `original`. Using the current values would make
-    // an edit carried over from an earlier visit its own baseline.
-    const storedByYear = {};
-    if (Array.isArray(data.original)) {
-      (data.years || []).forEach((year, i) => { storedByYear[year] = data.original[i]; });
+// A parameter's per-year data as the page keeps it, over the chart's years
+// where there are any: the published series (original), the values in force
+// (current), its entry in the cache (state) and what the editor is given
+// (result). New objects throughout, so nothing already held is changed.
+function readSeries(data, chartYears) {
+  let paramYears = [];
+  let paramValues = [];
+
+  // Create map of years to values
+  const yearToValueMap = {};
+  for (let i = 0; i < data.years.length; i++) {
+    yearToValueMap[data.years[i]] = data.values[i];
+  }
+
+  // Use years from main chart or from data
+  if (chartYears && chartYears.length > 0) {
+    const sortedYears = [...chartYears].sort((a, b) => a - b);
+
+    for (let year of sortedYears) {
+      paramYears.push(year);
+      paramValues.push(yearToValueMap[year] !== undefined ? yearToValueMap[year] : 0);
     }
-    const storedValues = Array.isArray(data.original)
-      ? paramYears.map((year, i) => (storedByYear[year] !== undefined ? storedByYear[year] : paramValues[i]))
-      : [...paramValues];
+  } else {
+    paramYears = data.years;
+    paramValues = data.values;
+  }
 
-    this.originalParamData = {
-      years: paramYears,
-      values: storedValues,
-      unit: data.unit || '%'
-    };
+  // The reference the editor measures an edit against is the stored series,
+  // which the server sends as `original`. Using the current values would make
+  // an edit carried over from an earlier visit its own baseline.
+  const storedByYear = {};
+  if (Array.isArray(data.original)) {
+    (data.years || []).forEach((year, i) => { storedByYear[year] = data.original[i]; });
+  }
+  const storedValues = Array.isArray(data.original)
+    ? paramYears.map((year, i) => (storedByYear[year] !== undefined ? storedByYear[year] : paramValues[i]))
+    : [...paramValues];
 
-    this.currentParamData = {
+  const unit = data.unit || '%';
+  return {
+    original: { years: paramYears, values: storedValues, unit },
+    current: { years: [...paramYears], values: [...paramValues], unit },
+    state: {
       years: [...paramYears],
       values: [...paramValues],
-      unit: data.unit || '%'
-    };
-
-    // Store in parameter states
-    this.parameterStates[this.currentParam] = {
-      years: [...paramYears],
-      values: [...paramValues],
-      unit: data.unit || '%',
+      unit,
       modified: false,
       originalValues: [...paramValues]
-    };
-
-    // If we have global IRR data, store it
-    if (this.globalIRRData) {
-      this.parameterStates[this.currentParam].irrData = [...this.globalIRRData];
-
-      if (this.requiredReturnData.length > 0) {
-        this.parameterStates[this.currentParam].requiredReturnData = [...this.requiredReturnData];
-      }
-    }
-
-    return {
-      years: paramYears,
-      values: paramValues,
-      unit: data.unit || '%'
-    };
-  }
-
-  // Reset all state
-  resetAll() {
-    // Clear parameter states
-    this.parameterStates = {};
-
-    // Reset current parameter
-    this.currentParam = '';
-
-    // Reset parameter data
-    this.currentParamData = {
-      years: [],
-      values: [],
-      unit: '%'
-    };
-
-    this.originalParamData = {
-      years: [],
-      values: [],
-      unit: '%'
-    };
-
-    // Clear global IRR data
-    this.globalIRRData = null;
-
-    // Reset other state
-    this.isFirstUpdate = true;
-
-
-    return true;
-  }
+    },
+    result: { years: paramYears, values: paramValues, unit },
+  };
 }

@@ -40,6 +40,9 @@ const HEADED = args.includes('--headed');
 const YEARS = Array.from({ length: 17 }, (_, i) => 2010 + i);
 const WIDTHS = {
   phone: { viewport: { width: 375, height: 800 }, hasTouch: true, isMobile: true },
+  // A large phone: still below 701 px, where a closed input group is
+  // display: none and the editor in it has no width
+  'phone-600': { viewport: { width: 600, height: 900 }, hasTouch: true, isMobile: true },
   tablet: { viewport: { width: 768, height: 1024 } },
   // A tablet with a touch screen: the row of fields, and taps whose touchend
   // the chart cancels, as on a phone
@@ -102,7 +105,7 @@ async function open(browser, url, width, { lang = 'en' } = {}) {
     return s && s.some(x => x.id === 'edit' && x.data && x.data.length === 17);
   }, null, { timeout: 15000 });
   await settle(page);
-  return { page, context, errors, width, touch: Boolean(WIDTHS[width].hasTouch), phone: width === 'phone' };
+  return { page, context, errors, width, touch: Boolean(WIDTHS[width].hasTouch), phone: width.startsWith('phone') };
 }
 
 async function settle(page, ms = 350) {
@@ -254,7 +257,7 @@ const valueOf = (st, year) => st.editor.values[YEARS.indexOf(year)];
 
 const SEQUENCES = [
   {
-    n: 1, tag: 'B3', widths: ['phone', 'tablet'],
+    n: 1, tag: 'B3', widths: ['phone', 'phone-600', 'tablet'],
     name: 'change in Investor and DCF model, then open Market',
     async run(s) {
       await openGroup(s, 'investor');
@@ -271,7 +274,7 @@ const SEQUENCES = [
     },
   },
   {
-    n: 2, tag: 'B2', widths: ['phone', 'desktop'],
+    n: 2, tag: 'B2', widths: ['phone', 'phone-600', 'desktop'],
     name: 'edit 2026, open Investor, Restore defaults, open Market',
     async run(s) {
       const before = valueOf(await readPage(s.page), 2026);
@@ -571,7 +574,7 @@ const runs = new Set(results.map(r => r.seq)).size;
 const seconds = Math.round((Date.now() - started) / 1000);
 console.log('');
 console.log(`Pre-push routine (tests/prepush.mjs, local Chromium): ${runs} runs of `
-  + `${new Set(results.map(r => r.seq.split(' ')[0])).size} two-step sequences at 375 px with touch, `
+  + `${new Set(results.map(r => r.seq.split(' ')[0])).size} two-step sequences at 375 and 600 px with touch, `
   + `768 px with and without touch and 1280 px, one in Dutch, ${results.length} checks in ${seconds} s: `
   + `${count('PASS')} passed, ${count('FAIL')} failed${failTags.length ? ` (${failTags.join(', ')})` : ''}, `
   + `${count('KNOWN')} known${knownTags.length ? ` (${knownTags.join(', ')}, fixed in a later push)` : ''}.`

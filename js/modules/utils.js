@@ -54,14 +54,18 @@ export function readNumber(text, language, min, max) {
 // while its tab is hidden comes back a hundred pixels wide and stays that way
 // when the tab is shown again. Measuring nothing is skipped, and showing a
 // pane again is a size change like any other, so the chart is told to measure
-// itself once it has a width.
+// itself once it has a width. Hiding is noted as a size of its own (zero), so
+// that a pane shown again at the very width it had before is still reported:
+// whatever was skipped while it was hidden is done then.
 export function watchSize(element, run) {
   if (!element) return () => {};
   const size = () => `${element.clientWidth}x${element.clientHeight}`;
   let seen = size();
   const measure = () => {
-    if (!element.clientWidth || size() === seen) return;
-    seen = size();
+    const now = size();
+    if (now === seen) return;
+    seen = now;
+    if (!element.clientWidth) return;
     run();
   };
   if (typeof ResizeObserver === 'function') {

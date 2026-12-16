@@ -63,6 +63,19 @@ export function initInputGroups(options) {
   openGroup('market');
 }
 
+// Who is told that a group was opened (onGroupOpen)
+const openListeners = [];
+
+/**
+ * fn(name) runs each time a group is opened, once it is shown. On a phone a
+ * closed group is display: none, so what it holds had no width while it was
+ * closed and measured and drew nothing; it is told here, by a direct call,
+ * to draw itself once now.
+ */
+export function onGroupOpen(fn) {
+  openListeners.push(fn);
+}
+
 /** Open one group; with scroll, bring the frame into sight. */
 export function openGroup(name, { scroll = false } = {}) {
   if (!GROUPS.includes(name)) return;
@@ -78,6 +91,7 @@ export function openGroup(name, { scroll = false } = {}) {
     panel.setAttribute('aria-hidden', String(!on));
   });
   showHint();
+  openListeners.forEach(fn => fn(name));
   if (scroll) {
     const frame = document.getElementById('inputs-frame');
     if (frame) frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
