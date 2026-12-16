@@ -1,0 +1,91 @@
+// The third card's badge and run line, and the dashed reference's rule.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { D, TYPES, settingsFor, drawn } from './helpers.mjs';
+
+const { irrCurve } = await import('../js/modules/api.js');
+const chart = await import('../js/modules/chart.js');
+const { normStanding } = chart;
+
+const years = [2010, 2011, 2012, 2013, 2014, 2015];
+//            above below below  equal  above  missing
+const irr = [5, 3, 2, 4.001, 6, null];
+const capm = [4, 4, 4, 4, 4, 4];
+
+test('norm standing: a run that began in an earlier year', () => {
+  assert.deepEqual(normStanding(years, irr, capm, 2), { kind: 'below', since: 2011, first: false });
+});
+
+test('norm standing: the run begins in the year shown', () => {
+  assert.deepEqual(normStanding(years, irr, capm, 1), { kind: 'below', since: null, first: true });
+});
+
+test('norm standing: the first year of the data has no run line', () => {
+  assert.deepEqual(normStanding(years, irr, capm, 0), { kind: 'above', since: null, first: false });
+});
+
+test('norm standing: equal when rounded to two decimals, no run line', () => {
+  assert.deepEqual(normStanding(years, irr, capm, 3), { kind: 'equal', since: null, first: false });
+  // an equal year counts as above in the periods, so the run goes on through it
+  assert.deepEqual(normStanding(years, irr, capm, 4), { kind: 'above', since: 2013, first: false });
+});
+
+test('norm standing: a missing value has no badge and no line', () => {
+  assert.deepEqual(normStanding(years, irr, capm, 5), { kind: null, since: null, first: false });
+  assert.deepEqual(normStanding(years, irr, capm, -1), { kind: null, since: null, first: false });
+});
+
+// The dashed reference: the tab's own line at its defaults (the mean of the
+// three types on the average's tab), shown only once an edit moves the line.
+const lastOption = () => drawn[drawn.length - 1];
+const refSeries = () => {
+  for (let i = drawn.length - 1; i >= 0; i--) {
+    const s = (drawn[i].series || []).find(x => x.id === 'ref');
+    if (s) return s;
+  }
+  return null;
+};
+const legendHasRef = () => {
+  for (let i = drawn.length - 1; i >= 0; i--) {
+    const l = drawn[i].legend;
+    if (l && l.data) return l.data.some(d => /Refer\w* IRR/.test(d.name || d));
+  }
+  return false;
+};
+
+function defaultLine(type) {
+  return irrCurve(settingsFor(type), type).values;
+}
+
+for (const type of ['average', ...TYPES]) {
+  test(`reference IRR on the ${type} tab: none at defaults, its own default line after an edit`, () => {
+    const { inputs, values } = irrCurve(settingsFor(type), type);
+    const market = D.marketData();
+    const norm = inputs.years.map(y => market[y]?.required_return ?? null);
+    const reference = defaultLine(type);
+    drawn.length = 0;
+    chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, values, norm, reference);
+    assert.ok(lastOption(), 'drawn');
+    assert.equal(chart.referenceDeparts(values, reference), false, 'no reference at the defaults');
+    assert.equal(refSeries().lineStyle.opacity, 0, 'the dashed line is hidden');
+    assert.equal(legendHasRef(), false, 'no legend row');
+
+    // One edit: higher operating costs.
+    const edited = irrCurve({ ...settingsFor(type), opCost: 0.30 }, type).values;
+    chart.updateChart(edited, norm, reference);
+    assert.equal(chart.referenceDeparts(edited, reference), true, 'the edit moved the line');
+    assert.deepEqual(refSeries().data, reference, 'the reference is this tab\'s default line');
+    assert.ok(refSeries().lineStyle.opacity > 0, 'the dashed line shows');
+    assert.equal(legendHasRef(), true, 'legend row');
+  });
+}
+
+test('the average tab\'s reference is the mean of the three types at their defaults', () => {
+  const avg = defaultLine('average');
+  const legs = TYPES.map(defaultLine);
+  avg.forEach((v, i) => {
+    if (!Number.isFinite(v)) return;
+    const mean = legs.reduce((s, l) => s + l[i], 0) / legs.length;
+    assert.ok(Math.abs(v - mean) < 1e-9, `year ${i}`);
+  });
+});

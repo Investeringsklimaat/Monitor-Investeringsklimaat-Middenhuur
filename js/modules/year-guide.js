@@ -1,7 +1,8 @@
 // year-guide.js - With the explanations on, a thin line from the point held in
-// the curve editor (pointer on it, its field focused, or dragged) up to the IRR
-// point of the same year in the chart above, with the year at the border
-// between the two. It follows both points while they move.
+// the curve editor (pointer on it, its field focused, or dragged) straight up to
+// the top of the chart's plot area, always the full height, with the year at
+// the border between the two. It passes the IRR point of that year, which the
+// chart lifts (liftYear in chart.js), and follows the editor point as it moves.
 //
 // Only a picture over the page: it takes no pointer and changes no figure. On a
 // touch screen it shows during a drag only, and only where the editor's years
@@ -9,7 +10,7 @@
 
 const ALIGNED = 2;   // px: further apart, the two years do not line up
 
-export function initYearGuide({ editor, irrPointAt, explanationsOn }) {
+export function initYearGuide({ editor, irrPointAt, plotEdges, explanationsOn }) {
   const root = document.getElementById('hv-guide');
   const frame = root && root.parentElement;
   if (!root || !frame || !editor) return { hold() {} };
@@ -30,8 +31,12 @@ export function initYearGuide({ editor, irrPointAt, explanationsOn }) {
     if (year === null) { hide(); return; }
     const shown = explanationsOn() && !(touch() && !editor.drag);
     const from = shown ? editor.pointAt(year) : null;
-    const to = shown ? irrPointAt(year) : null;
-    if (!from || !to || Math.abs(from.x - to.x) > ALIGNED || from.y <= to.y) {
+    // Only the x of the chart's point is read, where there is one: whether the
+    // editor's year stands under the chart's. The line ends at the plot's top.
+    const at = shown ? irrPointAt(year) : null;
+    const edges = shown ? plotEdges() : null;
+    const to = edges && Number.isFinite(edges.top) ? { y: edges.top } : null;
+    if (!from || !to || (at && Math.abs(from.x - at.x) > ALIGNED) || from.y <= to.y) {
       hide();
     } else {
       const box = frame.getBoundingClientRect();
@@ -44,8 +49,8 @@ export function initYearGuide({ editor, irrPointAt, explanationsOn }) {
       label.style.top = `${(border ? border.getBoundingClientRect().top : from.y) - box.top}px`;
       root.hidden = false;
     }
-    // Both points can move without the pointer moving (the chart glides to new
-    // figures), so the guide is drawn again every frame while a year is held.
+    // The editor point and the plot can move without the pointer moving, so
+    // the guide is drawn again every frame while a year is held.
     raf = requestAnimationFrame(draw);
   }
 

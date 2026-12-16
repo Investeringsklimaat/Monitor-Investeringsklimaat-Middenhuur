@@ -119,18 +119,7 @@ function cloudLines() {
   return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
 }
 
-// Whether the average's tab is the one in force, told by the one thing that
-// tab asks of the chart: a cloud drawn around the lines the page handed over
-// rather than around the line in force.
-function onAverageTab() {
-  return cloudBasesInUse;
-}
 
-// Set when that tab is left. The chart holds the average's line until the answer
-// for the type now in force arrives, and a reference read against that line
-// would show for the moment in between; so it waits for the first line drawn
-// after the move, which updateChart below hands over.
-let leftAverageTab = false;
 
 // How a year's fifty dots are shared out between the lines: all fifty to one
 // line, and as near an equal share as fifty allows between three (17, 17, 16),
@@ -193,14 +182,17 @@ function stats(values) {
   };
 }
 
-// The dashed reference is shown only once the IRR line departs from it, which
-// is the rule the Chart.js version used. The reference is a type's own line at
-// its defaults and says nothing about the average, so the average's tab draws
-// none: no line, no legend row, no tooltip row, all three from here.
+// The dashed reference is the line of the tab in force at its default settings
+// and data (on the average's tab the mean of the three types at theirs), handed
+// over with every line drawn. It is shown only once an edit has moved the line
+// away from it, the rule the Chart.js version used: no line, no legend row, no
+// tooltip row before that, all three from here.
+export function referenceDeparts(irr, reference) {
+  if (!Array.isArray(reference) || !reference.length || !Array.isArray(irr)) return false;
+  return irr.some((val, idx) => Math.abs(val - (reference[idx] || 0)) > 0.01);
+}
 function referenceShown() {
-  if (onAverageTab() || leftAverageTab) return false;
-  if (!originalIRRData || !originalIRRData.length) return false;
-  return irrValues.some((val, idx) => Math.abs(val - (originalIRRData[idx] || 0)) > 0.01);
+  return referenceDeparts(irrValues, originalIRRData);
 }
 
 // A side line is drawn only once there is something to draw that is not
@@ -341,6 +333,26 @@ export function periodsOf(irr, capm) {
     else if (kind) out.push({ kind, start: i, end: i });
   });
   return out;
+}
+
+// Where a year stands against the norm, for the third card, read from the same
+// periods as the background: kind 'above', 'below' or 'equal' (the difference
+// rounds to 0.00), or null where a value is missing; since, the year the
+// unbroken period holding this year began, when that is an earlier year; first,
+// true when the period begins in this year, unless this is the first year with
+// both values (where nothing came before to compare). Equal or missing: neither.
+export function normStanding(yearList, irr, capm, index) {
+  const none = { kind: null, since: null, first: false };
+  const v = irr[index];
+  const c = capm[index];
+  if (!(index >= 0) || !Number.isFinite(v) || !Number.isFinite(c)) return none;
+  if (Math.round((v - c) * 100) === 0) return { kind: 'equal', since: null, first: false };
+  const p = periodsOf(irr, capm).find(q => q.start <= index && index <= q.end);
+  if (!p) return none;
+  const kind = v > c ? 'above' : 'below';
+  if (p.start < index) return { kind, since: yearList[p.start], first: false };
+  const earlier = irr.slice(0, index).some((x, i) => Number.isFinite(x) && Number.isFinite(capm[i]));
+  return { kind, since: null, first: earlier };
 }
 
 function periodSeries() {
@@ -835,7 +847,14 @@ export function plotEdges() {
   if (!chart) return null;
   const box = chart.getDom().getBoundingClientRect();
   if (!box.width) return null;
-  return { left: box.left + GRID_LEFT, right: box.right - buildGridRight(), count: years.length };
+  // The top of the plot area as drawn, for the curve editor's guide line.
+  let top = gridTop();
+  try {
+    const rect = chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
+    if (rect && Number.isFinite(rect.y)) top = rect.y;
+  } catch (e) { /* the grid's own setting is where it is drawn */ }
+  return { left: box.left + GRID_LEFT, right: box.right - buildGridRight(), top: box.top + top,
+    count: years.length };
 }
 
 // The IRR point of a year, in the window's pixels, where it is drawn now
@@ -910,8 +929,8 @@ export function destroyChart() {
   stopWatchingSize = null;
 }
 
-// Initialize chart. referenceData is the dotted benchmark line (the default
-// investor type at its defaults); without it the initial IRR line is used.
+// Initialize chart. referenceData is the dashed reference (the line of the tab
+// in force at its defaults); without it the initial IRR line is used.
 export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null) {
   if (!chartContainer) return null;
 
@@ -940,12 +959,15 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
 
 // Update chart with new data. main.js fires this twice for one investor-type
 // click, so it has to be a merge that lands on the same result both times.
-export function updateChart(newIRRValues, newRequiredReturnValues) {
+// referenceData, when given, is the dashed reference for the line handed over:
+// the two always arrive together, so a type switch never reads the new tab's
+// reference against the old tab's line.
+export function updateChart(newIRRValues, newRequiredReturnValues, referenceData = null) {
   if (!chart) return;
 
   irrValues = [...newIRRValues];
   if (newRequiredReturnValues) capmValues = [...newRequiredReturnValues];
-  leftAverageTab = false;
+  if (referenceData && referenceData.length) originalIRRData = [...referenceData];
 
   const viewChanged = renderedView !== view;
   highlightedYear = null;
@@ -996,10 +1018,8 @@ export function setCloudBases(values, inUse = true) {
   const drawn = () => (cloudBasesInUse ? JSON.stringify(cloudBases) : 'the line in force');
   const before = drawn();
   const linesBefore = cloudLines().length;
-  const wasOnAverage = cloudBasesInUse;
   if (next) cloudBases = next;
   cloudBasesInUse = Boolean(inUse);
-  if (wasOnAverage && !cloudBasesInUse) leftAverageTab = true;
   if (before === drawn()) return;
   // One line more or fewer is one set of cloud series more or fewer, so those
   // are replaced rather than merged and the layers are drawn again for the new

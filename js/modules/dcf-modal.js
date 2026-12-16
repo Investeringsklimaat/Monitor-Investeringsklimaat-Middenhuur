@@ -8,7 +8,8 @@
 // and the panel opens again on the settings in force.
 //
 // While it is open the panel has the keyboard: Tab goes round its own controls
-// and Escape closes it, after which the keyboard is back on its button.
+// and Escape closes it, after which the keyboard is back on the control that
+// opened it: the DCF button, or the link under the first card (js/modules/cards.js).
 //
 // The page hands over what it shares with initDcfModal().
 
@@ -65,8 +66,15 @@ let lastControl = null;
 // not work that out by itself and is told.
 let byKeyboard = false;
 
-function openPanel(event) {
+// What opened the panel, and has the keyboard again when it closes: the DCF
+// button, or the link under the first card. Kept after closing, for the second
+// half of a double press made with a key.
+let opener = null;
+const isOpener = target => target === elements.customizeDcfBtn || (opener && target === opener);
+
+function openPanel(event, from = elements.customizeDcfBtn) {
   if (isOpen()) return;
+  opener = from;
   openingClicks = event.detail;
   lastControl = null;
   showSwitchNotes();
@@ -82,7 +90,10 @@ function openPanel(event) {
 
 function closePanel() {
   elements.dcfModal.style.display = 'none';
-  elements.customizeDcfBtn.focus({ preventScroll: true, focusVisible: byKeyboard });
+  // The cards are drawn again on a language switch: a link that has gone since
+  // gives the keyboard to the button.
+  const back = opener && opener.isConnected ? opener : elements.customizeDcfBtn;
+  back.focus({ preventScroll: true, focusVisible: byKeyboard });
 }
 
 // The keyboard stays in the open panel: Tab goes round its controls, and focus
@@ -153,14 +164,14 @@ function passOverSecondPress() {
     // A key's click counts no clicks (detail)
     const second = closing.detail
       ? event.detail && Math.hypot(event.clientX - closing.clientX, event.clientY - closing.clientY) < 30
-      : !event.detail && event.target === elements.customizeDcfBtn;
+      : !event.detail && isOpener(event.target);
     if (!second) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
   // Enter held down goes on pressing too.
-  elements.customizeDcfBtn.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && event.repeat) event.preventDefault();
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && event.repeat && isOpener(event.target)) event.preventDefault();
   });
 }
 
@@ -204,7 +215,12 @@ export function initializeModal() {
   showSwitchNotes();
 
   // Open modal
-  elements.customizeDcfBtn.addEventListener('click', openPanel);
+  elements.customizeDcfBtn.addEventListener('click', event => openPanel(event));
+  // The link under the first card, on every type's tab (drawn again with the cards)
+  document.addEventListener('click', event => {
+    const link = event.target.closest && event.target.closest('.hv-dcf-link');
+    if (link) openPanel(event, link);
+  });
   holdKeyboard();
 
   // Close modal: the cross, "Close", Escape, and a click outside the panel all

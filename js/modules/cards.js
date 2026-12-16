@@ -8,7 +8,7 @@
 // are drawn from; on a type's own tab that type's row is the chart's line.
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
-import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks } from './chart.js';
+import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding } from './chart.js';
 import { createYearState } from './year-state.js';
 
 const TYPES = ['institutional', 'private', 'foreign'];
@@ -180,17 +180,29 @@ function build() {
   const irr = card('irr', t.irr, 'irr');
   els.irr = el('div', 'hv-card-value hv-irr');
   els.irrDelta = el('div', 'hv-card-delta');
-  irr.append(els.irr, el('div', 'hv-card-sub', t.irrLine), els.irrDelta);
+  // Under the IRR's line: the way to the DCF panel's assumptions, the same
+  // panel as the DCF button at the top (js/modules/dcf-modal.js opens it and
+  // gives the keyboard back to this link when it closes).
+  const adjust = el('button', 'hv-card-link hv-dcf-link', t.adjust);
+  adjust.type = 'button';
+  irr.append(els.irr, el('div', 'hv-card-sub', t.irrLine), adjust, els.irrDelta);
 
   const capm = card('capm', t.capm, 'capm');
   els.capm = el('div', 'hv-card-value hv-capm');
   els.capmDelta = el('div', 'hv-card-delta');
   capm.append(els.capm, el('div', 'hv-card-sub', t.capmLine), els.capmDelta);
 
+  // The third card: the difference, a badge beside it saying where the year
+  // stands against the norm, and under it since when (chart.js normStanding,
+  // from the same periods as the chart's background).
   const diff = card('diff', t.diff);
+  const diffRow = el('div', 'hv-card-value-row');
   els.diff = el('div', 'hv-card-value hv-diff');
+  els.normBadge = el('span', 'hv-norm-badge');
+  diffRow.append(els.diff, els.normBadge);
+  els.normRun = el('div', 'hv-card-sub hv-norm-run');
   els.diffDelta = el('div', 'hv-card-delta');
-  diff.append(els.diff, els.diffDelta);
+  diff.append(diffRow, els.normRun, els.diffDelta);
 
   const types = card('types', t.types);
   const list = el('div', 'hv-type-rows');
@@ -295,7 +307,15 @@ function render() {
   yearIndicator(els.year, snap);
   els.irr.textContent = pct(f.irr);
   els.capm.textContent = pct(f.capm);
-  els.diff.textContent = pp(f.diff);
+  // The unit in smaller type, so the badge fits beside the figure ("%-punt")
+  els.diff.innerHTML = '';
+  if (Number.isFinite(f.diff)) {
+    els.diff.append(document.createTextNode(num(f.diff, true)),
+      el('span', 'hv-unit', ` ${t.pp}`));
+  } else {
+    els.diff.textContent = '—';
+  }
+  renderStanding(f);
   delta(els.irrDelta, f.irr, f.defaults.irr);
   delta(els.capmDelta, f.capm, f.defaults.capm);
   const defDiff = Number.isFinite(f.defaults.irr) && Number.isFinite(f.defaults.capm)
@@ -330,6 +350,20 @@ function render() {
     lastShown = snap.year;
     shownWatchers.forEach(fn => fn(snap.year));
   }
+}
+
+function renderStanding(f) {
+  const t = text();
+  const s = getSeries();
+  const st = normStanding(s.years, s.irr, s.capm, f.index);
+  els.normBadge.textContent = st.kind ? t.norm[st.kind] : '';
+  els.normBadge.hidden = !st.kind;
+  let run = '';
+  if (st.kind === 'above' || st.kind === 'below') {
+    if (st.since !== null) run = t.normSince[st.kind](st.since);
+    else if (st.first) run = t.normFirst[st.kind];
+  }
+  els.normRun.textContent = run;
 }
 
 function renderBoxReadout(f) {

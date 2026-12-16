@@ -122,8 +122,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   applyInvestorDefaults(activeType());
 
   // The first chart: the type in force at its defaults, the CAPM norm the
-  // published figures give, and the default type at its defaults as the dashed
-  // reference the live line is read against.
+  // published figures give, and the same type at its defaults as the dashed
+  // reference the live line is read against (hidden until an edit moves it).
   const first = firstPaint();
   stateManager.yearsData = first.years;
   stateManager.irrData = first.irr;
@@ -198,14 +198,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['input', 'change'].forEach(name => elements.dcfModal.addEventListener(name, updateResetButtons));
   }
   if (elements.customizeDcfBtn) elements.customizeDcfBtn.addEventListener('click', updateResetButtons);
+  document.addEventListener('click', event => {
+    if (event.target.closest && event.target.closest('.hv-dcf-link')) updateResetButtons();
+  });
   updateResetButtons();
 });
 
 /**
  * The lines the page opens on.
  *
- * The active type at its defaults, the default type at its defaults (the dashed
- * reference), and the CAPM norm from the published risk-free rate, beta, equity
+ * The active type at its defaults, the same line again as the dashed reference
+ * (hidden until an edit moves the line), and the CAPM norm from the published risk-free rate, beta, equity
  * risk premium and liquidity premium.
  */
 // A type's settings as the page opens on them.
@@ -218,12 +221,11 @@ function settingsFor(type) {
 function firstPaint() {
   const type = activeType();
   const active = irrCurve(settingsFor(type), type);
-  const benchmark = irrCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), D.DEFAULT_INVESTOR_TYPE);
   const market = D.marketData();
   return {
     years: active.inputs.years,
     irr: active.values,
-    benchmark: benchmark.values,
+    benchmark: referenceLine(),
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
@@ -250,6 +252,13 @@ function defaultsFor(type) {
   const capm = years.map(year => (market[year] ? market[year].required_return : null));
   defaultLines[type] = { irr, capm };
   return defaultLines[type];
+}
+
+// The dashed reference: the active tab's own line at its defaults, the mean of
+// the three types at theirs on the average's tab. The cards' small grey change
+// is read against the same line.
+function referenceLine() {
+  return defaultsFor(activeType()).irr;
 }
 
 // Each type's own line on the settings and edits in force: the lines the Data
@@ -527,7 +536,7 @@ function getUIReferences() {
 
 // The curve editor under the chart: its years under the chart's years, the
 // year the page shows marked in both, and with the explanations on a guide
-// from the point held in the editor up to the chart's IRR point of that year.
+// from the point held in the editor up to the top of the chart's plot area.
 let yearGuide = null;
 function joinEditorToChart() {
   const editor = controls.verticalSliders;
@@ -536,7 +545,7 @@ function joinEditorToChart() {
   onPlotChange(() => editor.align());
   onShownYear(year => editor.setCurrentYear(year));
   editor.setCurrentYear(shownYear());
-  yearGuide = initYearGuide({ editor, irrPointAt, explanationsOn });
+  yearGuide = initYearGuide({ editor, irrPointAt, plotEdges, explanationsOn });
 }
 
 // Initialize controls
@@ -751,7 +760,7 @@ async function updateIRRData() {
     stateManager.updateIRRData(data);
 
     // Update chart
-    updateChart(stateManager.irrData, stateManager.requiredReturnData);
+    updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
     publishAverageCloud();
 
     // Update yearsData if needed
@@ -794,7 +803,7 @@ async function updateRequiredReturnData() {
     // drawn, and a second drawing cuts short the move of a line with a gap,
     // which ECharts takes for changed every time.
     if (data.required_return_values.some((value, i) => value !== drawn[i])) {
-      updateChart(stateManager.irrData, data.required_return_values);
+      updateChart(stateManager.irrData, data.required_return_values, referenceLine());
     }
   } catch (error) {
     console.error('Error updating required return data:', error);
@@ -872,7 +881,7 @@ async function applyParameterChangesNow() {
     stateManager.updateIRRData(data);
 
     // Update chart
-    updateChart(stateManager.irrData, stateManager.requiredReturnData);
+    updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
     publishAverageCloud();
 
     // The norm answers a change in the mortgage rate while the switch in the
@@ -952,7 +961,7 @@ async function handleResetToDefaults() {
     // Force complete chart redraw after reset
     destroyChart();
     initializeChart(elements.chartContainer, data.years, data.irr_values,
-      data.required_return_values, stateManager.benchmarkIrrData);
+      data.required_return_values, referenceLine());
 
     publishAverageCloud();
 

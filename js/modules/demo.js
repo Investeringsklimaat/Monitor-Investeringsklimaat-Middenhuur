@@ -103,9 +103,12 @@ function place() {
   note.hidden = false;
 
   const page = document.body.getBoundingClientRect();
-  // Level with the element, or with the pointer on a tall one.
+  // Level with the element, or with the pointer on a tall one. On the curve
+  // editor's curve, with the pointer: during a drag the point it holds goes
+  // up and down with it, and the leader's dot goes along.
+  const follow = active.y !== undefined && (box.height > 120 || active.id === 'curveDrag');
   const anchorY = Math.min(box.bottom - 4, Math.max(box.top + 4,
-    active.y !== undefined && box.height > 120 ? active.y : box.top + box.height / 2));
+    follow ? active.y : box.top + box.height / 2));
   const anchorX = active.x !== undefined && box.width > 240
     ? Math.min(box.right - 4, Math.max(box.left + 4, active.x)) : box.left + box.width / 2;
 
@@ -137,6 +140,12 @@ function place() {
     const onRight = anchorX + 24 + width <= viewWidth() - 8;
     left = onRight ? anchorX + 24 : Math.max(8, anchorX - 24 - width);
     top = Math.max(8, box.top - 6 - height);
+    // Right over the curve it would lie on the parameter tabs and the resets
+    // above it: then it goes above the tabs, over the editor's title row.
+    const tabs = active.target.closest('.tv-editor')?.querySelector('.tv-tabs');
+    if (tabs && coversControl({ left, top, right: left + width, bottom: top + height }, active.target)) {
+      top = Math.max(8, tabs.getBoundingClientRect().top - 6 - height);
+    }
     from = { x: onRight ? left : left + width, y: top + height - 6 };
     to = { x: anchorX, y: anchorY };
   } else {
