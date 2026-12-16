@@ -7,7 +7,7 @@ const translations = {
     'Average': 'Average',
     // The page's title block, the main block and the box view's note
     'Page title': 'Mid-Market Rental Investment Climate Monitor',
-    'Page subtitle': 'The monitor compares the expected return on an investment in Dutch mid-market rental housing with the return investors require, for every year since 2010. When the expected return is higher, the investment climate is favourable on average.',
+    'Page subtitle': 'This monitor compares the expected return on an investment in Dutch mid-market rental housing with the return investors require, for every year since 2010. When the expected return is higher, the investment climate is favourable on average.',
     'Compare investor types': 'Compare investor types (Data) \u2192',
     'Box note': 'The boxes show the minimum, first quartile, median, third quartile and maximum of the illustrated returns; these are not actual data. The orange line is the CAPM Norm.',
     'Average note': '* Average of the institutional, private and corporate investor types; a weighted average will follow.',
@@ -17,7 +17,7 @@ const translations = {
     // The input frame's groups, its hint for Investor and Model, its restore
     'Group market': 'Market',
     'Group investor': 'Investor',
-    'Group model': 'Model',
+    'Group model': 'DCF model',
     'Inputs hint': 'Move a slider or type a value; the chart follows at once.',
     'Restore defaults': 'Restore defaults',
     'Private': 'Private',
@@ -123,12 +123,8 @@ const translations = {
     'CPB growth off': 'Off: uses the average rent increase (CBS) and the price change of existing homes (CBS), 1 and 10 years, of the purchase year.',
     'Rf follows on': 'On: the risk-free rate moves with a change to the mortgage rate.',
     'Rf follows off': 'Off: uses the published risk-free rate (DNB).',
-    // The switch between the two risk-free rows on the Data tab, its line, and
-    // the label by the chart while Original is in force
-    'Rf series': 'Risk-free rate',
-    'Rf adjusted': 'Adjusted',
-    'Rf original': 'Original',
-    'Rf series note': 'Based on our research, we set an adjusted risk-free rate to reflect the interest rates that investors in rental housing face in practice. You can also use the 10-year government bond yield as the risk-free rate.'
+    // The switch in the risk-free rate row on the Data tab
+    'Rf use bond': 'Use government bond yield'
   },
   nl: {
     // Main UI
@@ -136,7 +132,7 @@ const translations = {
     'Average': 'Gemiddeld',
     // The page's title block, the main block and the box view's note
     'Page title': 'Monitor Investeringsklimaat Middenhuur',
-    'Page subtitle': 'De monitor vergelijkt jaarlijks het verwachte rendement op een investering in middenhuurwoningen met het rendement dat investeerders vereisen. Is het verwachte rendement hoger, dan is het investeringsklimaat gemiddeld gezien gunstig.',
+    'Page subtitle': 'Deze monitor vergelijkt jaarlijks het verwachte rendement op een investering in middenhuurwoningen met het rendement dat investeerders vereisen. Is het verwachte rendement hoger, dan is het investeringsklimaat gemiddeld gezien gunstig.',
     'Compare investor types': 'Vergelijk beleggerstypen (Data) \u2192',
     'Box note': 'De boxen tonen minimum, eerste kwartiel, mediaan, derde kwartiel en maximum van de geïllustreerde rendementen; dit zijn geen werkelijke data. De oranje lijn is de CAPM Norm.',
     'Average note': '* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.',
@@ -146,7 +142,7 @@ const translations = {
     // The input frame's groups, its hint for Investor and Model, its restore
     'Group market': 'Markt',
     'Group investor': 'Belegger',
-    'Group model': 'Model',
+    'Group model': 'DCF-model',
     'Inputs hint': 'Verschuif of typ een waarde; de grafiek verandert direct mee.',
     'Restore defaults': 'Standaard herstellen',
     'Private': 'Particulier',
@@ -250,10 +246,7 @@ const translations = {
     'CPB growth off': 'Uit: gebruikt de gemiddelde huurverhoging (CBS) en de prijsontwikkeling bestaande koopwoningen (CBS), 1 en 10 jaar, van het aankoopjaar.',
     'Rf follows on': 'Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.',
     'Rf follows off': 'Uit: gebruikt de gepubliceerde risicovrije rente (DNB).',
-    'Rf series': 'Risicovrije rente',
-    'Rf adjusted': 'Aangepast',
-    'Rf original': 'Origineel',
-    'Rf series note': 'Op basis van ons onderzoek hebben wij een aangepaste risicovrije rente vastgesteld, die aansluit bij de rente waarmee investeerders in huurwoningen in de praktijk te maken hebben. U kunt ook de rente op 10-jarige staatsobligaties als risicovrije rente gebruiken.'
+    'Rf use bond': 'Rente op staatsobligaties gebruiken'
   }
 };
 
@@ -267,10 +260,10 @@ export const DEMO_TEXT = {
     typeButton: 'Toont het rendement met de belastingen en huidige instellingen van elk type.',
     curveDrag: 'Sleep een punt omhoog of omlaag, of zijwaarts over meerdere jaren. Dubbelklik zet een punt terug.',
     curveNumber: 'De waarde van dat jaar. Typ en druk op Enter; Tab gaat naar het volgende jaar.',
-    resetAll: 'Zet alle gegevens terug: markt, belegger en model. Het gekozen type blijft.',
+    resetAll: 'Zet alle gegevens terug: markt, belegger en DCF-model. Het gekozen type blijft.',
     groupMarket: 'Markt: de gegevens per jaar, zoals hypotheekrente, huur en prijs.',
     groupInvestor: 'Belegger: de instellingen per beleggerstype: LTV, opslag en houdperiode.',
-    groupModel: 'Model: de instellingen die voor alle typen gelden.',
+    groupModel: 'DCF-model: de instellingen die voor alle typen gelden.',
     inputSlider: 'Sleep om in te stellen; de grafiek, de kaarten en de Data-tab volgen direct.',
     inputValue: 'Typ een waarde en druk op Enter of klik weg. Esc zet het getal terug.',
     inputReset: 'Zet alleen deze waarde terug op de standaard.',
@@ -287,10 +280,10 @@ export const DEMO_TEXT = {
     typeButton: "Shows the return with each type's taxes and current settings.",
     curveDrag: 'Drag a point up or down, or sideways across several years. Double-click undoes a point.',
     curveNumber: "That year's value. Type and press Enter; Tab goes to the next year.",
-    resetAll: 'Restores every input: market, investor and model. The chosen type stays.',
+    resetAll: 'Restores every input: market, investor and DCF model. The chosen type stays.',
     groupMarket: 'Market: the values per year, such as the mortgage rate, rent and price.',
     groupInvestor: 'Investor: the settings per investor type: LTV, spread and holding period.',
-    groupModel: 'Model: the settings that hold for every type.',
+    groupModel: 'DCF model: the settings that hold for every type.',
     inputSlider: 'Drag to set; the chart, the cards and the Data tab follow at once.',
     inputValue: 'Type a value and press Enter or click away. Esc puts the number back.',
     inputReset: 'Restores only this value to its default.',

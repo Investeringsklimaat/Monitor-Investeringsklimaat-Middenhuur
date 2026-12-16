@@ -154,18 +154,13 @@ function cellClass(s, y) {
   return `st-${s.status[y] || 'actual'}`;
 }
 
-// The switch between the two risk-free rows, in a row of its own over them:
-// Adjusted (the first row) or Original (the second), with its one line.
-function rfSwitch(span) {
-  const choices = [['adjusted', 'Rf adjusted'], ['original', 'Rf original']];
-  const buttons = choices.map(([value, key]) => {
-    const on = REG.rfSeries === value;
-    return `<button type="button" class="toggle-btn${on ? ' active' : ''}" data-rf-series="${value}"`
-      + ` aria-pressed="${on}">${esc(t(key))}</button>`;
-  }).join('');
-  return `<tr class="dp-rf-switch"><td colspan="${span}"><div class="dp-rf-box">`
-    + `<span class="chart-type-toggle dp-rf-toggle" role="group" aria-label="${esc(t('Rf series'))}">${buttons}</span>`
-    + `<span class="dp-rf-note">${esc(t('Rf series note'))}</span></div></td></tr>`;
+// The switch beside the name of the risk-free rate row: off, the norm takes
+// the risk-free rate; on, the Dutch 10-year government bond yield.
+function rfSwitch() {
+  const on = REG.rfSeries === 'bond';
+  return `<button type="button" class="dp-rf-toggle" role="switch" aria-checked="${on}" data-rf-switch>`
+    + `<span class="dp-rf-knob" aria-hidden="true"></span>`
+    + `<span class="dp-rf-label" lang="${lang()}">${esc(t('Rf use bond'))}</span></button>`;
 }
 
 // The row in force is marked, the other one dimmed.
@@ -183,8 +178,9 @@ function renderTable() {
       const cells = years.map(y =>
         `<td class="${cellClass(s, y)}" data-series="${s.id}" data-year="${y}">${
           esc(fmt(s, s.values[y]))}</td>`).join('');
-      const choice = s.rf_choice === 'adjusted' ? rfSwitch(years.length + 2) : '';
-      return `${choice}<tr${rfRowClass(s)}><th class="dp-name"><span>${esc(pick(s.label))}</span>${
+      const name = `<span>${esc(pick(s.label))}</span>`;
+      return `<tr${rfRowClass(s)}><th class="dp-name">${s.rf_choice === 'published'
+        ? `<div class="dp-rf-line">${name}${rfSwitch()}</div>` : name}${
         s.source && s.source.name
           ? `<small class="dp-src">${t('Source')}: ${esc(s.source.name)}</small>` : ''
       }</th><td class="dp-unit">${esc(unitLabel(s))}</td>${cells}</tr>`;
@@ -303,13 +299,13 @@ function refresh() {
   if (!root || !REG) return;
   const lefts = [...root.querySelectorAll('.dp-table-wrap')].map(w => w.scrollLeft);
   const focused = document.activeElement && root.contains(document.activeElement)
-    ? document.activeElement.dataset.rfSeries : null;
+    && document.activeElement.matches('[data-rf-switch]');
   load();
   render();
   root.querySelectorAll('.dp-table-wrap').forEach((w, i) => { if (lefts[i]) w.scrollLeft = lefts[i]; });
   if (focused) {
-    const button = root.querySelector(`[data-rf-series="${REG.rfSeries}"]`);
-    if (button) button.focus();
+    const box = root.querySelector('[data-rf-switch]');
+    if (box) box.focus();
   }
   markScroll();
 }
@@ -317,11 +313,10 @@ function refresh() {
 function bind() {
   root.addEventListener('click', e => {
     if (e.target.closest('[data-download]')) { saveWorkbook(); return; }
-    const rf = e.target.closest('[data-rf-series]');
-    if (rf) {
+    if (e.target.closest('[data-rf-switch]')) {
       // The norm is worked out again on the change (main.js); the norm in the
       // types table follows once it is drawn (onChartChange below).
-      inputs.set('rfSeries', rf.dataset.rfSeries);
+      inputs.set('rfSeries', REG.rfSeries === 'bond' ? 'published' : 'bond');
       refresh();
       return;
     }

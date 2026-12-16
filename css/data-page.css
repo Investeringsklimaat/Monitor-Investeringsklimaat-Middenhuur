@@ -101,12 +101,32 @@
 .ic-legend { margin-right: 14px; font-size: 11.5px; font-weight: 400; color: #4a4a4a; }
 .ic-swatch { display: inline-block; width: 16px; height: 11px; padding: 0; vertical-align: -1px; border-bottom: 1px solid #b9c6da; }
 
-/* The two risk-free rows and the switch over them: the row in force carries a
-   bar in the norm's colour, the other one is dimmed (js/modules/data-page.js) */
-.dp-rf-switch td { text-align: left; white-space: normal; padding: 8px 8px 6px; background: #fff; }
-.dp-rf-box { position: sticky; left: 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: min(860px, calc(100vw - 80px)); }
-.dp-rf-toggle { flex: none; }
-.dp-rf-note { font-size: 11.5px; line-height: 1.45; color: #4a4a4a; flex: 1 1 320px; }
+/* The two risk-free rows: the row in force carries a bar in the norm's colour,
+   the other one is dimmed. The small switch beside the name of the risk-free
+   rate row, the size of the header's Explanations switch (js/modules/data-page.js).
+   Its label may take up to three short lines; they hang beside the source line,
+   so the row keeps its height. */
+.dp-rf-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.dp-rf-line > span { flex: none; }
+.dp-rf-toggle { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin: 1px 0 -16px; padding: 0;
+  border: 0; background: none; font: inherit; font-size: 9px; font-weight: 400; line-height: 1.1; color: #4a4a4a;
+  text-align: left; cursor: pointer; }
+.dp-rf-toggle:focus-visible { outline: 2px solid #4263eb; outline-offset: 1px; }
+.dp-rf-knob { position: relative; flex: none; width: 18px; height: 10px; box-sizing: border-box;
+  border: 1px solid #8a8a8a; background: #fff; transition: background .12s, border-color .12s; }
+.dp-rf-knob::after { content: ''; position: absolute; top: 1px; left: 1px; width: 6px; height: 6px;
+  background: #8a8a8a; transition: transform .12s, background .12s; }
+.dp-rf-toggle[aria-checked="true"] .dp-rf-knob { background: #4263eb; border-color: #4263eb; }
+.dp-rf-toggle[aria-checked="true"] .dp-rf-knob::after { transform: translateX(8px); background: #fff; }
+.dp-rf-toggle[aria-checked="true"] { color: #1a1a1a; }
+/* On a phone the first column is narrow: the name may take two lines and the
+   label, hyphenated, stands under the knob, both beside the name */
+@media (max-width: 700px) {
+  .dp-rf-line { gap: 4px; }
+  .dp-rf-line > span { flex: 0 1 auto; }
+  .dp-rf-toggle { flex: none; width: 54px; flex-direction: column; align-items: flex-start; gap: 2px;
+    hyphens: auto; -webkit-hyphens: auto; }
+}
 .dp-table tr.dp-rf-on th.dp-name { box-shadow: inset 4px 0 0 #c4623a, inset -1px 0 0 #cfcfcf; }
 .dp-table tr.dp-rf-off th.dp-name, .dp-table tr.dp-rf-off td,
 .dp-table tr.dp-rf-off th.dp-name small.dp-src { color: #b0b0b0; }

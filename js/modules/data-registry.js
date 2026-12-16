@@ -67,21 +67,9 @@ function statusOf(spec, year) {
   return (spec.status || {})[String(year)] ?? spec.default_status ?? 'actual';
 }
 
-// The original risk-free rate, the government bond yield, as a row of its own
-// directly under the adjusted rate, with the publisher of the bond yield. Not a
-// stored series: its values are worked out from nl_bond_10y.json
-// (D.bondRiskFree).
-const RF_ORIGINAL_ID = 'rf_original';
-
-function rfOriginalSpec(reg) {
-  const rf = reg.series.find(spec => spec.id === 'rf') || {};
-  const bond = reg.series.find(spec => spec.store && spec.store.file === 'nl_bond_10y.json') || {};
-  return { id: RF_ORIGINAL_ID, group: rf.group || 'capm',
-    label: { en: 'Government bond yield', nl: 'Rente op staatsobligaties' },
-    unit: '%', decimals: rf.decimals ?? 2,
-    used: { en: 'CAPM norm, when Original is chosen', nl: 'CAPM-norm, bij de keuze Origineel' },
-    source: bond.source || null, derived: true };
-}
+// The rows of the two risk-free series: the risk-free rate and the Dutch
+// 10-year government bond yield
+const RF_ROWS = { rf: 'published', bond_10y: 'bond' };
 
 // Which risk-free series is in force, as the reader has chosen it.
 function rfSeries() {
@@ -95,16 +83,8 @@ export function registryPayload() {
   const reg = D.data().registry;
   const years = yearRange();
   const chosen = rfSeries();
-  const specs = [];
-  for (const spec of reg.series) {
-    // The bond yield row is shown once: as the government bond yield under the
-    // risk-free rate. The registry's own bond_10y row holds the same values.
-    if (spec.id === 'bond_10y') continue;
-    specs.push(spec);
-    if (spec.id === 'rf') specs.push(rfOriginalSpec(reg));
-  }
-  const series = specs.map(spec => {
-    const values = spec.id === RF_ORIGINAL_ID ? D.bondRiskFree() : seriesValues(spec);
+  const series = reg.series.map(spec => {
+    const values = seriesValues(spec);
     const status = {};
     for (const year of years) {
       if (values[year] !== undefined && STATUSES.includes(statusOf(spec, year))) {
@@ -116,10 +96,13 @@ export function registryPayload() {
     const out = { id: spec.id, group: spec.group, label: spec.label, unit: spec.unit,
       decimals: spec.decimals, used: spec.used, source: spec.source || null,
       values: shown, status };
-    // The two risk-free rows: which choice each is, and whether it is in force
-    if (spec.id === 'rf' || spec.id === RF_ORIGINAL_ID) {
-      out.rf_choice = spec.id === 'rf' ? 'adjusted' : 'original';
-      out.active = out.rf_choice === chosen;
+    // The two rows the norm can take its risk-free rate from: the risk-free
+    // rate ('published') and the government bond yield ('bond', the same values
+    // as D.bondRiskFree), and whether each is in force
+    const choice = RF_ROWS[spec.id];
+    if (choice) {
+      out.rf_choice = choice;
+      out.active = choice === chosen;
     }
     return out;
   });
@@ -254,7 +237,7 @@ export function investorTypesPayload(year) {
     let status = spec.status[key] ?? 'actual';
     let url = (spec.source || {}).url;
     let publisher = (publishers().series || {})[id];
-    // The risk-free rate of the series chosen: under Original the bond yield is
+    // The risk-free rate of the series chosen: with the bond yield chosen it is
     // the value in force, not an edit, with the bond yield's publisher.
     if (id === 'rf' && rfSeries() !== D.DEFAULT_RF_SERIES) {
       const bond = reg.series.find(s => s.store && s.store.file === 'nl_bond_10y.json') || {};
@@ -521,8 +504,7 @@ export function valueRows(lang) {
   if (inUse) {
     out.push([]);
     out.push([`${nl ? 'Risicovrije rente in gebruik' : 'Risk-free rate in use'}: ${
-      inUse.rf_choice === 'original' ? (nl ? 'Origineel' : 'Original')
-        : (nl ? 'Aangepast' : 'Adjusted')} (${inUse.label[lang] || inUse.label.en})`]);
+      inUse.label[lang] || inUse.label.en}`]);
   }
   return out;
 }

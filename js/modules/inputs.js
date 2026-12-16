@@ -8,7 +8,7 @@
 // share, mortgage spread, holding period) are kept for each of the three types
 // apart, and kept when the reader switches tabs; the average has none of its own.
 // One more shared choice sits outside the groups, on the Data tab: which
-// risk-free series the norm is drawn with (rfSeries, 'adjusted' or 'original').
+// risk-free series the norm is drawn with (rfSeries, 'published' or 'bond').
 //
 // Every value is held in the unit the engine calculates with (a share, not a
 // percentage). SPECS says how each is shown, its limits and its step, which are

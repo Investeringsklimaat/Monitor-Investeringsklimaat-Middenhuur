@@ -491,18 +491,18 @@ const ENGINE_COLUMNS = {
 // ---------------------------------------------------------------------------
 // The risk-free rate: two series to choose from.
 //
-// 'adjusted' is the rate of mkt.json, the one the Monitor has always drawn its
-// norm with. 'original' is the Dutch ten-year government bond yield of
+// 'published' is the rate of mkt.json, the one the Monitor has always drawn its
+// norm with. 'bond' is the Dutch ten-year government bond yield of
 // nl_bond_10y.json: each year's January value, the last year its latest month
-// (monthlyToYearly), rounded to two decimals as the adjusted rate is written.
-// In the years where the adjusted rate is the bond yield itself the two agree.
+// (monthlyToYearly), rounded to two decimals as the published rate is written.
+// In the years where the published rate is the bond yield itself the two agree.
 
-export const RF_SERIES = ['adjusted', 'original'];
-export const DEFAULT_RF_SERIES = 'adjusted';
+export const RF_SERIES = ['published', 'bond'];
+export const DEFAULT_RF_SERIES = 'published';
 
 const round2 = v => Math.round(Number(v) * 100) / 100;
 
-/** {year: the government bond yield as the original risk-free rate, in %}. */
+/** {year: the government bond yield as the risk-free rate, in %}. */
 export function bondRiskFree() {
   const years = new Set((data().market || []).map(row => Math.trunc(Number(row.Year))));
   const out = {};
@@ -514,7 +514,7 @@ export function bondRiskFree() {
 
 /** {year: risk-free rate in %} of the series chosen. */
 export function riskFreeRates(series = DEFAULT_RF_SERIES) {
-  const bond = series === 'original' ? bondRiskFree() : {};
+  const bond = series === 'bond' ? bondRiskFree() : {};
   const out = {};
   for (const row of data().market || []) {
     const year = Math.trunc(Number(row.Year));
@@ -614,8 +614,8 @@ export function loanRateByYear(rows, mortgageSpread) {
  * by that much before the norm is worked out. It is how the reader's own change
  * to the mortgage rate reaches the norm (mortgageRateShift below).
  *
- * rfSeries chooses the risk-free rate the shift is taken on: 'adjusted' (the
- * default) or 'original' (riskFreeRates above).
+ * rfSeries chooses the risk-free rate the shift is taken on: 'published' (the
+ * default) or 'bond' (riskFreeRates above).
  */
 export function requiredReturns(beta, liqPremium, leverage = null, rfShift = null,
   rfSeries = DEFAULT_RF_SERIES) {

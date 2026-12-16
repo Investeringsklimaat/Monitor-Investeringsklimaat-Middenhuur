@@ -117,8 +117,8 @@ export function averageCurve(settings, ask = null) {
  * change in the rate instead of standing still. Off, the published risk-free
  * series stands as it is. With nothing edited the two are the same figure.
  *
- * rfSeries is the risk-free series the norm is drawn with, 'adjusted' (the
- * default) or 'original' (the government bond yield); the shift above moves
+ * rfSeries is the risk-free series the norm is drawn with, 'published' (the
+ * default) or 'bond' (the government bond yield); the shift above moves
  * whichever is chosen.
  */
 export async function calculateRequiredReturn(beta, liqPremium, rfFollowsMortgage = true,
@@ -214,7 +214,7 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
  * The norm comes back with the published beta and liquidity premium, which is
  * the norm the page opens on. The edits are gone, so the risk-free rate is the
  * published one whether or not it is set to follow the mortgage rate, and the
- * series is the adjusted one again.
+ * series is the published one again.
  */
 export async function resetToDefaults(investorType = null) {
   clearEdits();
