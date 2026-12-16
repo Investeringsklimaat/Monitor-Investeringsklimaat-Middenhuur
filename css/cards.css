@@ -140,8 +140,11 @@
 .view-btn:focus-visible { outline: 2px solid #2a78d6; outline-offset: -4px; }
 .view-sep { margin: 0 3px; color: #d1d5db; }
 
-/* The pinned year in the chart's title row; the row keeps its height without */
-.chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; margin-right: auto; }
+/* The pinned year in the chart's title row; the row keeps its height without.
+   Its room is held while no year is pinned, so the legend the chart places in
+   the row (js/modules/chart.js) stands where it does with a chip or without:
+   pinning a year moves neither the legend nor the plot under it. */
+.chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; min-width: 58px; margin-right: auto; }
 .chart-head .chart-pin .hv-year-chip { font-size: 12px; padding: 1px 7px; }
 
 /* What the dots or the boxes are: over the plot, under the title row and the

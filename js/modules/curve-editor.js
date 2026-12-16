@@ -156,8 +156,11 @@ export class CurveEditor {
       const right = Math.round((box.right - edges.right) * 100) / 100;
       // Room left for the axis's figures, and the plot inside the box
       if (!scrolled && left >= 40 && right >= 0) next = { left, right };
-      // Measured as if not scrolled, so scrolling does not move the plot
-      const atStart = Math.round((left + this.container.scrollLeft) * 100) / 100;
+      // Measured as if not scrolled, so scrolling does not move the plot. The
+      // box has already moved left by the scroll, which `left` holds; it is
+      // taken off again here, or each redraw while scrolled would push the
+      // plot further right and squeeze the years into what is left of it.
+      const atStart = Math.round((left - this.container.scrollLeft) * 100) / 100;
       if (scrolled && atStart >= 40) next = { left: atStart, right: OWN_GRID.right };
     }
     if (next.left === this.grid.left && next.right === this.grid.right) return;

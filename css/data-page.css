@@ -112,7 +112,10 @@
    (js/modules/data-page.js, placeRfLabel). The label never wraps; where it
    does not fit beside the source it takes a line of its own. */
 .dp-rf-line { display: flex; align-items: center; gap: 10px; }
-.dp-rf-line > span { flex: none; }
+/* The name gives way (wraps) before the knob reaches the cell's edge, which
+   keeps a few pixels from it, where the column is narrow (a phone, in Dutch) */
+.dp-rf-line > span { flex: 0 1 auto; min-width: 0; }
+.dp-rf-line > .dp-rf-toggle { margin-right: 6px; }
 .dp-rf-src { display: flex; flex-wrap: wrap; align-items: baseline; margin-top: 0; }
 .dp-rf-src > small.dp-src { margin-top: 0; flex: none; }
 .dp-rf-toggle { display: inline-flex; align-items: center; flex: none; margin: 0; padding: 2px 0; border: 0;
