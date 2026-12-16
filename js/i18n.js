@@ -124,7 +124,7 @@ const translations = {
     'Rf follows on': 'On: the risk-free rate moves with a change to the mortgage rate.',
     'Rf follows off': 'Off: uses the published risk-free rate (DNB).',
     // The switch in the risk-free rate row on the Data tab
-    'Rf use bond': 'Use government yield'
+    'Rf use bond': 'Use government bond yield'
   },
   nl: {
     // Main UI
@@ -246,7 +246,7 @@ const translations = {
     'CPB growth off': 'Uit: gebruikt de gemiddelde huurverhoging (CBS) en de prijsontwikkeling bestaande koopwoningen (CBS), 1 en 10 jaar, van het aankoopjaar.',
     'Rf follows on': 'Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.',
     'Rf follows off': 'Uit: gebruikt de gepubliceerde risicovrije rente (DNB).',
-    'Rf use bond': 'Gebruik staatsrente'
+    'Rf use bond': 'Rente op staatsobligaties gebruiken'
   }
 };
 

@@ -154,13 +154,44 @@ function cellClass(s, y) {
   return `st-${s.status[y] || 'actual'}`;
 }
 
-// The switch beside the name of the risk-free rate row: off, the norm takes
-// the risk-free rate; on, the Dutch 10-year government bond yield.
-function rfSwitch() {
+// The switch of the risk-free rate row: off, the norm takes the risk-free
+// rate; on, the Dutch 10-year government bond yield. The knob stands beside
+// the name; its label on the source line below (placeRfLabel). Knob and label
+// are one control: a click on either turns it.
+function rfKnob() {
   const on = REG.rfSeries === 'bond';
-  return `<button type="button" class="dp-rf-toggle" role="switch" aria-checked="${on}" data-rf-switch>`
-    + `<span class="dp-rf-knob" aria-hidden="true"></span>`
-    + `<span class="dp-rf-label" lang="${lang()}">${esc(t('Rf use bond'))}</span></button>`;
+  return `<button type="button" class="dp-rf-toggle" role="switch" aria-checked="${on}"`
+    + ` aria-labelledby="dp-rf-label" data-rf-switch><span class="dp-rf-knob" aria-hidden="true"></span></button>`;
+}
+
+function rfLabel() {
+  return `<span class="dp-rf-label" id="dp-rf-label" lang="${lang()}" data-rf-switch>${esc(t('Rf use bond'))}</span>`;
+}
+
+// The label starts under the knob, in the size of the source text, or 9 px
+// where that is needed to fit. Where it would run out of the cell it moves
+// left, but stays at least 10 px after the source; where even that does not
+// fit it takes a line of its own under the source.
+function placeRfLabel() {
+  if (!root) return;
+  const label = root.querySelector('.dp-rf-label');
+  if (!label) return;
+  const knob = root.querySelector('.dp-rf-toggle');
+  const src = label.parentElement.querySelector('.dp-src');
+  const cell = label.closest('th');
+  if (!knob || !src || !cell || !cell.getBoundingClientRect().width) return;
+  const pad = parseFloat(getComputedStyle(cell).paddingRight) || 0;
+  const right = cell.getBoundingClientRect().right - pad;
+  const srcRight = src.getBoundingClientRect().right;
+  const knobLeft = knob.getBoundingClientRect().left;
+  for (const size of [getComputedStyle(src).fontSize, '9px']) {
+    label.classList.remove('dp-rf-below');
+    label.style.marginLeft = '0px';
+    label.style.fontSize = size;
+    const left = Math.min(knobLeft, right - label.getBoundingClientRect().width);
+    if (left >= srcRight + 10) { label.style.marginLeft = `${left - srcRight}px`; return; }
+  }
+  label.classList.add('dp-rf-below');
 }
 
 // The row in force is marked, the other one dimmed.
@@ -179,11 +210,11 @@ function renderTable() {
         `<td class="${cellClass(s, y)}" data-series="${s.id}" data-year="${y}">${
           esc(fmt(s, s.values[y]))}</td>`).join('');
       const name = `<span>${esc(pick(s.label))}</span>`;
+      const src = s.source && s.source.name
+        ? `<small class="dp-src">${t('Source')}: ${esc(s.source.name)}</small>` : '';
       return `<tr${rfRowClass(s)}><th class="dp-name">${s.rf_choice === 'published'
-        ? `<div class="dp-rf-line">${name}${rfSwitch()}</div>` : name}${
-        s.source && s.source.name
-          ? `<small class="dp-src">${t('Source')}: ${esc(s.source.name)}</small>` : ''
-      }</th><td class="dp-unit">${esc(unitLabel(s))}</td>${cells}</tr>`;
+        ? `<div class="dp-rf-line">${name}${rfKnob()}</div><div class="dp-rf-src">${src}${rfLabel()}</div>`
+        : `${name}${src}`}</th><td class="dp-unit">${esc(unitLabel(s))}</td>${cells}</tr>`;
     }).join('');
     return `<tr class="dp-group"><th colspan="${years.length + 2}">${esc(pick(g.label))}</th></tr>${rows}`;
   }).join('');
@@ -214,6 +245,7 @@ function render() {
     ${renderTable()}`;
   markSection();
   markScroll();
+  placeRfLabel();
 }
 
 // A wide table that goes on past its right edge fades out there, so it shows
@@ -338,7 +370,9 @@ function bind() {
   // A new norm drawn while this tab is open: the types table gives it.
   onChartChange(() => { if (root.offsetParent) refresh(); });
   window.addEventListener('scroll', () => requestAnimationFrame(markSection), { passive: true });
-  window.addEventListener('resize', () => requestAnimationFrame(() => { markSection(); markScroll(); }));
+  window.addEventListener('resize', () => requestAnimationFrame(() => { markSection(); markScroll(); placeRfLabel(); }));
+  // The Data tab is hidden until it is opened: place the label once it has a size.
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => placeRfLabel()).observe(root);
   // A table scrolled sideways: scroll events do not bubble, so they are caught
   // on their way down.
   root.addEventListener('scroll', event => {
