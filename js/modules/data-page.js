@@ -116,6 +116,7 @@ function showYear(year) {
   section.querySelector('.ic-norm').innerHTML = typesNorm();
   section.querySelector('.dp-table-wrap').innerHTML = typesTable();
   markSection();
+  markScroll();
 }
 
 function showIcTip(td, ev) {
@@ -180,25 +181,26 @@ function renderNav() {
   </nav>`;
 }
 
-const SOURCE_URL = 'https://github.com/Investeringsklimaat/Monitor-Investeringsklimaat-Middenhuur';
-
-// What this page is and is not, whose work it is, where the data comes from
-// and where the code is, under the last table. It is drawn with the rest, so it follows the language the
-// reader picked.
-function renderCredits() {
-  return `<p class="dp-credits">${esc(t('Disclaimer'))}<br>`
-    + `${esc(t('credits'))} · ${esc(t('Source code (open source)'))}: `
-    + `<a href="${SOURCE_URL}" target="_blank" rel="noopener">GitHub</a></p>`;
-}
+// The disclaimer, credits, data sources and the link to the code are the
+// page's one footer, under both tabs (index.html).
 
 function render() {
   if (!root || !REG) return;
   root.innerHTML = `
     ${renderNav()}
     ${renderInvestorTypes()}
-    ${renderTable()}
-    ${renderCredits()}`;
+    ${renderTable()}`;
   markSection();
+  markScroll();
+}
+
+// A wide table that goes on past its right edge fades out there, so it shows
+// that it scrolls; scrolled to its end, it does not.
+function markScroll() {
+  if (!root) return;
+  root.querySelectorAll('.dp-table-wrap').forEach(wrap => {
+    wrap.classList.toggle('dp-more', wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2);
+  });
 }
 
 function saveWorkbook() {
@@ -288,7 +290,12 @@ function bind() {
   root.addEventListener('mouseleave', hideTip);
   document.addEventListener('languageChanged', render);
   window.addEventListener('scroll', () => requestAnimationFrame(markSection), { passive: true });
-  window.addEventListener('resize', () => requestAnimationFrame(markSection));
+  window.addEventListener('resize', () => requestAnimationFrame(() => { markSection(); markScroll(); }));
+  // A table scrolled sideways: scroll events do not bubble, so they are caught
+  // on their way down.
+  root.addEventListener('scroll', event => {
+    if (event.target.classList && event.target.classList.contains('dp-table-wrap')) markScroll();
+  }, { capture: true, passive: true });
 
   // Back to top: shown on the Data tab once the reader has scrolled down
   topButton = document.createElement('button');
@@ -302,6 +309,12 @@ function bind() {
   // Leaving the Data tab hides it
   document.querySelectorAll('.tab-button')
     .forEach(btn => btn.addEventListener('click', () => requestAnimationFrame(markSection)));
+}
+
+// The year the investor types are compared in, for the link from the main tab
+// that opens this one on the year its cards show. Taken when the tab is drawn.
+export function setTypesYear(year) {
+  if (Number.isFinite(Number(year))) icYear = Number(year);
 }
 
 export async function showDataPage() {

@@ -532,16 +532,22 @@ export function engineInputs(type, edits, rows = null) {
 }
 
 /**
- * One year's value of a parameter raised by a share of itself, in the numbers
- * engineInputs() gave. It asks what a higher value would do and is no edit, so
- * the range an edit is held to does not stop it.
+ * One year's value of a parameter raised by a fixed step, in the numbers
+ * engineInputs() gave: a rate by percentage points (`points`, 1 for +1.00
+ * point), a rent or a price by a share of itself (`share`, 0.01 for +1%). It
+ * asks what a higher value would do and is no edit, so the range an edit is
+ * held to does not stop it.
  */
-export function raiseInput(inputs, param, year, share) {
+export function bumpInput(inputs, param, year, { points = 0, share = 0 } = {}) {
   const inflation = param === 'cpb_inflation';
   const values = inflation ? inputs.cpb : inputs.rows[year];
+  if (!values) return;
   const key = inflation ? year : Object.keys(ENGINE_COLUMNS)
     .find(name => ENGINE_COLUMNS[name] === PARAMS[param].source_column);
-  if (Number.isFinite(values[key])) values[key] += Math.abs(values[key]) * share;
+  if (!Number.isFinite(values[key])) return;
+  // The inflation is held as a decimal, the rates in percent.
+  if (points) values[key] += inflation ? points / 100 : points;
+  if (share) values[key] += Math.abs(values[key]) * share;
 }
 
 /**

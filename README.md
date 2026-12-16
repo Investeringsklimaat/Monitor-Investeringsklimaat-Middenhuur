@@ -31,7 +31,7 @@ running in the browser. There is no server, no account and no database. Opening
 Three investor types are shown — institutional, private and corporate — with
 their average, on two tabs:
 
-- **Historie / Main analysis** — the expected return per purchase year with its
+- **Monitor** — the expected return per purchase year with its
   spread of individual investors, the CAPM norm, and the reference line of the
   default type. The page opens on **Gemiddeld / Average**, the first of the
   four buttons, which draws the average of the three investor types against the

@@ -70,3 +70,33 @@ export function watchSize(element, run) {
   window.addEventListener('resize', measure);
   return () => window.removeEventListener('resize', measure);
 }
+
+// ---------------------------------------------------------------------------
+// Numbers as the page's language writes them: a comma before the decimals in
+// Dutch, a point in English, and the thousands grouped only where asked for.
+
+export const MINUS = '−';
+
+export function localeOf(language) {
+  return language === 'en' ? 'en-GB' : 'nl-NL';
+}
+
+// decimals: the fixed number of decimals; maxDecimals, when larger, lets more
+// through. grouping: thousands separators.
+export function formatNumber(value, decimals, language,
+  { grouping = false, maxDecimals = decimals } = {}) {
+  if (!Number.isFinite(value)) return '—';
+  const body = Math.abs(value).toLocaleString(localeOf(language), {
+    minimumFractionDigits: decimals, maximumFractionDigits: Math.max(decimals, maxDecimals),
+    useGrouping: grouping,
+  });
+  // A value that rounds to zero is shown without a sign.
+  return value < 0 && Number(body.replace(/[^\d]/g, '')) !== 0 ? MINUS + body : body;
+}
+
+// With its sign always: "+0,12", "−0,40", and "0,00" for what rounds to zero.
+export function formatSigned(value, decimals, language) {
+  const body = formatNumber(value, decimals, language);
+  if (body === '—' || body.startsWith(MINUS) || Number(body.replace(/[^\d]/g, '')) === 0) return body;
+  return `+${body}`;
+}

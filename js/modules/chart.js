@@ -9,7 +9,7 @@
 
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
-import { watchSize } from './utils.js';
+import { watchSize, formatNumber, formatSigned } from './utils.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -248,65 +248,171 @@ function yMax() {
   return Math.max(Y_MAX_BASE, Math.ceil(Math.max(...lineValues) * 1.15 / 2) * 2);
 }
 
-// A figure of one year, rounded the way the Data tab rounds it: toFixed takes a
-// norm of 5.045 down, where the tab takes it up. A dash where the year has none.
-const fmt = v => (Number.isFinite(v) ? `${v.toLocaleString('en-GB',
-  { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%` : '—');
+// A figure of one year for the end labels, in the language's own decimals.
+const fmt = v => (Number.isFinite(v) ? `${v.toLocaleString(
+  i18n.getCurrentLanguage() === 'nl' ? 'nl-NL' : 'en-GB',
+  { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%` : '');
+
+// The hover box: the same rows as before, on a light, see-through ground with
+// dark text. A dash where the year has no value.
+const lang = () => i18n.getCurrentLanguage();
+const tipFmt = v => (Number.isFinite(v) ? `${formatNumber(v, 2, lang())}%` : '—');
+const TIP_TEXT = '#111827';
+const TIP_MUTED = '#4b5563';
 
 const marker = (color, dashed) => dashed
   ? `<span style="display:inline-block;width:14px;border-top:2px dashed ${color};margin:0 8px 3px 0"></span>`
   : `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin:0 10px 1px 3px"></span>`;
 
 const row = (left, right) =>
-  `<div style="display:flex;justify-content:space-between;gap:24px;line-height:1.75">${left}<b style="font-weight:500;color:#fff">${right}</b></div>`;
+  `<div style="display:flex;justify-content:space-between;gap:24px;line-height:1.75">${left}<b style="font-weight:600;color:${TIP_TEXT};font-variant-numeric:tabular-nums">${right}</b></div>`;
 
 function tooltipHtml(index) {
   const year = years[index];
   const capm = capmValues[index];
-  const lines = [`<div style="font-weight:600;color:#fff;margin-bottom:4px">${year}</div>`];
+  const lines = [`<div style="font-weight:700;color:${TIP_TEXT};margin-bottom:4px">${year}</div>`];
 
   if (view === 'boxplot') {
     const s = stats(cloudSamples()[index]);
-    lines.push(row(`<span>${marker(COLORS.irr)}Max</span>`, fmt(s.max)));
-    lines.push(row('<span style="padding-left:21px">Q3</span>', fmt(s.q3)));
-    lines.push(row(`<span style="padding-left:21px">${i18n.t('Median')}</span>`, fmt(s.med)));
-    lines.push(row('<span style="padding-left:21px">Q1</span>', fmt(s.q1)));
-    lines.push(row('<span style="padding-left:21px">Min</span>', fmt(s.min)));
+    lines.push(row(`<span>${marker(COLORS.irr)}Max</span>`, tipFmt(s.max)));
+    lines.push(row('<span style="padding-left:21px">Q3</span>', tipFmt(s.q3)));
+    lines.push(row(`<span style="padding-left:21px">${i18n.t('Median')}</span>`, tipFmt(s.med)));
+    lines.push(row('<span style="padding-left:21px">Q1</span>', tipFmt(s.q1)));
+    lines.push(row('<span style="padding-left:21px">Min</span>', tipFmt(s.min)));
     if (Number.isFinite(capm)) {
-      lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, fmt(capm)));
+      lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, tipFmt(capm)));
     }
     return lines.join('');
   }
 
   const irr = irrValues[index];
-  lines.push(row(`<span>${marker(COLORS.irr)}${i18n.t('Expected IRR')}</span>`, fmt(irr)));
+  lines.push(row(`<span>${marker(COLORS.irr)}${i18n.t('Expected IRR')}</span>`, tipFmt(irr)));
   if (Number.isFinite(capm)) {
-    lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, fmt(capm)));
+    lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, tipFmt(capm)));
   }
   if (referenceShown()) {
     lines.push(row(`<span>${marker(COLORS.ref, true)}${i18n.t('Reference IRR')}</span>`,
-      fmt(originalIRRData[index])));
+      tipFmt(originalIRRData[index])));
   }
   const custom = customIrr();
   if (custom && Number.isFinite(custom.values[index])) {
     lines.push(row(`<span>${marker(custom.color)}${i18n.t('IRR with customized DCF')}</span>`,
-      fmt(custom.values[index])));
+      tipFmt(custom.values[index])));
   }
   if (eventCapmShown() && Number.isFinite(eventCapmValues[index])) {
     lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM norm with customized DCF')}</span>`,
-      fmt(eventCapmValues[index])));
+      tipFmt(eventCapmValues[index])));
   }
   if (Number.isFinite(capm) && Number.isFinite(irr)) {
-    const spread = irr - capm;
-    lines.push('<div style="border-top:1px solid rgba(255,255,255,.12);margin:6px 0 2px"></div>');
-    lines.push(row('<span>IRR − CAPM</span>',
-      `<span style="color:${spread >= 0 ? '#56b4e9' : '#e69f00'}">${spread >= 0 ? '+' : '−'}${Math.abs(spread).toFixed(2)} pt</span>`));
+    // Neutral: the sign says which way, no colour does.
+    lines.push('<div style="border-top:1px solid rgba(17,24,39,.12);margin:6px 0 2px"></div>');
+    lines.push(row('<span>IRR − CAPM</span>', `${formatSigned(irr - capm, 2, lang())} pt`));
   }
   return lines.join('');
 }
 
-// One scatter series per year, so the universal transition can merge that
-// year's dots into its box and split them back out again.
+// Beside the hovered year, never on it: to the right of the pointer, or to the
+// left where the right has no room, at the top of the plot.
+function tooltipPosition(point, params, dom, rect, size) {
+  const [boxW, boxH] = size.contentSize;
+  const [viewW, viewH] = size.viewSize;
+  const gap = 28;
+  let x = point[0] + gap;
+  if (x + boxW > viewW - 4) x = point[0] - gap - boxW;
+  if (x < 4) x = 4;
+  const y = Math.max(4, Math.min(38, viewH - boxH - 4));
+  return [x, y];
+}
+
+// Soft periods behind the lines: a light tint of the IRR blue where the IRR is
+// at or above the norm, of the CAPM orange where it is below. Neighbouring
+// years with the same result are one period; a year without both values has
+// none. Read from the two lines the chart draws, so it follows every change.
+const PERIOD_FILL = { above: 'rgba(29, 63, 114, 0.07)', below: 'rgba(196, 98, 58, 0.07)' };
+const PERIOD_LABEL = { above: 'IRR above CAPM norm', below: 'IRR below CAPM norm' };
+
+export function periodsOf(irr, capm) {
+  const out = [];
+  irr.forEach((v, i) => {
+    const c = capm[i];
+    const kind = Number.isFinite(v) && Number.isFinite(c) ? (v >= c ? 'above' : 'below') : null;
+    const last = out[out.length - 1];
+    if (kind && last && last.kind === kind && last.end === i - 1) last.end = i;
+    else if (kind) out.push({ kind, start: i, end: i });
+  });
+  return out;
+}
+
+function periodSeries() {
+  const width = chart ? chart.getWidth() : 0;
+  const grid = buildGridRight();
+  const band = years.length ? Math.max(0, width - 44 - grid) / years.length : 0;
+  const data = periodsOf(irrValues, capmValues).map(p => {
+    const text = i18n.t(PERIOD_LABEL[p.kind]);
+    // About 6.1 px a character at 10 px mono, and a little air either side.
+    const fits = (p.end - p.start + 1) * band >= text.length * 6.1 + 10;
+    return [
+      {
+        xAxis: p.start - 0.5,
+        itemStyle: { color: PERIOD_FILL[p.kind] },
+        label: { show: fits, formatter: text }
+      },
+      { xAxis: p.end + 0.5 }
+    ];
+  });
+  return {
+    id: 'periods',
+    type: 'line',
+    xAxisIndex: 1,
+    data: [],
+    silent: true,
+    z: 0,
+    markArea: {
+      silent: true,
+      animation: false,
+      label: { position: 'insideTop', distance: 4, color: '#9ca3af', fontFamily: MONO, fontSize: 10 },
+      emphasis: { disabled: true },
+      data
+    }
+  };
+}
+
+const buildGridRight = () => (view === 'boxplot' ? 58 : 62);
+
+// Every year under the axis where there is room for all of them; ECharts
+// thins them out where there is not. Read again on every resize.
+const xInterval = () => (chart && chart.getWidth() >= 640 ? 0 : 'auto');
+
+// The year the cards show, in bold under the axis, and the year pinned, as a
+// thin line through the chart (js/modules/cards.js sets both).
+let shownYear = null;
+let pinnedYear = null;
+
+function xLabelFormatter(value) {
+  return String(value) === String(shownYear) ? `{b|${value}}` : String(value);
+}
+
+// Nothing of its own is drawn: it carries the line at the pinned year.
+function pinSeries() {
+  return {
+    id: 'pin',
+    type: 'line',
+    data: [],
+    silent: true,
+    z: 0,
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      animation: false,
+      label: { show: false },
+      lineStyle: { color: 'rgba(17, 24, 39, 0.35)', type: 'solid', width: 1 },
+      data: pinnedYear !== null ? [{ xAxis: String(pinnedYear) }] : []
+    }
+  };
+}
+
+// One scatter series per year, so a year's column of dots can be lifted on its
+// own. A switch to the box view replaces them: the dots do not morph into boxes.
 function cloudSeries(samples) {
   // The layers in the order the samples were taken, so a dot's place in the
   // year finds the layer that drew it whatever each line's share is.
@@ -322,8 +428,6 @@ function cloudSeries(samples) {
       id: `cloud-${year}`,
       name: `IRR Distribution ${year}`,
       type: 'scatter',
-      dataGroupId: String(year),
-      universalTransition: { enabled: true, divideShape: 'clone' },
       z: 1,
       clip: true,
       silent: false,
@@ -345,6 +449,20 @@ function cloudSeries(samples) {
   });
 }
 
+// The value at the latest year, beside the line's end; it moves with the line.
+function endLabel(color) {
+  return {
+    show: true,
+    distance: 6,
+    color,
+    fontFamily: MONO,
+    fontSize: 11,
+    fontWeight: 600,
+    valueAnimation: true,
+    formatter: p => fmt(Array.isArray(p.value) ? p.value[1] : p.value)
+  };
+}
+
 function lineSeries() {
   const refShown = referenceShown();
   const custom = customIrr();
@@ -359,9 +477,10 @@ function lineSeries() {
       symbol: 'circle',
       symbolSize: 9,
       showAllSymbol: true,
-      itemStyle: { color: COLORS.irr, borderColor: '#fff', borderWidth: 2 },
-      lineStyle: { width: 3.5, color: COLORS.irr, shadowBlur: 12, shadowColor: 'rgba(0, 114, 178, 0.35)' },
-      emphasis: { scale: 1.5, itemStyle: { borderWidth: 3, shadowBlur: 10, shadowColor: 'rgba(0, 114, 178, 0.5)' } },
+      itemStyle: { color: COLORS.irr, borderColor: '#fff', borderWidth: 2, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
+      lineStyle: { width: 3.5, color: COLORS.irr, shadowBlur: 12, shadowColor: 'rgba(29, 63, 114, 0.35)' },
+      emphasis: { scale: 2, itemStyle: { borderWidth: 3, shadowBlur: 10, shadowColor: 'rgba(29, 63, 114, 0.5)' } },
+      endLabel: endLabel(COLORS.irr),
       animationDuration: 1400
     },
     {
@@ -372,9 +491,10 @@ function lineSeries() {
       data: capmValues,
       symbol: 'circle',
       symbolSize: 7,
-      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5 },
-      lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(213, 94, 0, 0.22)' },
-      emphasis: { scale: 1.4 },
+      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
+      lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(196, 98, 58, 0.22)' },
+      emphasis: { scale: 2 },
+      endLabel: endLabel(COLORS.capm),
       animationDuration: 1400
     },
     {
@@ -440,19 +560,12 @@ function boxSeries(samples) {
       name: i18n.t('IRR Distribution'),
       type: 'boxplot',
       z: 2,
-      // seriesKey names every per-year dot series, so each year's dots morph
-      // into that year's box and back out again
-      universalTransition: {
-        enabled: true,
-        divideShape: 'clone',
-        seriesKey: years.map(year => `cloud-${year}`)
-      },
       boxWidth: [10, 22],
-      itemStyle: { color: 'rgba(0, 114, 178, 0.10)', borderColor: COLORS.irr, borderWidth: 1.5 },
-      emphasis: { itemStyle: { color: 'rgba(0, 114, 178, 0.22)', borderWidth: 2 } },
+      itemStyle: { color: 'rgba(29, 63, 114, 0.10)', borderColor: COLORS.irr, borderWidth: 1.5 },
+      emphasis: { itemStyle: { color: 'rgba(29, 63, 114, 0.22)', borderWidth: 2 } },
       data: years.map((year, y) => {
         const s = stats(samples[y]);
-        return { value: [s.min, s.q1, s.med, s.q3, s.max], groupId: String(year) };
+        return { value: [s.min, s.q1, s.med, s.q3, s.max] };
       })
     },
     {
@@ -463,8 +576,9 @@ function boxSeries(samples) {
       data: capmValues,
       symbol: 'circle',
       symbolSize: 7,
-      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5 },
-      lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(213, 94, 0, 0.22)' }
+      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
+      lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(196, 98, 58, 0.22)' },
+      endLabel: endLabel(COLORS.capm)
     }
   ];
 }
@@ -480,8 +594,8 @@ function buildOption() {
     ? Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2)
     : 0;
 
-  const series = isBox ? boxSeries(samples)
-    : [...cloudSeries(samples), ...lineSeries()];
+  const series = [periodSeries(), ...(isBox ? boxSeries(samples)
+    : [...cloudSeries(samples), ...lineSeries()]), pinSeries()];
 
   const legendData = isBox
     ? [
@@ -513,7 +627,8 @@ function buildOption() {
     animationDurationUpdate: 800,
     animationEasingUpdate: 'cubicInOut',
     textStyle: { fontFamily: MONO },
-    grid: { left: 44, right: 16, top: 34, bottom: 36 },
+    // Room on the right for the end labels
+    grid: { left: 44, right: buildGridRight(), top: 34, bottom: 36 },
     legend: {
       top: 2,
       data: legendData,
@@ -527,8 +642,12 @@ function buildOption() {
       selectedMode: !isBox && customCurve() ? 'multiple' : false,
       selected: Object.fromEntries(legendData.map(item => [item.name, true]))
     },
+    // The box of figures for the hovered year, light and beside the year; the
+    // four cards above the chart follow the same year.
     tooltip: {
       trigger: 'axis',
+      confine: true,
+      position: tooltipPosition,
       axisPointer: {
         type: 'cross',
         lineStyle: { color: 'rgba(17, 24, 39, 0.25)', type: 'dashed' },
@@ -537,14 +656,16 @@ function buildOption() {
           backgroundColor: '#111827',
           fontFamily: MONO,
           fontSize: 11,
-          formatter: p => (p.axisDimension === 'y' ? `${(+p.value).toFixed(1)}%` : p.value)
+          formatter: p => (p.axisDimension === 'y'
+            ? `${formatNumber(+p.value, 1, i18n.getCurrentLanguage())}%` : p.value)
         }
       },
-      backgroundColor: 'rgba(17, 24, 39, 0.94)',
-      borderWidth: 0,
+      backgroundColor: 'rgba(255, 255, 255, 0.84)',
+      borderColor: 'rgba(17, 24, 39, 0.12)',
+      borderWidth: 1,
       padding: [10, 14],
-      textStyle: { color: '#cbd5e1', fontFamily: MONO, fontSize: 12 },
-      extraCssText: 'border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.25);min-width:240px;',
+      textStyle: { color: TIP_MUTED, fontFamily: MONO, fontSize: 12 },
+      extraCssText: 'border-radius:6px;box-shadow:0 6px 20px rgba(17,24,39,.12);min-width:240px;backdrop-filter:blur(2px);',
       formatter: params => {
         // trigger 'axis' can hand back a scatter point first, whose dataIndex is
         // the dot's index rather than the year's, so the year comes from
@@ -554,34 +675,66 @@ function buildOption() {
         return index >= 0 ? tooltipHtml(index) : '';
       }
     },
-    xAxis: {
+    xAxis: [{
       type: 'category',
       data: years.map(String),
       boundaryGap: true,
       axisLine: { lineStyle: { color: '#d1d5db' } },
       axisTick: { show: false },
-      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, margin: 12 },
+      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, margin: 12,
+        // Every year where there is room for it, in both views
+        interval: xInterval(),
+        formatter: xLabelFormatter,
+        rich: { b: { color: '#111827', fontWeight: 700, fontFamily: MONO, fontSize: 11 } } },
       splitLine: { show: true, lineStyle: { color: 'rgba(0, 0, 0, 0.035)' } }
-    },
+    }, {
+      // Hidden, for the periods only: year i at i, so a period's border can lie
+      // halfway between two years, which the category axis cannot place.
+      type: 'value',
+      show: false,
+      min: -0.5,
+      max: years.length - 0.5,
+      axisPointer: { show: false },
+      triggerTooltip: false
+    }],
     yAxis: {
       type: 'value',
       min: yMin,
       max: yMax(),
       interval: 2,
-      axisLine: { show: false },
-      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, formatter: '{value}%' },
+      // onZero off: the hidden value axis of the periods has a zero at 2010,
+      // and the y axis would move its ticks there.
+      axisLine: { show: false, onZero: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11,
+        formatter: v => `${formatNumber(v, 0, i18n.getCurrentLanguage(), { maxDecimals: 2 })}%` },
       splitLine: { lineStyle: { color: 'rgba(0, 0, 0, 0.06)' } }
     },
     series
   };
 }
 
-// Hovering a year lifts that year's column of dots.
+// What the page is told about the year under the pointer: hover and leave for
+// a pointer that can hover, click for a click or a tap on a year.
+let yearListener = { hover() {}, leave() {}, click() {} };
+// A touch screen has no hover: a tap pins, and the crosshair it leaves behind
+// says nothing about where a pointer is.
+const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+
+export function setYearListener(listener) {
+  yearListener = { ...yearListener, ...listener };
+}
+
+// Hovering a year lifts that year's column of dots, and tells the page.
 function bindAxisPointer() {
   chart.on('updateAxisPointer', event => {
-    if (view === 'boxplot') return;
     const info = event.axesInfo && event.axesInfo.find(a => a.axisDim === 'x');
     const year = info ? years[info.value] : null;
+    if (canHover()) {
+      if (year !== null && year !== undefined) yearListener.hover(year);
+      else yearListener.leave();
+    }
+    if (view === 'boxplot') return;
     if (String(year) === String(highlightedYear)) return;
     if (highlightedYear !== null) {
       chart.dispatchAction({ type: 'downplay', seriesId: `cloud-${highlightedYear}` });
@@ -590,6 +743,46 @@ function bindAxisPointer() {
       chart.dispatchAction({ type: 'highlight', seriesId: `cloud-${year}` });
     }
     highlightedYear = year;
+  });
+  const zr = chart.getZr();
+  zr.on('globalout', () => { if (canHover()) yearListener.leave(); });
+  // A click anywhere in a year's column, not only on its dots.
+  zr.on('click', e => {
+    if (!chart.containPixel('grid', [e.offsetX, e.offsetY])) return;
+    const index = chart.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
+    const year = years[Math.round(index)];
+    if (year !== undefined) yearListener.click(year);
+  });
+}
+
+// What the chart draws, for the cards: they read the same series.
+export function getSeries() {
+  return { years: [...years], irr: [...irrValues], capm: [...capmValues], view };
+}
+
+// The box of a year, as the box view draws it.
+export function boxStatsAt(index) {
+  const samples = cloudSamples()[index];
+  return samples ? stats(samples) : null;
+}
+
+// Told after every drawing with new figures or a new view.
+const changeListeners = [];
+export function onChartChange(fn) {
+  changeListeners.push(fn);
+}
+function changed() {
+  changeListeners.forEach(fn => fn());
+}
+
+// The year the cards show (bold under the axis) and the year pinned (a line).
+export function setYearMarks(shown, pinned) {
+  shownYear = shown;
+  pinnedYear = pinned;
+  if (!chart) return;
+  chart.setOption({
+    xAxis: { axisLabel: { formatter: xLabelFormatter } },
+    series: [pinSeries()]
   });
 }
 
@@ -606,8 +799,15 @@ function bindLegend() {
   });
 }
 
+// The year labels and the period labels depend on the width, so a resize
+// (a window made narrower, a tablet turned) sets them again.
 function handleResize() {
-  if (chart) chart.resize();
+  if (!chart) return;
+  chart.resize();
+  chart.setOption({
+    xAxis: { axisLabel: { interval: xInterval() } },
+    series: [periodSeries()]
+  });
 }
 
 export function destroyChart() {
@@ -644,6 +844,7 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
 
   chart.setOption(buildOption(), true);
   renderedView = view;
+  changed();
   return chart;
 }
 
@@ -659,10 +860,11 @@ export function updateChart(newIRRValues, newRequiredReturnValues) {
   const viewChanged = renderedView !== view;
   highlightedYear = null;
 
-  // A view switch replaces the series, which is what the universal transition
-  // needs; a data change keeps the same series ids so everything glides.
+  // A view switch replaces the series, so the dots do not morph into boxes; a
+  // data change keeps the same series ids so everything glides.
   chart.setOption(buildOption(), viewChanged);
   renderedView = view;
+  changed();
 }
 
 // The Plan tab hands over what it has: its own investment, and the market once
@@ -721,6 +923,7 @@ export function setCloudBases(values, inUse = true) {
   if (!chart) return;
   chart.setOption(buildOption(), rebuild);
   renderedView = view;
+  changed();
 }
 
 // Re-render on a language change so the legend and tooltip pick up the new

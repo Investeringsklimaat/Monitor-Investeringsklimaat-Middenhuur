@@ -1,13 +1,18 @@
 // sensitivity.js - How much the return moves for a small change in one input:
 // the readout above the per-year editor for the parameter it shows, and the
-// numbers beside LTV, op cost and period in the DCF panel.
+// lines under LTV, op cost and period in the DCF panel.
 //
-// Each sets the line in force against the same line with that one input raised,
-// so the page has all of them worked out again with every change to a setting
-// or to a year. They are questions: nothing asked here is kept or drawn.
+// Each is a difference in percentage points: the return of a purchase in the
+// latest year with that one input raised, less the return as drawn. A rate
+// (mortgage rate, inflation, transfer tax) is raised by one percentage point,
+// a rent or a price by 1%; in the panel the loan share and the operating costs
+// by one percentage point and the holding period by a year. The engine is run
+// again on the raised input; nothing asked here is kept or drawn.
 
+import i18n, { SENSITIVITY_TEXT } from '../i18n.js';
 import { irrCurve } from './api.js';
-import { AVERAGE_TYPE, raiseInput } from './dataset.js';
+import { AVERAGE_TYPE, bumpInput } from './dataset.js';
+import { esc, formatSigned } from './utils.js';
 
 let elements = null;
 let stateManager = null;
@@ -19,59 +24,96 @@ let settings = () => ({});
 // time.
 export function initSensitivity(page) {
   ({ elements, stateManager, investorType, settings } = page);
+  document.addEventListener('languageChanged', () => render());
 }
 
-// "For 1% increase": the input raised by this share of itself.
-const STEP = 0.01;
+// How each per-year parameter is raised: by points or by a share of itself.
+export const EDITOR_STEPS = {
+  mortgage_rate: { points: 1 },
+  cpb_inflation: { points: 1 },
+  transfer_tax: { points: 1 },
+  monthly_rent: { share: 0.01 },
+  property_price: { share: 0.01 },
+};
 
-// A return closer to zero than this, in percent, is too little for a share of it
-// to say anything.
-const NEXT_TO_NOTHING = 0.05;
+// And the panel's own three.
+export const PANEL_STEPS = {
+  ltv: now => ({ ltv: now.ltv + 0.01 }),
+  opCost: now => ({ opCost: now.opCost + 0.01 }),
+  period: now => ({ period: now.period + 1 }),
+};
 
-// The move of a return, in percent of that return: up is up, below zero too.
-// None without both returns, and none of a return next to nothing.
-function move(from, to) {
-  if (!Number.isFinite(from) || !Number.isFinite(to) || Math.abs(from) < NEXT_TO_NOTHING) return null;
-  return (to - from) / Math.abs(from) * 100;
+const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
+
+/**
+ * The move of the return in a year, in percentage points, for one per-year
+ * parameter raised in that year. Null where either return is missing.
+ */
+export function editorSensitivity(param, year, now, type, base = irrCurve(now, type)) {
+  const step = EDITOR_STEPS[param];
+  if (!step) return null;
+  const i = base.inputs.years.indexOf(year);
+  if (i < 0) return null;
+  const raised = irrCurve(now, type, inputs => bumpInput(inputs, param, year, step)).values;
+  return difference(base.values[i], raised[i]);
 }
+
+/** The same for one of the panel's settings: 'ltv', 'opCost' or 'period'. */
+export function panelSensitivity(setting, year, now, type, base = irrCurve(now, type)) {
+  const i = base.inputs.years.indexOf(year);
+  if (i < 0) return null;
+  const raised = irrCurve({ ...now, ...PANEL_STEPS[setting](now) }, type).values;
+  return difference(base.values[i], raised[i]);
+}
+
+function difference(from, to) {
+  return Number.isFinite(from) && Number.isFinite(to) ? to - from : null;
+}
+
+// What was last worked out, so a language switch only writes it again.
+let last = { editor: null, panel: {} };
 
 // Work out every readout for the line in force.
 export function updateSensitivities() {
   const type = investorType();
   const now = settings();
-  const line = stateManager.irrData;
-  const years = stateManager.yearsData;
+  const years = stateManager.yearsData || [];
+  if (!years.length) return;
+  const year = Math.max(...years);
+  // The return as it stands, worked out once for all four.
+  const base = irrCurve(now, type);
 
-  // The editor's: its parameter raised in the latest year, and the return of
-  // a purchase in that year.
   const param = stateManager.currentParam;
-  if (param) {
-    const latest = years.indexOf(Math.max(...years));
-    const raised = irrCurve(now, type,
-      inputs => raiseInput(inputs, param, years[latest], STEP)).values;
-    show(elements.tvpSensitivityValue, move(line[latest], raised[latest]));
-  }
+  last.editor = param ? { param, year, value: editorSensitivity(param, year, now, type, base) } : null;
 
-  // The panel's: the mean return of the five latest years that have one. The
-  // average has no loan share and no holding period of its own to raise.
-  const recent = years.map((_, i) => i).filter(i => Number.isFinite(line[i])).slice(-5);
-  const mean = values => recent.reduce((sum, i) => sum + (values[i] ?? NaN), 0) / recent.length;
-  const readout = (element, changed) => show(element, changed
-    ? move(mean(line), mean(irrCurve({ ...now, ...changed }, type).values)) : null);
-  const ownSettings = type !== AVERAGE_TYPE;
-  readout(elements.ltvSensitivity, ownSettings && { ltv: now.ltv * (1 + STEP) });
-  readout(elements.opcostSensitivity, { opCost: now.opCost * (1 + STEP) });
-  readout(elements.periodSensitivity, ownSettings && { period: now.period + 1 });
+  // The average has no loan share and no holding period of its own to raise.
+  const own = type !== AVERAGE_TYPE;
+  last.panel = {
+    ltv: own ? { year, value: panelSensitivity('ltv', year, now, type, base) } : null,
+    opCost: { year, value: panelSensitivity('opCost', year, now, type, base) },
+    period: own ? { year, value: panelSensitivity('period', year, now, type, base) } : null,
+  };
+  render();
 }
 
-// The number with its sign, coloured by it, both of the number as it is shown:
-// a move that rounds to 0.00 is neither up nor down. Without a number a dash,
-// and the percent sign beside it goes.
-function show(element, value) {
-  if (!element) return;
-  const none = value === null;
-  const shown = none ? 0 : Number(value.toFixed(2));
-  element.textContent = none ? '—' : `${shown > 0 ? '+' : ''}${shown.toFixed(2)}`;
-  element.style.color = none ? '' : shown > 0 ? '#28a745' : shown < 0 ? '#dc3545' : '#4263eb';
-  element.nextElementSibling.hidden = none;
+// The sentence for one readout, as HTML: the year, the move with its sign and
+// unit in bold, and the step it answers.
+export function sensitivityText(kind, entry, language = lang()) {
+  const words = SENSITIVITY_TEXT[language];
+  if (!entry) return '';
+  const value = Number.isFinite(entry.value)
+    ? `${formatSigned(entry.value, 2, language)} ${words.pp}` : '—';
+  return words[kind](entry.year, `<b>${esc(value)}</b>`);
+}
+
+function write(element, html) {
+  if (element) element.innerHTML = html;
+}
+
+function render() {
+  if (!elements) return;
+  if (last.editor) write(elements.tvpSensitivityValue, sensitivityText(last.editor.param, last.editor));
+  write(elements.ltvSensitivity, sensitivityText('ltv', last.panel.ltv));
+  write(elements.opcostSensitivity, sensitivityText('opCost', last.panel.opCost));
+  write(elements.periodSensitivity, sensitivityText('period', last.panel.period));
 }

@@ -17,6 +17,7 @@ import {
   resetToDefaults as apiResetToDefaults,
   irrCurve,
   averageCurve,
+  editedParams,
 } from './modules/api.js';
 import {
   showLoading,
@@ -47,6 +48,8 @@ import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
 import { initDemo } from './modules/demo.js';
+import * as engine from './modules/engine.js';
+import { initCards, holdYear, shownYear } from './modules/cards.js';
 
 // Initialize state manager
 const stateManager = new StateManager();
@@ -135,6 +138,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     publishAverageCloud();
   }
 
+  // The four cards above the chart, read from the chart's own series
+  initCards({ activeType, typeValues: typeLines, defaults: defaultsFor });
+  initializeCompareLink();
+
   // Load initial parameter data
   if (elements.timeVariantParam) {
     await loadParameterData(elements.timeVariantParam.value);
@@ -183,6 +190,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     recalculate: recalculateForInvestorType,
   });
   showInvestorPanel(activeType());
+
+  // The reset buttons follow every change; the panel's restore its drafts too.
+  if (elements.dcfModal) {
+    ['input', 'change'].forEach(name => elements.dcfModal.addEventListener(name, updateResetButtons));
+  }
+  if (elements.customizeDcfBtn) elements.customizeDcfBtn.addEventListener('click', updateResetButtons);
+  updateResetButtons();
 });
 
 /**
@@ -192,13 +206,15 @@ document.addEventListener('DOMContentLoaded', async () => {
  * reference), and the CAPM norm from the published risk-free rate, beta, equity
  * risk premium and liquidity premium.
  */
+// A type's settings as the page opens on them.
+function settingsFor(type) {
+  const s = D.investorDcfSettings(type);
+  return { ltv: s.ltv, opCost: 0.23, period: s.period, rentSpread: 0.01,
+    longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
+}
+
 function firstPaint() {
   const type = activeType();
-  const settingsFor = t => {
-    const s = D.investorDcfSettings(t);
-    return { ltv: s.ltv, opCost: 0.23, period: s.period, rentSpread: 0.01,
-      longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
-  };
   const active = irrCurve(settingsFor(type), type);
   const benchmark = irrCurve(settingsFor(D.DEFAULT_INVESTOR_TYPE), D.DEFAULT_INVESTOR_TYPE);
   const market = D.marketData();
@@ -209,6 +225,41 @@ function firstPaint() {
     norm: active.inputs.years.map(year =>
       (market[year] ? market[year].required_return : 0)),
   };
+}
+
+/**
+ * A type's line and the norm as a fresh page draws them: its default settings
+ * and no edits. The cards show a change against these. Worked out once per type.
+ */
+const defaultLines = {};
+function defaultsFor(type) {
+  if (defaultLines[type]) return defaultLines[type];
+  const curveOf = t => engine.curve(D.engineInputs(t, {}), settingsFor(t));
+  let irr;
+  if (type === D.AVERAGE_TYPE) {
+    const legs = D.AVERAGE_OF.map(curveOf);
+    irr = legs[0].map((_, i) => (legs.every(l => Number.isFinite(l[i]))
+      ? legs.reduce((sum, l) => sum + l[i], 0) / legs.length : null));
+  } else {
+    irr = curveOf(type);
+  }
+  const market = D.marketData();
+  const years = D.engineInputs(type === D.AVERAGE_TYPE ? D.AVERAGE_OF[0] : type, {}).years;
+  const capm = years.map(year => (market[year] ? market[year].required_return : null));
+  defaultLines[type] = { irr, capm };
+  return defaultLines[type];
+}
+
+// Each type's own line on the settings and edits in force: the lines the Data
+// tab shows and the average's tab draws its dots around.
+function typeLines() {
+  const out = {};
+  D.AVERAGE_OF.forEach(type => {
+    const own = typeSettings(type);
+    out[type] = irrCurve({ ...currentSettings(), ltv: own.ltv,
+      period: own.period, mortgageSpread: own.mortgage_spread }, type).values;
+  });
+  return out;
 }
 
 /**
@@ -285,6 +336,66 @@ async function recalculateForInvestorType() {
   updateSensitivities();
 }
 
+// ---------------------------------------------------------------------------
+// The reset buttons, each usable only when there is something for it to reset.
+
+const near = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-6;
+
+// A type's own three settings away from its defaults.
+function typeMoved(type) {
+  const own = typeSettings(type);
+  const def = D.investorDcfSettings(type);
+  return !near(own.ltv, def.ltv) || !near(own.period, def.period)
+    || !near(own.mortgage_spread, def.mortgage_spread);
+}
+
+// The settings every type shares, as in force, away from the defaults.
+function sharedMoved() {
+  const dcf = stateManager.getDCFParams();
+  const value = (control, fallback) => (control ? control.getValue() : fallback);
+  return !near(value(controls.opcostSlider, defaultValues.opcost), defaultValues.opcost)
+    || !near(dcf.rentSpread, 0.01) || !near(dcf.longtermInflation, 0.022)
+    || dcf.useCpbExit === false || stateManager.rfFollowsMortgage === false
+    || !near(value(controls.betaSlider, 0.63), defaultValues.beta / 100)
+    || !near(value(controls.liqPremiumSlider, 0.25), defaultValues.liqPremium / 100);
+}
+
+// What the panel shows, applied or not, away from what its restore puts back.
+function panelMoved() {
+  const type = activeType();
+  const draft = (control, fallback) => (control ? control.getDraft() : fallback);
+  const drafts = !near(draft(controls.opcostSlider, defaultValues.opcost), defaultValues.opcost)
+    || !near(draft(controls.rentSpreadSlider, 1.0), 1.0)
+    || !near(draft(controls.longtermInflationSlider, 2.2), 2.2)
+    || !near(draft(controls.betaSlider, 0.63), defaultValues.beta / 100)
+    || !near(draft(controls.liqPremiumSlider, 0.25), defaultValues.liqPremium / 100)
+    || (elements.useCpbExitCheckbox && !elements.useCpbExitCheckbox.checked)
+    || (elements.rfFollowsMortgage && !elements.rfFollowsMortgage.checked);
+  let own = false;
+  if (type === D.AVERAGE_TYPE) {
+    own = D.AVERAGE_OF.some(typeMoved);
+  } else {
+    const def = D.investorDcfSettings(type);
+    own = typeMoved(type)
+      || !near(draft(controls.ltvSlider, def.ltv * 100), Math.round(def.ltv * 10000) / 100)
+      || !near(draft(controls.periodSlider, def.period), def.period)
+      || !near(draft(controls.mortgageSpreadSlider, def.mortgage_spread * 100),
+        Math.round(def.mortgage_spread * 10000) / 100);
+  }
+  return drafts || own || sharedMoved();
+}
+
+function updateResetButtons() {
+  const editor = controls.verticalSliders;
+  const paramEdited = Boolean(editor && editor.edits && editor.edits().years.length);
+  if (elements.resetSliderParam) elements.resetSliderParam.disabled = !paramEdited;
+  if (elements.resetButton) {
+    elements.resetButton.disabled = !(paramEdited || editedParams().length
+      || D.AVERAGE_OF.some(typeMoved) || sharedMoved());
+  }
+  if (elements.resetDcf) elements.resetDcf.disabled = !panelMoved();
+}
+
 // Initialize chart type toggle
 function initializeChartTypeToggle() {
   const lineChartBtn = document.getElementById('line-chart-btn');
@@ -297,6 +408,7 @@ function initializeChartTypeToggle() {
       setView('line');
       lineChartBtn.classList.add('active');
       boxplotBtn.classList.remove('active');
+      setChartNote('Cloud note');
       // Redraw chart with current data
       updateChart(stateManager.irrData, stateManager.requiredReturnData);
     }
@@ -307,9 +419,34 @@ function initializeChartTypeToggle() {
       setView('boxplot');
       boxplotBtn.classList.add('active');
       lineChartBtn.classList.remove('active');
+      setChartNote('Box note');
       // Redraw chart as box plot
       updateChart(stateManager.irrData, stateManager.requiredReturnData);
     }
+  });
+}
+
+// The note under the chart says what the view draws: the dots or the boxes. The
+// key is kept on the element, so a language switch keeps the right one.
+function setChartNote(key) {
+  const note = document.getElementById('chart-note');
+  if (!note) return;
+  note.setAttribute('data-i18n', key);
+  note.textContent = i18n.t(key);
+}
+
+// "Compare investor types" opens the Data tab, on the year the cards show.
+function initializeCompareLink() {
+  const link = document.getElementById('compare-types');
+  if (!link) return;
+  link.addEventListener('click', async event => {
+    event.preventDefault();
+    // The types are compared in the year the cards show.
+    const { setTypesYear } = await import('./modules/data-page.js');
+    setTypesYear(shownYear());
+    const tab = document.querySelector('.tab-button[data-tab="data-sources"]');
+    if (tab) tab.click();
+    window.scrollTo(0, 0);
   });
 }
 
@@ -391,17 +528,20 @@ function initializeControls() {
   // Setup IRR parameter sliders - DCF modal sliders apply on "Apply Changes" click
   if (elements.ltvSlider) {
     controls.ltvSlider = new ParameterSlider(
-      elements.ltvSlider, elements.ltvValue, '', defaultValues.ltv, null);
+      elements.ltvSlider, elements.ltvValue, '', defaultValues.ltv, null,
+      { decimals: 0 });
   }
 
   if (elements.opcostSlider) {
     controls.opcostSlider = new ParameterSlider(
-      elements.opcostSlider, elements.opcostValue, '', defaultValues.opcost, null);
+      elements.opcostSlider, elements.opcostValue, '', defaultValues.opcost, null,
+      { decimals: 0 });
   }
 
   if (elements.periodSlider) {
     controls.periodSlider = new ParameterSlider(
-      elements.periodSlider, elements.periodValue, '', defaultValues.period, null);
+      elements.periodSlider, elements.periodValue, '', defaultValues.period, null,
+      { decimals: 0 });
   }
 
   if (elements.rentSpreadSlider) {
@@ -471,6 +611,8 @@ function initializeControls() {
     elements.verticalSlidersContainer,
     editorChanged,
     () => stateManager.originalParamData.values,
+    // A year dragged or focused in the editor is the year the cards show
+    year => holdYear(year),
   );
 
   // Parameter tabs drive the (hidden) select the rest of the page reads
@@ -523,6 +665,7 @@ async function loadParameterData(paramType) {
       // The readout is this parameter's own, so it is worked out with it: left
       // for later, the one before stood beside the new parameter meanwhile.
       updateSensitivities();
+      updateResetButtons();
       return;
     }
 
@@ -545,6 +688,7 @@ async function loadParameterData(paramType) {
     console.error('Error loading parameter data:', error);
   } finally {
     hideLoading();
+    updateResetButtons();
   }
 }
 
@@ -606,6 +750,7 @@ async function updateIRRData() {
   } finally {
     hideLoading();
     hideCalculating();
+    updateResetButtons();
   }
 }
 
@@ -634,6 +779,7 @@ async function updateRequiredReturnData() {
     console.error('Error updating required return data:', error);
   } finally {
     hideLoading();
+    updateResetButtons();
   }
 }
 
@@ -651,6 +797,7 @@ let editAgain = false;
 let editTimer = null;
 
 function editorChanged(values, finished = false) {
+  updateResetButtons();
   const waiting = editTimer !== null;
   clearTimeout(editTimer);
   editTimer = null;
@@ -718,6 +865,7 @@ async function applyParameterChangesNow() {
     console.error('Error applying parameter changes:', error);
   } finally {
     hideLoading();
+    updateResetButtons();
   }
 }
 
@@ -800,6 +948,7 @@ async function handleResetToDefaults() {
   } finally {
     hideLoading();
     hideCalculating();
+    updateResetButtons();
   }
 }
 

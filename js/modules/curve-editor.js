@@ -15,7 +15,7 @@
 
 import i18n from '../i18n.js';
 import { MONO } from './theme.js';
-import { readNumber, watchSize } from './utils.js';
+import { readNumber, watchSize, formatNumber } from './utils.js';
 
 // ECharts goes by the browser's name, and under Edge's it listens to pointer
 // events alone, of which it passes over every move of a finger or a pen: a
@@ -47,10 +47,13 @@ const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scal
 const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 26 : 16;
 
 export class CurveEditor {
-  constructor(container, onValueChange, getOriginal) {
+  // onYear, when given, hears of the year a drag or a focused field holds, and
+  // of null when the drag ends or the field is left.
+  constructor(container, onValueChange, getOriginal, onYear = null) {
     this.container = container;
     this.onValueChange = onValueChange;
     this.getOriginal = getOriginal;
+    this.onYear = onYear;
     this.years = [];
     this.values = [];
     this.paramType = '';
@@ -182,7 +185,11 @@ export class CurveEditor {
         axisLine: { show: false },
         axisLabel: {
           color: '#9a9a9a', fontFamily: MONO, fontSize: 10,
-          formatter: v => this.spec().unit === '€' ? Math.round(v).toLocaleString('nl-NL') : `${+v.toFixed(2)}%`,
+          // A rent or a price with its thousands grouped, a rate with the
+          // decimals it needs; both in the page's language.
+          formatter: v => (this.spec().unit === '€'
+            ? formatNumber(Math.round(v), 0, i18n.getCurrentLanguage(), { grouping: true })
+            : `${formatNumber(+v.toFixed(2), 0, i18n.getCurrentLanguage(), { maxDecimals: 2 })}%`),
         },
         splitLine: { lineStyle: { color: 'rgba(0, 0, 0, 0.05)' } },
       },
@@ -219,7 +226,7 @@ export class CurveEditor {
           type: 'line',
           z: 5,
           data: cur.map((v, i) => this.edited(i)
-            ? { value: v, symbol: 'circle', symbolSize: 9, itemStyle: { color: INK, borderColor: '#fff', borderWidth: 1.5 } }
+            ? { value: v, symbol: 'circle', symbolSize: 10, itemStyle: { color: INK, borderColor: '#fff', borderWidth: 2 } }
             : { value: v, symbol: 'circle', symbolSize: 7, itemStyle: { color: '#fff', borderColor: MUTED, borderWidth: 1.5 } }),
           showAllSymbol: true,
           lineStyle: { width: 1.5, color: LINE },
@@ -253,7 +260,7 @@ export class CurveEditor {
       const apply = () => {
         // The text as it was shown is no edit: a published value can have more
         // decimals than its field shows.
-        if (input.value === this.shown(i)) return;
+        if (input.value === this.shown(i, true) || input.value === this.shown(i)) return;
         const v = readNumber(input.value, i18n.getCurrentLanguage(), s.min * s.scale, s.max * s.scale);
         if (!Number.isFinite(v)) { this.updateInputs(true); return; }
         const next = this.clamp(v / s.scale);
@@ -270,28 +277,40 @@ export class CurveEditor {
         if (e.key === 'Escape') { e.preventDefault(); this.updateInputs(true); input.select(); }
       });
       input.addEventListener('change', apply);
-      input.addEventListener('focus', () => input.select());
+      // While it has the keyboard the field holds the plain number, without
+      // thousands separators; away from it, the number as the page writes it.
+      input.addEventListener('focus', () => {
+        input.value = this.shown(i, true);
+        input.select();
+        this.holdYear(year);
+      });
+      input.addEventListener('blur', () => {
+        this.holdYear(null);
+        this.updateInputs();
+      });
       return input;
     });
   }
 
   // A year's value as its field shows it: a published one in the parameter's
-  // own decimals, the reader's with every decimal it was given.
-  shown(i) {
+  // own decimals, the reader's with every decimal it was given. A rent or a
+  // price has its thousands grouped, except while it is being typed (plain).
+  shown(i, plain = false) {
     const s = this.spec();
-    const locale = i18n.getCurrentLanguage() === 'nl' ? 'nl-NL' : 'en-GB';
-    return (this.values[i] * s.scale).toLocaleString(locale, {
-      minimumFractionDigits: s.decimals,
-      maximumFractionDigits: this.edited(i) ? 10 : s.decimals,
-      useGrouping: false,
+    return formatNumber(this.values[i] * s.scale, s.decimals, i18n.getCurrentLanguage(), {
+      maxDecimals: this.edited(i) ? 10 : s.decimals,
+      grouping: !plain && s.unit === '€',
     });
   }
 
   updateInputs(force = false) {
     this.inputs.forEach((input, i) => {
-      input.classList.toggle('edited', this.edited(i));
-      if (!force && document.activeElement === input) return;
-      input.value = this.shown(i);
+      const edited = this.edited(i);
+      input.classList.toggle('edited', edited);
+      input.parentElement.classList.toggle('edited', edited);
+      const focused = document.activeElement === input;
+      if (!force && focused) return;
+      input.value = this.shown(i, focused);
       // Six characters fill the field; a longer number is set smaller
       const { length } = input.value;
       input.style.fontSize = length > 6 ? `${Math.max(7, 66 / length)}px` : '';
@@ -346,6 +365,10 @@ export class CurveEditor {
     this.values[i] = +this.clamp(Math.round(v / round) * round).toFixed(6);
   }
 
+  holdYear(year) {
+    if (this.onYear) this.onYear(year);
+  }
+
   // finished: false for one more move of a drag still going on, true for an
   // edit that is finished (a typed value, a point put back), 'drag' for the
   // end of a drag, whose last move may be in force already.
@@ -369,6 +392,7 @@ export class CurveEditor {
       const by = e.event || {};
       this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY],
         byMouse: !(by.zrByTouch || by.touches) };
+      this.holdYear(this.years[i]);
     });
 
     const move = (x, y) => {
@@ -390,6 +414,7 @@ export class CurveEditor {
         this.set(i, v);
       }
       this.drag.last = i;
+      this.holdYear(this.years[i]);
       this.draw();
       this.changed();
     };
@@ -399,6 +424,7 @@ export class CurveEditor {
       const { last, moved } = this.drag;
       this.drag = null;
       this.frozenRange = null;
+      this.holdYear(null);
       this.draw();
       if (moved) this.changed('drag');
       if (this.inputs[last]) this.inputs[last].classList.add('flash');

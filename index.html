@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="css/header.css">
     <link rel="stylesheet" href="css/curve-editor.css">
     <link rel="stylesheet" href="css/demo.css">
+    <link rel="stylesheet" href="css/cards.css">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,13 +26,13 @@
     <!-- Header: page tabs, and the utilities (demo mode, language) small on the right -->
     <header class="hv-header">
         <nav class="hv-tabs" aria-label="Pages">
-            <button class="tab-button active" data-tab="main-analysis" data-i18n="Main analysis">Historie</button>
+            <button class="tab-button active" data-tab="main-analysis" data-i18n="Main analysis">Monitor</button>
             <button class="tab-button" data-tab="data-sources" data-i18n="Data">Data</button>
         </nav>
         <div class="hv-utils">
             <!-- Demo mode: hints beside what can be dragged, typed or clicked
                  (js/modules/demo.js); on until switched off -->
-            <button type="button" class="hv-util hv-demo" id="demo-toggle" aria-pressed="true"><span class="hv-demo-switch" aria-hidden="true"></span><span class="hv-demo-label" data-i18n="Demo mode">Uitleg</span></button>
+            <button type="button" class="hv-util hv-demo" id="demo-toggle" aria-pressed="true"><span class="hv-demo-switch" aria-hidden="true"></span><span class="hv-demo-label">Uitleg: Aan</span></button>
             <span class="hv-lang">
                 <button class="lang-btn active" data-lang="nl">NL</button>
                 <button class="lang-btn" data-lang="en">EN</button>
@@ -39,32 +40,70 @@
         </div>
     </header>
 
-    <!-- What the analysis tabs show: the investor type, its taxes and the DCF
-         settings. Hidden on the Data tab. -->
-    <section class="hv-lens" id="analysis-bar">
-        <div class="hv-lens-row">
-            <div class="hv-types" role="group" aria-label="Investor type">
-                <button class="investor-preset-btn active" data-preset="average" data-i18n="Average">Gemiddeld</button>
-                <button class="investor-preset-btn" data-preset="institutional" data-i18n="Institutional">Institutioneel</button>
-                <button class="investor-preset-btn" data-preset="private" data-i18n="Private">Particulier</button>
-                <button class="investor-preset-btn" data-preset="foreign" data-i18n="Corporate">Bedrijfsmatig</button>
-            </div>
-            <div class="hv-lens-actions">
-                <div class="hv-dcf-pair" role="group" aria-label="DCF">
-                    <button class="hv-action" id="customize-dcf-btn" data-i18n="Quick DCF adjustment">DCF snel aanpassen</button>
-                </div>
-            </div>
-        </div>
-        <!-- Settings of the active investor type: a toggle row with a summary,
-             collapsed until opened. Rendered by js/modules/investor-panel.js. -->
-        <section id="nc-panel" class="nc-panel" hidden></section>
-        <!-- Taxes in force for the active investor type; Box 3 at the LTV set -->
-        <div id="investor-regime-readout" class="investor-regime-readout" data-i18n="No investor type selected">Geen beleggerstype geselecteerd</div>
-    </section>
-
+    <!-- The page's title and what it compares -->
+    <div class="hv-title">
+        <h1 class="hv-title-main" data-i18n="Page title">Monitor Investeringsklimaat Middenhuur</h1>
+        <p class="hv-subtitle" data-i18n="Page subtitle">De monitor vergelijkt jaarlijks het verwachte rendement op een investering in middenhuurwoningen met het rendement dat investeerders vereisen. Is het verwachte rendement hoger, dan is het investeringsklimaat gemiddeld gezien gunstig.</p>
+    </div>
 
     <!-- Tab Content -->
     <div class="tab-content" id="main-analysis" style="display: block;">
+
+    <!-- The main block: the investor type and its settings, the four cards for
+         one year (js/modules/cards.js), the chart and its notes -->
+    <div class="hv-main">
+        <!-- What the analysis tabs show: the investor type, its taxes and the DCF
+             settings. Hidden on the Data tab. -->
+        <section class="hv-lens" id="analysis-bar">
+            <div class="hv-lens-row">
+                <div class="hv-types" role="group" aria-label="Investor type">
+                    <button class="investor-preset-btn active" data-preset="average" data-i18n="Average">Gemiddeld</button>
+                    <button class="investor-preset-btn" data-preset="institutional" data-i18n="Institutional">Institutioneel</button>
+                    <button class="investor-preset-btn" data-preset="private" data-i18n="Private">Particulier</button>
+                    <button class="investor-preset-btn" data-preset="foreign" data-i18n="Corporate">Bedrijfsmatig</button>
+                </div>
+                <a href="#data-sources" class="hv-compare" id="compare-types" data-i18n="Compare investor types">Vergelijk beleggerstypen (Data) →</a>
+                <div class="hv-lens-actions">
+                    <div class="hv-dcf-pair" role="group" aria-label="DCF">
+                        <button class="hv-action" id="customize-dcf-btn" data-i18n="Quick DCF adjustment">DCF snel aanpassen</button>
+                    </div>
+                </div>
+            </div>
+            <!-- Settings of the active investor type: a toggle row with a summary,
+                 collapsed until opened. Rendered by js/modules/investor-panel.js. -->
+            <section id="nc-panel" class="nc-panel" hidden></section>
+            <!-- Taxes in force for the active investor type; Box 3 at the LTV set -->
+            <div id="investor-regime-readout" class="investor-regime-readout" data-i18n="No investor type selected">Geen beleggerstype geselecteerd</div>
+        </section>
+
+        <!-- Drawn by js/modules/cards.js -->
+        <section class="hv-cards" id="hv-cards" aria-live="polite"></section>
+
+        <!-- IRR & CAPM Norm Chart -->
+        <div class="chart-container">
+            <div class="chart-head">
+                <h4 style="margin: 0;" data-i18n="IRR Analysis">IRR analyse</h4>
+                <!-- In the box view: the shown year's box in figures (js/modules/cards.js) -->
+                <span class="box-readout" id="box-readout" hidden></span>
+                <div class="chart-type-toggle">
+                    <button class="toggle-btn active" data-chart-type="line" id="line-chart-btn" data-i18n="Line Chart">
+                        Lijngrafiek
+                    </button>
+                    <button class="toggle-btn" data-chart-type="boxplot" id="boxplot-btn" data-i18n="Box Plot">
+                        Boxplot
+                    </button>
+                </div>
+            </div>
+            <!-- ECharts renders into a div, not a canvas -->
+            <div id="returnChart"></div>
+        </div>
+        <!-- What the dots or the boxes are, and on the average's tab what the
+             average is -->
+        <div class="chart-notes">
+            <p class="chart-note" id="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>
+            <p class="chart-note" id="average-note" data-i18n="Average note">* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.</p>
+        </div>
+    </div>
 
     <!-- Per-year values of one parameter, edited on a line chart
          (js/modules/curve-editor.js). The tabs set the hidden select,
@@ -86,37 +125,15 @@
                 <option value="transfer_tax">transfer_tax</option>
             </select>
             <div class="tv-actions">
-                <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter">Reset Deze Parameter</button>
-                <button id="reset-defaults" class="tv-btn" data-i18n="Reset to Default">Standaard Herstellen</button>
+                <button id="reset-slider-param" class="tv-btn" data-i18n="Reset This Parameter" disabled>Deze parameter herstellen</button>
+                <button id="reset-defaults" class="tv-btn" data-i18n="Reset to Default" disabled>Standaard herstellen</button>
             </div>
         </div>
         <div class="tv-sub">
-            <span class="tvp-sensitivity"><span data-i18n="Sensitivity:">Gevoeligheid:</span> <span id="tvp-sensitivity-value">+0.00</span><span>%</span> <span data-i18n="Return">Rendement</span> <span data-i18n="for 1% increase">voor 1% stijging</span></span>
+            <span class="tvp-sensitivity" id="tvp-sensitivity-value"></span>
         </div>
         <div id="vertical-sliders-container"></div>
     </div>
-
-    <!-- IRR & CAPM Norm Chart -->
-    <div class="chart-container">
-        <div class="chart-head">
-            <h4 style="margin: 0;" data-i18n="IRR Analysis">IRR analyse</h4>
-            <div class="chart-type-toggle">
-                <button class="toggle-btn active" data-chart-type="line" id="line-chart-btn" data-i18n="Line Chart">
-                    Lijngrafiek
-                </button>
-                <button class="toggle-btn" data-chart-type="boxplot" id="boxplot-btn" data-i18n="Box Plot">
-                    Boxplot
-                </button>
-            </div>
-        </div>
-        <!-- ECharts renders into a div, not a canvas -->
-        <div id="returnChart"></div>
-    </div>
-    <p class="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>
-    <!-- What this page is and is not, and where the code is: the small grey
-         text at the foot of the tab -->
-    <p class="hv-source"><span data-i18n="Disclaimer">Interactief analyse-instrument: schattingen op basis van openbare data en een model. Geen beleggingsadvies, en geen beleidsadvies of beleidsvoorkeur.</span><br>
-       <span data-i18n="Open source">Open source</span> · <span data-i18n="Source code on">Broncode op</span> <a href="https://github.com/Investeringsklimaat/Monitor-Investeringsklimaat-Middenhuur" target="_blank" rel="noopener">GitHub</a></p>
 
     </div> <!-- End of main-analysis tab -->
 
@@ -124,6 +141,14 @@
     <div class="tab-content" id="data-sources" style="display: none;">
         <div id="data-page" class="data-page"></div>
     </div>
+
+    <!-- One footer under both tabs: what this page is and is not, whose work it
+         is, where the data comes from, and where the code is -->
+    <footer class="hv-footer">
+        <p><span data-i18n="Disclaimer">Interactief analyse-instrument: schattingen op basis van openbare data en een model. Geen beleggingsadvies, en geen beleidsadvies of beleidsvoorkeur.</span><br>
+           <span data-i18n="credits">© 2026 prof. dr. Dirk Brounen, dr. Xudong Sun (Universiteit Maastricht) en prof. dr. Arno van der Vlist (Rijksuniversiteit Groningen/Amsterdam School of Real Estate) · Data: CBS, DNB, ECB, CPB, Belastingdienst</span> ·
+           <span data-i18n="Source code (open source)">Broncode (open source)</span>: <a href="https://github.com/Investeringsklimaat/Monitor-Investeringsklimaat-Middenhuur" target="_blank" rel="noopener">GitHub</a></p>
+    </footer>
 
     <!-- DCF Customization Modal: while it is open the keyboard stays in it
          (js/modules/dcf-modal.js) -->
@@ -137,7 +162,7 @@
                 <div class="modal-control-group dcf-per-type">
                     <label for="modal-ltv-slider"><span data-i18n="LTV">LTV</span>: <span class="modal-value-container"><input type="text" id="modal-ltv-value" class="modal-value-input" value="40"><span class="modal-value-unit">%</span></span></label>
                     <input type="range" min="0" max="90" value="40" class="slider" id="modal-ltv-slider">
-                    <div class="sensitivity-info"><span id="modal-ltv-sensitivity">+0.00</span><span>%</span> <span data-i18n="for 1% increase">voor 1% stijging</span></div>
+                    <div class="sensitivity-info" id="modal-ltv-sensitivity"></div>
                 </div>
 
                 <div class="modal-control-group dcf-per-type">
@@ -149,13 +174,13 @@
                 <div class="modal-control-group">
                     <label for="modal-opcost-slider"><span data-i18n="Op Cost">Op Kosten</span>: <span class="modal-value-container"><input type="text" id="modal-opcost-value" class="modal-value-input" value="23"><span class="modal-value-unit">%</span></span></label>
                     <input type="range" min="10" max="50" value="23" class="slider" id="modal-opcost-slider">
-                    <div class="sensitivity-info"><span id="modal-opcost-sensitivity">+0.00</span><span>%</span> <span data-i18n="for 1% increase">voor 1% stijging</span></div>
+                    <div class="sensitivity-info" id="modal-opcost-sensitivity"></div>
                 </div>
 
                 <div class="modal-control-group dcf-per-type">
-                    <label for="modal-period-slider"><span data-i18n="Period">Periode</span>: <span class="modal-value-container"><input type="text" id="modal-period-value" class="modal-value-input" value="15"><span class="modal-value-unit">yrs</span></span></label>
+                    <label for="modal-period-slider"><span data-i18n="Period">Periode</span>: <span class="modal-value-container"><input type="text" id="modal-period-value" class="modal-value-input" value="15"><span class="modal-value-unit" data-i18n="yrs">jaar</span></span></label>
                     <input type="range" min="5" max="30" value="15" class="slider" id="modal-period-slider">
-                    <div class="sensitivity-info"><span id="modal-period-sensitivity">+0.00</span><span>%</span> <span data-i18n="for +1 year">voor +1 jaar</span></div>
+                    <div class="sensitivity-info" id="modal-period-sensitivity"></div>
                 </div>
 
                 <div class="modal-control-group">
@@ -175,7 +200,8 @@
                         <input type="checkbox" id="use-cpb-exit-checkbox" checked style="width: 16px; height: 16px; margin: 0 8px 0 0; cursor: pointer; flex-shrink: 0;">
                         <span style="flex: 1;" data-i18n="Use CPB-based Growth">Gebruik CPB-gebaseerde Groei</span>
                     </label>
-                    <div class="sensitivity-info" data-i18n="If checked: Rent &amp; Exit use CPB inflation; If unchecked: Use historical Rent Growth &amp; Property Price Growth">Indien aangevinkt: Huur &amp; Exit gebruiken CPB inflatie; Indien niet aangevinkt: Gebruik historische Huurgroei &amp; Woningprijsgroei</div>
+                    <!-- What is used, with the switch on or off (js/modules/dcf-modal.js) -->
+                    <div class="sensitivity-info" id="use-cpb-exit-note" data-i18n="CPB growth on">Aan: huur en exitwaarde volgen de inflatie (CPB).</div>
                 </div>
 
                 <h3 data-i18n="CAPM Norm Parameters">CAPM Norm</h3>
@@ -194,15 +220,16 @@
                         <input type="checkbox" id="rf-follows-mortgage-checkbox" checked style="width: 16px; height: 16px; margin: 0 8px 0 0; cursor: pointer; flex-shrink: 0;">
                         <span style="flex: 1;" data-i18n="Risk-free rate follows the mortgage rate">Risicovrije rente volgt de hypotheekrente</span>
                     </label>
+                    <div class="sensitivity-info" id="rf-follows-note" data-i18n="Rf follows on">Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.</div>
                 </div>
             </div>
 
             <div class="modal-footer">
                 <!-- The panel's own settings back to what this investor type starts
                      on; the per-year edits and everything else are left alone. -->
-                <button class="modal-button cancel" id="reset-dcf" data-i18n="Reset to default">Standaard herstellen</button>
-                <button class="modal-button apply" id="apply-dcf-changes" data-i18n="Apply Changes">Wijzigingen Toepassen</button>
+                <button class="modal-button cancel modal-restore" id="reset-dcf" data-i18n="Reset to default">Standaard herstellen</button>
                 <button class="modal-button cancel" id="cancel-dcf-changes" data-i18n="Close">Sluiten</button>
+                <button class="modal-button apply" id="apply-dcf-changes" data-i18n="Apply Changes">Wijzigingen toepassen</button>
             </div>
         </div>
     </div>

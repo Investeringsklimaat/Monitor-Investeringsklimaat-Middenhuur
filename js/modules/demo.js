@@ -26,6 +26,7 @@ const GAP = 12;
 // The first selector that matches, walking out from the pointer, wins, so an
 // element inside another one with a hint says its own.
 export const HINTS = [
+  { id: 'pageTitle', selector: ".hv-title-main" },
   { id: 'typeButton', selector: ".hv-types .investor-preset-btn" },
   { id: 'panelNumber', selector: "#nc-panel .nc-num, #nc-panel .nc-edit" },
   { id: 'modalSlider', selector: "#modal-ltv-slider, #modal-mortgage-spread-slider, #modal-opcost-slider, #modal-period-slider, #modal-rent-spread-slider, #modal-longterm-inflation-slider" },
@@ -138,15 +139,31 @@ function place() {
     const row = active.id === 'curveNumber';
     const rowBox = row && active.target.closest('.curve-editor-values');
     const under = rowBox ? rowBox.getBoundingClientRect().bottom : box.bottom;
-    if (!row && (rightRoom >= width || leftRoom >= width)) {
-      const onRight = rightRoom >= width && (rightRoom >= leftRoom || leftRoom < width);
+    // Beside the element only where the note covers no other control there:
+    // a type tab's note would lie over the next tab.
+    const besideClear = onRight => {
+      const x = onRight ? box.right + GAP : box.left - GAP - width;
+      const y = Math.min(window.innerHeight - height - 8, Math.max(8, anchorY - height / 2));
+      return !coversControl({ left: x, top: y, right: x + width, bottom: y + height }, active.target);
+    };
+    const rightOk = rightRoom >= width && besideClear(true);
+    const leftOk = leftRoom >= width && besideClear(false);
+    if (!row && (rightOk || leftOk)) {
+      const onRight = rightOk && (rightRoom >= leftRoom || !leftOk);
       left = onRight ? box.right + GAP : box.left - GAP - width;
       top = Math.min(window.innerHeight - height - 8, Math.max(8, anchorY - height / 2));
       from = { x: onRight ? left : left + width, y: Math.min(top + height - 6, Math.max(top + 6, anchorY)) };
       to = { x: onRight ? box.right : box.left, y: anchorY };
     } else {
-      const below = row || window.innerHeight - box.bottom >= height + GAP + 8 || box.top < height + GAP + 8;
       left = Math.min(viewWidth() - width - 8, Math.max(8, anchorX - width / 2));
+      const roomBelow = window.innerHeight - box.bottom >= height + GAP + 8;
+      const roomAbove = box.top >= height + GAP + 8;
+      // Below, unless only above has room, or below would cover a control and
+      // above would not.
+      const clear = y => !coversControl({ left, top: y, right: left + width, bottom: y + height },
+        active.target);
+      let below = row || roomBelow || !roomAbove;
+      if (!row && below && roomAbove && !clear(under + GAP) && clear(box.top - GAP - height)) below = false;
       top = below ? Math.min(window.innerHeight - height - 8, under + GAP)
         : Math.max(8, box.top - GAP - height);
       from = { x: Math.min(left + width - 6, Math.max(left + 6, anchorX)), y: below ? top : top + height };
@@ -202,6 +219,21 @@ function coveredAbove(target) {
     || (target.closest('#data-page') && !target.closest('.dp-nav')
       && document.querySelector('#data-page .dp-nav'));
   return sticky ? sticky.getBoundingClientRect().bottom : 0;
+}
+
+// Whether a box on the screen lies over a control other than the element the
+// note is about (or one inside it): a button, a field, a link or a tab, and
+// the year and the figures of the cards.
+const CONTROLS = 'button, input, select, textarea, a[href], [role="tab"], .hv-year-chip, .hv-card-value';
+function coversControl(rect, target) {
+  for (const control of document.querySelectorAll(CONTROLS)) {
+    if (target.contains(control) || control.contains(target)) continue;
+    if (control.closest('.demo-note, [hidden]')) continue;
+    const r = control.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (r.left < rect.right && r.right > rect.left && r.top < rect.bottom && r.bottom > rect.top) return true;
+  }
+  return false;
 }
 
 // Whether any of the element is in sight: on the screen, below a sticky
@@ -532,10 +564,13 @@ function onTap(event) {
 
 // ---------------------------------------------------------------------------
 
+// The switch says its state: "Uitleg: Aan" / "Explanations: On".
 function renderToggle() {
   const button = document.getElementById('demo-toggle');
   if (!button) return;
   button.setAttribute('aria-pressed', String(on));
+  const label = button.querySelector('.hv-demo-label');
+  if (label) label.textContent = i18n.t(on ? 'Demo on' : 'Demo off');
 }
 
 function setOn(value) {
@@ -608,6 +643,7 @@ export function initDemo() {
     window.visualViewport.addEventListener('scroll', placeStep);
   }
   document.addEventListener('languageChanged', () => {
+    renderToggle();
     if (active && note) { note.innerHTML = esc(textOf(active.id)); schedule(); }
     if (shield && stepId && note) { note.innerHTML = esc(textOf(stepId)); placeStep(); }
   });

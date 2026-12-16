@@ -187,15 +187,21 @@ export async function updateTaxRegimeReadout() {
   renderTaxRegimeReadout(data, ltv);
 }
 
-// What the average is, in place of a tax regime it does not have: its note.
-function renderAverageReadout() {
+// The average has no tax regime: the tax line is left out on its tab, and its
+// note stands under the chart instead.
+function showAverageNote(onAverage) {
   const readout = document.getElementById('investor-regime-readout');
-  if (!readout) return;
-  readout.textContent = i18n.t('Average note');
-  readout.classList.add('has-regime');
+  const note = document.getElementById('average-note');
+  if (readout) readout.hidden = onAverage;
+  if (note) note.hidden = !onAverage;
+}
+
+function renderAverageReadout() {
+  showAverageNote(true);
 }
 
 function renderTaxRegimeReadout(data, ltv) {
+  showAverageNote(false);
   const readout = document.getElementById('investor-regime-readout');
   if (!readout) return;
 
@@ -230,5 +236,6 @@ function renderTaxRegimeReadout(data, ltv) {
 function formatTaxRate(rate) {
   const pct = rate * 100;
   const rounded = Math.abs(pct - Math.round(pct)) < 0.005 ? pct.toFixed(0) : pct.toFixed(2).replace(/0+$/, '');
-  return `${rounded}%`;
+  // In the page's language: 1,77% in Dutch.
+  return `${i18n.getCurrentLanguage() === 'nl' ? rounded.replace('.', ',') : rounded}%`;
 }

@@ -1,0 +1,264 @@
+/* The page's title, the main block (investor type, four cards, chart, notes),
+   and the slim bar that stands in for the cards once they are scrolled away.
+   Same chrome as the rest: JetBrains Mono, square, #333. */
+
+/* ---------- title ---------- */
+.hv-title { margin: 18px 0 14px; }
+.hv-title-main {
+    margin: 0 0 6px;
+    text-align: left;
+    font-size: 22px;
+    line-height: 1.25;
+    font-weight: 700;
+    color: #1a1a1a;
+}
+.hv-subtitle {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #4a4a4a;
+    max-width: 980px;
+}
+
+/* ---------- the main block ---------- */
+.hv-main {
+    background: #fff;
+    border: 1.5px solid #333;
+    padding: 14px 16px 12px;
+    margin: 0 0 14px;
+}
+.hv-main .hv-lens {
+    margin: 0;
+    padding: 0 0 10px;
+    border: 0;
+    border-bottom: 1px solid #e0e0e0;
+}
+.hv-main .hv-lens .nc-panel { margin: 10px -16px 0; }
+.hv-main .hv-lens .investor-regime-readout[hidden] { display: none; }
+.hv-compare {
+    font-size: 12px;
+    color: #2a78d6;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+    margin-right: auto;
+}
+.hv-compare:hover { color: #1c5aa6; }
+
+/* The chart sits in the block: no card of its own */
+.hv-main .chart-container {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+}
+.hv-main .chart-container #returnChart { height: 520px; min-height: 520px; }
+.chart-head .box-readout {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    font-size: 11px;
+    color: #6b7280;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.chart-head .box-readout[hidden] { display: block; visibility: hidden; }
+
+.chart-notes {
+    display: flex;
+    gap: 6px 32px;
+    flex-wrap: wrap;
+    border-top: 1px solid #eee;
+    padding-top: 8px;
+    margin-top: 4px;
+}
+.chart-notes .chart-note { margin: 0; flex: 1 1 360px; }
+.chart-notes .chart-note[hidden] { display: none; }
+
+/* ---------- the four cards ---------- */
+.hv-cards { margin: 12px 0 10px; }
+.hv-cards-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 28px;
+    margin-bottom: 6px;
+}
+.hv-year {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+}
+.hv-year-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+}
+.hv-year-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 4.5ch;
+    padding: 2px 8px;
+    border: 1px solid #333;
+    background: #fff;
+    color: #1a1a1a;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+button.hv-year-chip { cursor: pointer; }
+.hv-year-chip.pinned { background: #333; color: #fff; }
+.hv-year-chip.pinned:hover { background: #000; }
+.hv-year-chip.muted { background: #fff; color: #555; border-color: #9a9a9a; font-weight: 500; }
+.hv-year-chip.muted:hover { background: #f0f0f0; }
+.hv-year-x { font-weight: 400; }
+.hv-cards-hint { font-size: 11px; color: #8a8a8a; }
+
+.hv-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+.hv-card {
+    box-sizing: border-box;
+    height: 136px;
+    padding: 10px 12px;
+    border: 1px solid #e0e0e0;
+    background: #fafafa;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+}
+.hv-card-label {
+    font-size: 11px;
+    line-height: 1.35;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #4a4a4a;
+}
+.hv-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin: 0 6px 1px 0;
+}
+.hv-dot-irr { background: #1d3f72; }
+.hv-dot-capm { background: #c4623a; }
+.hv-card-value {
+    margin: 4px 0 2px;
+    font-size: 26px;
+    line-height: 1.15;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.hv-irr { color: #1d3f72; }
+.hv-capm { color: #c4623a; }
+.hv-diff { color: #4b5563; }
+.hv-card-sub { font-size: 11px; line-height: 1.35; color: #6b7280; }
+.hv-card-delta { font-size: 11px; line-height: 1.35; color: #8a8a8a; min-height: 1.35em; }
+
+/* the fourth card: one row per type, one neutral bar style, from a zero line */
+.hv-type-rows { display: grid; gap: 3px; margin-top: 6px; }
+.hv-type-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 26% 7ch;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px 4px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #1a1a1a;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+.hv-type-row:hover { background: #f0f0f0; }
+.hv-type-row.active { background: #e6e6e6; font-weight: 700; }
+.hv-type-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hv-type-track { position: relative; height: 8px; }
+.hv-type-zero { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #9a9a9a; }
+.hv-type-bar { position: absolute; top: 0; bottom: 0; background: #6b7280; }
+.hv-type-row.active .hv-type-bar { background: #333; }
+.hv-type-value { text-align: right; }
+
+/* ---------- the slim bar ---------- */
+.hv-slimbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    gap: 6px 20px;
+    flex-wrap: wrap;
+    padding: 6px 20px;
+    background: #fff;
+    border-bottom: 2px solid #333;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.hv-slimbar[hidden] { display: none; }
+.hv-slimbar .hv-year-chip { font-size: 12px; padding: 1px 6px; }
+.hv-slim-item { display: inline-flex; gap: 6px; white-space: nowrap; }
+.hv-slim-label { color: #6b7280; }
+.hv-slim-value { font-weight: 700; }
+.hv-slim-irr .hv-slim-value { color: #1d3f72; }
+.hv-slim-capm .hv-slim-value { color: #c4623a; }
+.hv-slim-diff .hv-slim-value { color: #4b5563; }
+.hv-slim-type .hv-slim-value { font-weight: 500; }
+
+/* ---------- phone ---------- */
+/* narrower four-column cards: the CAPM line wraps to more lines */
+@media (max-width: 1000px) and (min-width: 701px) {
+    .hv-card { height: 166px; }
+}
+
+@media (max-width: 700px) {
+    .hv-title { margin: 12px 0 10px; }
+    .hv-title-main { font-size: 17px; }
+    .hv-subtitle { font-size: 11.5px; }
+    .hv-main { padding: 10px 10px 8px; }
+    .hv-main .hv-lens .nc-panel { margin: 8px -10px 0; }
+    .hv-compare { margin-right: 0; }
+    .hv-main .chart-container #returnChart { height: 380px; min-height: 380px; }
+    .chart-head .box-readout {
+        order: 3; flex-basis: 100%; text-align: left;
+        /* two lines held, so the whole readout shows and nothing shifts */
+        white-space: normal; line-height: 1.4; height: 2.8em;
+    }
+
+    .hv-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .hv-card { height: 144px; padding: 8px; }
+    .hv-card-label { font-size: 10px; text-transform: none; letter-spacing: 0; }
+    .hv-card-value { font-size: 19px; }
+    .hv-card-sub, .hv-card-delta { font-size: 10px; }
+    .hv-type-rows { gap: 2px; margin-top: 4px; }
+    .hv-type-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto 4px;
+        gap: 1px 4px;
+        padding: 1px 2px;
+        font-size: 10.5px;
+    }
+    .hv-type-track { grid-column: 1 / -1; grid-row: 2; height: 4px; }
+    .hv-type-value { grid-column: 2; grid-row: 1; }
+    .hv-cards-hint { font-size: 10px; }
+
+    .hv-slimbar { gap: 4px 12px; padding: 5px 10px; font-size: 11px; }
+    .hv-slim-type { display: none; }
+}

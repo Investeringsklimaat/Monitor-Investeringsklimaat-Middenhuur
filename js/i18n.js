@@ -3,13 +3,18 @@
 const translations = {
   en: {
     // Main UI
-    'Main analysis': 'Main analysis',
+    'Main analysis': 'Monitor',
     'Customize DCF': 'DCF',
     'DCF': 'DCF',
     'Full investment plan': 'Full investment plan',
     'Quick DCF adjustment': 'Quick DCF adjustment',
     'Open full investment plan': 'Full investment plan \u2192',
     'Average': 'Average',
+    // The page's title block, the main block and the box view's note
+    'Page title': 'Mid-Market Rental Investment Climate Monitor',
+    'Page subtitle': 'The monitor compares the expected return on an investment in Dutch mid-market rental housing with the return investors require, for every year since 2010. When the expected return is higher, the investment climate is favourable on average.',
+    'Compare investor types': 'Compare investor types (Data) \u2192',
+    'Box note': 'The boxes show the minimum, first quartile, median, third quartile and maximum of the illustrated returns; these are not actual data. The orange line is the CAPM Norm.',
     'Average note': '* Average of the institutional, private and corporate investor types; a weighted average will follow.',
     'Private': 'Private',
     'Institutional': 'Institutional',
@@ -47,15 +52,15 @@ const translations = {
     'Mortgage Spread': 'Mortgage Spread',
     'Use CPB-based Growth': 'Use CPB-based Growth',
     'Risk-free rate follows the mortgage rate': 'Risk-free rate follows the mortgage rate',
-    'Apply Changes': 'Apply Changes',
-    'Reset to Default': 'Reset to Default',
+    'Apply Changes': 'Apply changes',
+    'Reset to Default': 'Reset to default',
     'Close': 'Close',
     'IRR Analysis': 'IRR Analysis',
     'Cloud note': "The blue line is the Monitor's estimate from current data and the model; returns of individual investors vary around it. The dots illustrate this variation and are not actual data.",
     'Demo mode': 'Explanations',
     'Expected IRR Parameters': 'Expected IRR Parameters',
     'CAPM Norm Parameters': 'CAPM Norm Parameters',
-    'Reset This Parameter': 'Reset This Parameter',
+    'Reset This Parameter': 'Reset this parameter',
     'Customize DCF Parameters': 'DCF',
     // Chart legend / tooltip labels (kept English internally, displayed via i18n)
     'Expected IRR': 'Expected IRR',
@@ -65,10 +70,12 @@ const translations = {
     'Plan': 'Plan',
     'IRR Distribution': 'IRR Distribution',
     'Median': 'Median',
+    'IRR above CAPM norm': 'IRR above CAPM norm',
+    'IRR below CAPM norm': 'IRR below CAPM norm',
     // Page chrome
     'Property Investment Analysis': 'Property Investment Analysis',
-    'Line Chart': 'Line Chart',
-    'Box Plot': 'Box Plot',
+    'Line Chart': 'Line chart',
+    'Box Plot': 'Box plot',
     'Added to base mortgage rate': 'Added to base mortgage rate',
     // Tooltip / hint strings
     'Sensitivity:': 'Sensitivity:',
@@ -126,17 +133,30 @@ const translations = {
     'Source code (open source)': 'Source code (open source)',
     'Open source': 'Open source',
     'Source code on': 'Source code on',
-    'Reset to default': 'Reset to default'
+    'Reset to default': 'Reset to default',
+    // The switch for the hints in the header, with its state
+    'Demo on': 'Explanations: On',
+    'Demo off': 'Explanations: Off',
+    // What the two switches in the DCF panel use, on and off
+    'CPB growth on': 'On: rent and exit value follow inflation (CPB).',
+    'CPB growth off': 'Off: uses the average rent increase (CBS) and the price change of existing homes (CBS), 1 and 10 years, of the purchase year.',
+    'Rf follows on': 'On: the risk-free rate moves with a change to the mortgage rate.',
+    'Rf follows off': 'Off: uses the published risk-free rate (DNB).'
   },
   nl: {
     // Main UI
-    'Main analysis': 'Historie',
+    'Main analysis': 'Monitor',
     'Customize DCF': 'DCF',
     'DCF': 'DCF',
     'Full investment plan': 'Volledig investeringsplan',
     'Quick DCF adjustment': 'DCF snel aanpassen',
     'Open full investment plan': 'Volledig investeringsplan \u2192',
     'Average': 'Gemiddeld',
+    // The page's title block, the main block and the box view's note
+    'Page title': 'Monitor Investeringsklimaat Middenhuur',
+    'Page subtitle': 'De monitor vergelijkt jaarlijks het verwachte rendement op een investering in middenhuurwoningen met het rendement dat investeerders vereisen. Is het verwachte rendement hoger, dan is het investeringsklimaat gemiddeld gezien gunstig.',
+    'Compare investor types': 'Vergelijk beleggerstypen (Data) \u2192',
+    'Box note': 'De boxen tonen minimum, eerste kwartiel, mediaan, derde kwartiel en maximum van de geïllustreerde rendementen; dit zijn geen werkelijke data. De oranje lijn is de CAPM Norm.',
     'Average note': '* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.',
     'Private': 'Particulier',
     'Institutional': 'Institutioneel',
@@ -174,15 +194,15 @@ const translations = {
     'Mortgage Spread': 'Mortgage Spread',
     'Use CPB-based Growth': 'Gebruik CPB-gebaseerde Groei',
     'Risk-free rate follows the mortgage rate': 'Risicovrije rente volgt de hypotheekrente',
-    'Apply Changes': 'Wijzigingen Toepassen',
-    'Reset to Default': 'Standaard Herstellen',
+    'Apply Changes': 'Wijzigingen toepassen',
+    'Reset to Default': 'Standaard herstellen',
     'Close': 'Sluiten',
     'IRR Analysis': 'IRR analyse',
     'Cloud note': 'De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.',
     'Demo mode': 'Uitleg',
     'Expected IRR Parameters': 'Verwachte IRR Parameters',
     'CAPM Norm Parameters': 'CAPM Norm',
-    'Reset This Parameter': 'Reset Deze Parameter',
+    'Reset This Parameter': 'Deze parameter herstellen',
     'Customize DCF Parameters': 'DCF',
     // Chart legend / tooltip labels
     'Expected IRR': 'IRR verwachting',
@@ -192,6 +212,8 @@ const translations = {
     'Plan': 'Plan',
     'IRR Distribution': 'IRR Verdeling',
     'Median': 'Mediaan',
+    'IRR above CAPM norm': 'IRR boven CAPM norm',
+    'IRR below CAPM norm': 'IRR onder CAPM norm',
     // Page chrome
     'Property Investment Analysis': 'Vastgoedbeleggingen Analyse',
     'Line Chart': 'Lijngrafiek',
@@ -253,7 +275,13 @@ const translations = {
     'Source code (open source)': 'Broncode (open source)',
     'Open source': 'Open source',
     'Source code on': 'Broncode op',
-    'Reset to default': 'Standaard herstellen'
+    'Reset to default': 'Standaard herstellen',
+    'Demo on': 'Uitleg: Aan',
+    'Demo off': 'Uitleg: Uit',
+    'CPB growth on': 'Aan: huur en exitwaarde volgen de inflatie (CPB).',
+    'CPB growth off': 'Uit: gebruikt de gemiddelde huurverhoging (CBS) en de prijsontwikkeling bestaande koopwoningen (CBS), 1 en 10 jaar, van het aankoopjaar.',
+    'Rf follows on': 'Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.',
+    'Rf follows off': 'Uit: gebruikt de gepubliceerde risicovrije rente (DNB).'
   }
 };
 
@@ -384,24 +412,26 @@ export const DEMO_TEXT = {
   nl: {
     typeButton: 'Toont het rendement met de belastingen en huidige instellingen van elk type.',
     panelNumber: 'Klik op het getal of op bewerk om te typen. Enter of wegklikken past toe, Esc annuleert.',
-    modalSlider: 'Sleep om in te stellen. De grafiek volgt na Wijzigingen Toepassen.',
-    modalCapm: 'Sleep om in te stellen. De CAPM-norm volgt na Wijzigingen Toepassen.',
-    modalValue: 'Typ een waarde en druk op Enter. Wijzigingen Toepassen rekent opnieuw.',
+    modalSlider: 'Sleep om in te stellen. De grafiek volgt na Wijzigingen toepassen.',
+    modalCapm: 'Sleep om in te stellen. De CAPM-norm volgt na Wijzigingen toepassen.',
+    modalValue: 'Typ een waarde en druk op Enter. Wijzigingen toepassen rekent opnieuw.',
     curveDrag: 'Sleep een punt omhoog of omlaag, of zijwaarts over meerdere jaren. Dubbelklik zet een punt terug.',
     curveNumber: 'De waarde van dat jaar. Typ en druk op Enter; Tab gaat naar het volgende jaar.',
     resetAll: 'Zet de instellingen en de jaarwijzigingen terug; het gekozen type blijft.',
     demoToggle: 'Zet deze notities uit; de keuze blijft bewaard.',
+    pageTitle: 'Middenhuurwoningen zijn huurwoningen met een huurprijs tussen de sociale huur en de vrije sector.',
   },
   en: {
     typeButton: "Shows the return with each type's taxes and current settings.",
     panelNumber: 'Click the number or edit to type. Enter or clicking away applies, Esc cancels.',
-    modalSlider: 'Drag to set. The chart follows after Apply Changes.',
-    modalCapm: 'Drag to set. The CAPM norm follows after Apply Changes.',
-    modalValue: 'Type a value and press Enter. Apply Changes recalculates.',
+    modalSlider: 'Drag to set. The chart follows after Apply changes.',
+    modalCapm: 'Drag to set. The CAPM norm follows after Apply changes.',
+    modalValue: 'Type a value and press Enter. Apply changes recalculates.',
     curveDrag: 'Drag a point up or down, or sideways across several years. Double-click undoes a point.',
     curveNumber: "That year's value. Type and press Enter; Tab goes to the next year.",
     resetAll: 'Resets the settings and the yearly edits; the chosen type stays.',
     demoToggle: 'Turns these notes off; the choice is kept.',
+    pageTitle: 'Mid-market rental homes have rents between social housing and the free sector, where the starting rent has no cap.',
   },
 };
 
@@ -465,3 +495,76 @@ const i18n = new I18n();
 // Export for use in other modules
 export default i18n;
 
+
+// The four cards above the main chart and the slim bar that stands in for them
+// once they are scrolled away (js/modules/cards.js). Labels are the page's own:
+// "IRR verwachting" / "Expected IRR", "CAPM Norm".
+export const CARDS_TEXT = {
+  nl: {
+    year: 'Jaar',
+    hint: 'Wijs een jaar aan in de grafiek; klik om het vast te zetten.',
+    hintTouch: 'Tik op een jaar in de grafiek om het vast te zetten.',
+    unpin: 'Terug naar het laatste jaar',
+    irr: 'Verwacht rendement',
+    irrLine: 'IRR van een modelinvestering',
+    capm: 'Vereist rendement',
+    capmLine: 'CAPM norm: het minimale rendement dat investeerders vragen bij een gegeven risico',
+    diff: 'Verschil (IRR \u2212 CAPM)',
+    types: 'IRR per beleggerstype',
+    vsDefault: 't.o.v. standaard',
+    pp: '%-punt',
+    box: { min: 'min', med: 'mediaan', max: 'max' },
+    short: { irr: 'IRR', capm: 'CAPM', diff: 'Verschil' },
+    typeNames: { institutional: 'Institutioneel', private: 'Particulier', foreign: 'Bedrijfsmatig' },
+    typeShort: { institutional: 'Inst.', private: 'Part.', foreign: 'Bedr.' },
+    switchTo: name => `Toon ${name}`,
+  },
+  en: {
+    year: 'Year',
+    hint: 'Point at a year in the chart; click to pin it.',
+    hintTouch: 'Tap a year in the chart to pin it.',
+    unpin: 'Back to the latest year',
+    irr: 'Expected return',
+    irrLine: 'IRR of a model investment',
+    capm: 'Required return',
+    capmLine: 'CAPM norm: the minimum return investors ask for a given level of risk',
+    diff: 'Difference (IRR \u2212 CAPM)',
+    types: 'IRR by investor type',
+    vsDefault: 'vs default',
+    pp: 'pp',
+    box: { min: 'min', med: 'median', max: 'max' },
+    short: { irr: 'IRR', capm: 'CAPM', diff: 'Difference' },
+    typeNames: { institutional: 'Institutional', private: 'Private', foreign: 'Corporate' },
+    typeShort: { institutional: 'Inst.', private: 'Priv.', foreign: 'Corp.' },
+    switchTo: name => `Show ${name}`,
+  },
+};
+
+
+// The sensitivity readouts (js/modules/sensitivity.js): the move of the return
+// in percentage points, for one year, and the step it answers. `v` is the
+// value, already formatted.
+export const SENSITIVITY_TEXT = {
+  nl: {
+    pp: '%-punt',
+    mortgage_rate: (year, v) => `Gevoeligheid IRR ${year}: ${v} bij +1,00 %-punt hypotheekrente`,
+    cpb_inflation: (year, v) => `Gevoeligheid IRR ${year}: ${v} bij +1,00 %-punt inflatie`,
+    transfer_tax: (year, v) => `Gevoeligheid IRR ${year}: ${v} bij +1,00 %-punt overdrachtsbelasting`,
+    monthly_rent: (year, v) => `Gevoeligheid IRR ${year}: ${v} bij +1% maandhuur`,
+    property_price: (year, v) => `Gevoeligheid IRR ${year}: ${v} bij +1% transactieprijs`,
+    ltv: (year, v) => `IRR ${year}: ${v} bij +1 %-punt LTV`,
+    opCost: (year, v) => `IRR ${year}: ${v} bij +1 %-punt exploitatiekosten`,
+    period: (year, v) => `IRR ${year}: ${v} bij +1 jaar houdperiode`,
+  },
+  en: {
+    pp: 'pp',
+    mortgage_rate: (year, v) => `IRR sensitivity ${year}: ${v} for +1.00 pp mortgage rate`,
+    cpb_inflation: (year, v) => `IRR sensitivity ${year}: ${v} for +1.00 pp inflation`,
+    transfer_tax: (year, v) => `IRR sensitivity ${year}: ${v} for +1.00 pp transfer tax`,
+    monthly_rent: (year, v) => `IRR sensitivity ${year}: ${v} for +1% monthly rent`,
+    property_price: (year, v) => `IRR sensitivity ${year}: ${v} for +1% property price`,
+    ltv: (year, v) => `IRR ${year}: ${v} for +1 pp LTV`,
+    opCost: (year, v) => `IRR ${year}: ${v} for +1 pp operating costs`,
+    period: (year, v) => `IRR ${year}: ${v} for +1 year holding period`,
+  },
+};

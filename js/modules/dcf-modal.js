@@ -13,6 +13,7 @@
 // The page hands over what it shares with initDcfModal().
 
 import { hintUp } from './demo.js';
+import i18n from '../i18n.js';
 
 let elements = null;
 let controls = null;
@@ -68,6 +69,7 @@ function openPanel(event) {
   if (isOpen()) return;
   openingClicks = event.detail;
   lastControl = null;
+  showSwitchNotes();
   elements.dcfModal.style.display = 'block';
   elements.dcfModal.classList.add('opening');
   clearTimeout(opening);
@@ -174,11 +176,32 @@ function discardDcfDraft() {
   if (elements.rfFollowsMortgage) {
     elements.rfFollowsMortgage.checked = stateManager.rfFollowsMortgage !== false;
   }
+  showSwitchNotes();
+}
+
+// Under each of the two switches, what is used with it as it stands: with one
+// off, the series or the value taken instead. The key is kept on the element,
+// so a language switch keeps the right one.
+function showSwitchNotes() {
+  const note = (id, box, on, off) => {
+    const element = document.getElementById(id);
+    if (!element || !box) return;
+    const key = box.checked ? on : off;
+    element.setAttribute('data-i18n', key);
+    element.textContent = i18n.t(key);
+  };
+  note('use-cpb-exit-note', elements.useCpbExitCheckbox, 'CPB growth on', 'CPB growth off');
+  note('rf-follows-note', elements.rfFollowsMortgage, 'Rf follows on', 'Rf follows off');
 }
 
 // Initialize modal functionality
 export function initializeModal() {
   if (!elements.dcfModal || !elements.customizeDcfBtn) return;
+
+  [elements.useCpbExitCheckbox, elements.rfFollowsMortgage].forEach(box => {
+    if (box) box.addEventListener('change', showSwitchNotes);
+  });
+  showSwitchNotes();
 
   // Open modal
   elements.customizeDcfBtn.addEventListener('click', openPanel);
@@ -200,6 +223,7 @@ export function initializeModal() {
   if (elements.resetDcf) {
     elements.resetDcf.addEventListener('click', async () => {
       await resetDcf();
+      showSwitchNotes();
     });
   }
 

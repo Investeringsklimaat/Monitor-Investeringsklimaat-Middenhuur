@@ -16,8 +16,8 @@
 /* a note beside the page, the way a comment sits beside a document */
 .demo-note {
     position: fixed; z-index: 1001; pointer-events: none; box-sizing: border-box;
-    /* see-through, so what lies under a note still shows */
-    background: rgba(255, 255, 255, .8); border: 1px solid #c7cbd1; border-left: 3px solid #4263eb;
+    /* solid, so the note reads cleanly over whatever lies under it */
+    background: #fff; border: 1px solid #c7cbd1; border-left: 3px solid #4263eb;
     padding: 7px 9px; font-size: 11.5px; line-height: 1.45; color: #1a1a1a;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
 }
@@ -42,9 +42,10 @@
 }
 .demo-ring { position: fixed; border: 2px solid #4263eb; pointer-events: none; }
 
-/* on a phone or a tablet the header row has no room for the word: the switch
-   alone, still named for a screen reader */
-@media (max-width: 1000px), (hover: none) {
+/* on a tablet the header row has no room for the word: the switch alone, still
+   named for a screen reader. A phone gives the switch a row of its own, so the
+   word, which says the state, stays. */
+@media (min-width: 701px) and (max-width: 1000px), (min-width: 701px) and (hover: none) {
     .hv-demo-label {
         position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
         white-space: nowrap;

@@ -5,6 +5,13 @@
 // the reader has moved the slider, or typed its number, without applying it
 // yet: the draft, which is all that moving and typing change. commit() puts the
 // draft in force; revert() puts the slider back on the value in force.
+//
+// The number is written the way the page's language writes one: a comma before
+// the decimals in Dutch.
+
+import i18n from '../i18n.js';
+import { formatNumber } from './utils.js';
+
 export class ParameterSlider {
   constructor(element, valueDisplay, unit, initialValue, onChange, options = {}) {
     this.element = element;
@@ -19,6 +26,9 @@ export class ParameterSlider {
 
     // Set initial value
     this.setValue(initialValue);
+
+    // Another language writes the number again, in its own way.
+    document.addEventListener('languageChanged', () => this.updateDisplay(this.getDraft(), true));
 
     // Moving the slider drafts a value; nothing is in force until commit().
     this.element.addEventListener('input', () => {
@@ -65,10 +75,10 @@ export class ParameterSlider {
     this.setDraft(this.value);
   }
 
-updateDisplay(value) {
+updateDisplay(value, quiet = false) {
   if (this.valueDisplay) {
-    // Format the display value with proper decimals
-    const formattedValue = value.toFixed(this.options.decimals);
+    // Format the display value with proper decimals, in the page's language
+    const formattedValue = formatNumber(value, this.options.decimals, i18n.getCurrentLanguage());
 
     // Check if valueDisplay is an input element or a span/text element
     if (this.valueDisplay.tagName === 'INPUT') {
@@ -79,6 +89,7 @@ updateDisplay(value) {
       this.valueDisplay.textContent = formattedValue + this.unit;
     }
 
+    if (quiet) return;
     this.valueDisplay.classList.add('value-changed');
 
     setTimeout(() => {
