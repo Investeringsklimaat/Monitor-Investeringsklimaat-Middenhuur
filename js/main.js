@@ -461,7 +461,9 @@ function initializeControls() {
   controls.verticalSliders = new CurveEditor(
     elements.verticalSlidersContainer,
     editorChanged,
-    () => stateManager.originalParamData.values,
+    // The published values; none while a reset has cleared them and the data
+    // is being read again
+    () => (stateManager.originalParamData ? stateManager.originalParamData.values : null),
     // A year the pointer is on, dragged or focused in the editor is the year
     // the cards show, marked in the chart too
     year => {

@@ -84,7 +84,7 @@ export class CurveEditor {
 
   original() {
     const values = this.getOriginal ? this.getOriginal() : null;
-    return values && values.length === this.values.length ? values : [...this.values];
+    return Array.isArray(values) && values.length === this.values.length ? values : [...this.values];
   }
 
   setData(years, values, paramType) {
