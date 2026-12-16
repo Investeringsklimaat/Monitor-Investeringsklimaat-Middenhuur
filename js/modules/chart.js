@@ -362,7 +362,7 @@ export function normStanding(yearList, irr, capm, index) {
 function periodSeries() {
   const width = chart ? chart.getWidth() : 0;
   const grid = buildGridRight();
-  const band = years.length ? Math.max(0, width - GRID_LEFT - grid) / years.length : 0;
+  const band = years.length ? Math.max(0, width - plotLeft - grid) / years.length : 0;
   const data = periodsOf(irrValues, capmValues).map(p => {
     const text = i18n.t(PERIOD_LABEL[p.kind]);
     // About 6.1 px a character at 10 px mono, and a little air either side.
@@ -394,19 +394,116 @@ function periodSeries() {
 }
 
 const buildGridRight = () => (view === 'boxplot' ? 58 : 62);
-const GRID_LEFT = 44;
 // Room under the plot for the year labels, and no more: the curve editor's
 // years follow right under them.
 const GRID_BOTTOM = 24;
 
-// The note on what the dots or the boxes are stands over the plot, under the
-// legend (css/cards.css places it); the plot starts under the note.
+// The left: the widest of the axis's figures starts at the chart's left edge,
+// which is the left edge of the cards above it, and the plot starts after it.
+// Never nearer the edge than PLOT_LEFT_MIN: the curve editor puts its plot
+// under this one, and its own figures need that room left of it.
+const PLOT_LEFT_MIN = 36;
+const Y_LABEL_GAP = 8;
+const Y_LABEL_SIZE = 11;
+const yLabel = v => `${formatNumber(v, 0, i18n.getCurrentLanguage(), { maxDecimals: 2 })}%`;
+let measureCtx = null;
+function textWidth(text) {
+  if (measureCtx === null) {
+    try { measureCtx = document.createElement('canvas').getContext('2d') || false; } catch (e) { measureCtx = false; }
+  }
+  // Without a canvas to measure in: a monospace figure is 0.6 of its size
+  if (!measureCtx) return text.length * Y_LABEL_SIZE * 0.6;
+  measureCtx.font = `${Y_LABEL_SIZE}px ${MONO}`;
+  return measureCtx.measureText(text).width;
+}
+// Where the plot starts, and the gap the figures keep from it, for the axis
+// from min to max in steps of 2.
+let plotLeft = PLOT_LEFT_MIN;
+function yAxisLeft(min, max) {
+  let widest = 0;
+  for (let v = min; v <= max + 1e-9; v += 2) widest = Math.max(widest, textWidth(yLabel(v)));
+  widest = Math.ceil(widest);
+  const left = Math.max(PLOT_LEFT_MIN, widest + Y_LABEL_GAP);
+  return { left, margin: left - widest };
+}
+
+// Over the chart's top lies the title row (css/cards.css). The legend is drawn
+// into that row, centred over the chart as it has always been, where it clears
+// what is in the row; where it does not, it goes under the row. The note on
+// what the dots or the boxes are comes next, and the plot starts under it.
 const noteEl = () => document.getElementById('chart-note');
+const headEl = () => document.querySelector('.chart-container .chart-head');
+const ROW_H = 24;
+const LEGEND_CLEAR = 16;
+const LEGEND_PAD = 5;
+let legendInRow = true;
+let legendTop = 1;
+let contentTop = ROW_H + 2;
 function gridTop() {
   const note = noteEl();
   const h = note && note.offsetParent ? note.offsetHeight : 0;
-  return h ? 22 + h + 8 : 34;
+  return contentTop + (h ? h + 12 : 8);
 }
+
+// The legend's items as drawn, in the chart's pixels, without its padding.
+function legendRect() {
+  try {
+    const model = chart.getModel().getComponent('legend');
+    const legendView = model && chart.getViewOfComponentModel(model);
+    if (!legendView) return null;
+    const g = legendView.group;
+    const r = g.getBoundingRect();
+    if (!r || !r.width) return null;
+    return { left: g.x + r.x + LEGEND_PAD, right: g.x + r.x + r.width - LEGEND_PAD,
+      height: r.height - 2 * LEGEND_PAD };
+  } catch (e) {
+    return null;
+  }
+}
+
+// Where the legend, the note and the plot stand, worked out again after every
+// drawing and every change of size. lift false: only a move down is taken, so
+// a readout that grows and shrinks while years are hovered does not make the
+// legend jump up and down; the next drawing, resize or switch decides afresh.
+function placeTop({ lift = true } = {}) {
+  if (!chart) return;
+  const head = headEl();
+  const dom = typeof chart.getDom === 'function' ? chart.getDom() : null;
+  const box = dom && dom.getBoundingClientRect ? dom.getBoundingClientRect() : null;
+  if (!box || !box.width) return;
+  let headH = ROW_H;
+  let leftEnd = 0;
+  let rightStart = box.width;
+  if (head && head.offsetParent) {
+    const hb = head.getBoundingClientRect();
+    headH = Math.max(ROW_H, hb.height);
+    for (const el of head.children) {
+      if (el.hidden || !el.getClientRects().length) continue;
+      const r = el.getBoundingClientRect();
+      // Only what stands in the first row; on a phone the readout has a row of its own
+      if (!r.width || r.top - hb.top > ROW_H / 2) continue;
+      if (el.classList.contains('box-readout')) rightStart = Math.min(rightStart, r.left - box.left);
+      else leftEnd = Math.max(leftEnd, r.right - box.left);
+    }
+  }
+  const rect = legendRect();
+  const fits = !rect || (rect.height <= ROW_H - 4
+    && rect.left >= leftEnd + LEGEND_CLEAR && rect.right <= rightStart - LEGEND_CLEAR);
+  const inRow = fits && (lift || legendInRow);
+  const legendH = rect ? rect.height : 12;
+  // The legend's top is that of its padding
+  const nextLegendTop = (inRow ? Math.round((ROW_H - legendH) / 2) : Math.round(headH + 4)) - LEGEND_PAD;
+  const nextContentTop = inRow ? Math.round(headH + 2) : Math.round(headH + 4 + legendH + 6);
+  const note = noteEl();
+  if (note) note.style.top = `${nextContentTop}px`;
+  if (inRow === legendInRow && nextLegendTop === legendTop && nextContentTop === contentTop) return;
+  legendInRow = inRow;
+  legendTop = nextLegendTop;
+  contentTop = nextContentTop;
+  chart.setOption({ legend: { top: legendTop }, grid: { top: gridTop() } });
+  plotMoved();
+}
+
 let noteWatcher = null;
 function watchNote() {
   const note = noteEl();
@@ -420,6 +517,22 @@ function watchNote() {
     plotMoved();
   });
   noteWatcher.observe(note);
+}
+
+// What stands in the title row changes size on its own: the pinned year comes
+// and goes, the box readout follows the year. Watched, so the legend can move
+// under the row when they would meet.
+let headWatcher = null;
+let headFrame = 0;
+function watchHead() {
+  const head = headEl();
+  if (headWatcher || !head || typeof ResizeObserver !== 'function') return;
+  headWatcher = new ResizeObserver(() => {
+    if (headFrame) return;
+    headFrame = requestAnimationFrame(() => { headFrame = 0; placeTop({ lift: false }); });
+  });
+  headWatcher.observe(head);
+  for (const el of head.children) headWatcher.observe(el);
 }
 
 // Every year under the axis where there is room for all of them; ECharts
@@ -640,6 +753,9 @@ function buildOption() {
   const yMin = isBox && drawn.length
     ? Math.min(0, Math.floor(Math.min(...drawn) / 2) * 2)
     : 0;
+  const yTop = yMax();
+  const axisLeft = yAxisLeft(yMin, yTop);
+  plotLeft = axisLeft.left;
 
   const series = [periodSeries(), ...(isBox ? boxSeries(samples)
     : [...cloudSeries(samples), ...lineSeries()]), pinSeries()];
@@ -675,9 +791,10 @@ function buildOption() {
     animationEasingUpdate: 'cubicInOut',
     textStyle: { fontFamily: MONO },
     // Room on the right for the end labels
-    grid: { left: GRID_LEFT, right: buildGridRight(), top: gridTop(), bottom: GRID_BOTTOM },
+    grid: { left: plotLeft, right: buildGridRight(), top: gridTop(), bottom: GRID_BOTTOM },
     legend: {
-      top: 2,
+      top: legendTop,
+      padding: LEGEND_PAD,
       data: legendData,
       itemWidth: 12,
       itemHeight: 9,
@@ -747,14 +864,15 @@ function buildOption() {
     yAxis: {
       type: 'value',
       min: yMin,
-      max: yMax(),
+      max: yTop,
       interval: 2,
       // onZero off: the hidden value axis of the periods has a zero at 2010,
       // and the y axis would move its ticks there.
       axisLine: { show: false, onZero: false },
       axisTick: { show: false },
-      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11,
-        formatter: v => `${formatNumber(v, 0, i18n.getCurrentLanguage(), { maxDecimals: 2 })}%` },
+      // Right-aligned against the plot, the widest one from the chart's left edge
+      axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: Y_LABEL_SIZE,
+        margin: axisLeft.margin, formatter: yLabel },
       splitLine: { lineStyle: { color: 'rgba(0, 0, 0, 0.06)' } }
     },
     series
@@ -826,6 +944,7 @@ function changed() {
   if (editorYear !== null) applyEditorYear();
   changeListeners.forEach(fn => fn());
   plotMoved();
+  placeTop();
 }
 
 // Told when the plot may have moved or changed size without new figures (a
@@ -861,7 +980,7 @@ export function plotEdges() {
     const rect = chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
     if (rect && Number.isFinite(rect.y)) top = rect.y;
   } catch (e) { /* the grid's own setting is where it is drawn */ }
-  return { left: box.left + GRID_LEFT, right: box.right - buildGridRight(), top: box.top + top,
+  return { left: box.left + plotLeft, right: box.right - buildGridRight(), top: box.top + top,
     count: years.length };
 }
 
@@ -911,6 +1030,7 @@ function bindLegend() {
     holdingLegend = true;
     chart.setOption(buildOption(), false);
     holdingLegend = false;
+    placeTop();
   });
 }
 
@@ -924,6 +1044,7 @@ function handleResize() {
     series: [periodSeries()]
   });
   plotMoved();
+  placeTop();
 }
 
 export function destroyChart() {
@@ -959,6 +1080,7 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
   stopWatchingSize = watchSize(chartContainer, handleResize);
 
   watchNote();
+  watchHead();
   chart.setOption(buildOption(), true);
   renderedView = view;
   changed();
@@ -1001,6 +1123,7 @@ export function setSideCurves({ plan = undefined, eventIrr = undefined, eventCap
   // box view has no side lines to merge into, so it is rebuilt.
   chart.setOption(buildOption(), view === 'boxplot');
   renderedView = view;
+  placeTop();
 }
 
 export function setPlanCurve(values) {
@@ -1051,4 +1174,16 @@ document.addEventListener('languageChanged', () => {
   highlightedYear = null;
   chart.setOption(buildOption(), true);
   renderedView = view;
+  placeTop();
+  plotMoved();
 });
+
+// The axis's figures are measured in the page's font: once it is in, again.
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => {
+    if (!chart) return;
+    chart.setOption(buildOption(), false);
+    placeTop();
+    plotMoved();
+  });
+}

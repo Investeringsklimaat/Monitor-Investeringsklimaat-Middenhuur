@@ -74,6 +74,7 @@
 
 /* The chart sits in the block: no card of its own */
 .hv-main .chart-container {
+    position: relative;
     border: 0;
     box-shadow: none;
     padding: 0;
@@ -84,14 +85,29 @@
 }
 /* The chart's height follows the window's, so that with the curve editor's
    curve and values at the bottom of the window the whole chart still shows
-   below the slim bar; a large screen keeps a taller chart. */
+   below the slim bar; a large screen keeps a taller chart. The title row lies
+   over its top, so the height holds that row too. */
 .hv-main .chart-container #returnChart {
-    height: clamp(400px, calc(100vh - 327px), 700px);
-    min-height: 400px;
+    height: clamp(426px, calc(100vh - 301px), 726px);
+    min-height: 426px;
 }
+/* The title row over the top of the chart: the legend the chart draws into
+   it stays clickable, only what is in the row takes the pointer */
+.hv-main .chart-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    margin: 0;
+    pointer-events: none;
+}
+.hv-main .chart-head > * { pointer-events: auto; }
+.hv-main .chart-head > .box-readout { pointer-events: none; }
 .chart-head .box-readout {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
+    margin-left: auto;
     text-align: right;
     font-size: 11px;
     color: #6b7280;
@@ -102,17 +118,40 @@
 }
 .chart-head .box-readout[hidden] { display: block; visibility: hidden; }
 
+/* The title, and beside it on its baseline the view switch as plain small
+   text: the view shown a little darker. Each word is a button with room
+   around it for a finger, which takes no room in the row. */
+.chart-title { display: inline-flex; align-items: baseline; gap: 10px; min-height: 24px; align-self: center; line-height: 24px; }
+.chart-view { display: inline-flex; align-items: baseline; font-size: 11px; line-height: 14px; color: #b0b4ba; }
+.view-btn {
+    margin: -9px -2px;
+    padding: 9px 4px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font: inherit;
+    line-height: 14px;
+    color: #a3a8af;
+    cursor: pointer;
+}
+.view-btn:hover { color: #6b7280; }
+.view-btn.active, .view-btn[aria-pressed="true"] { color: #6b7280; cursor: default; }
+.view-btn:focus { outline: none; }
+.view-btn:focus-visible { outline: 2px solid #2a78d6; outline-offset: -4px; }
+.view-sep { margin: 0 3px; color: #d1d5db; }
+
 /* The pinned year in the chart's title row; the row keeps its height without */
 .chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; margin-right: auto; }
 .chart-head .chart-pin .hv-year-chip { font-size: 12px; padding: 1px 7px; }
 
-/* What the dots or the boxes are: over the plot, under the legend, in line
-   with the plot's left edge (the chart leaves room for it, js/modules/chart.js) */
+/* What the dots or the boxes are: over the plot, under the title row and the
+   legend, from the block's left edge, as the cards and the axis's figures
+   (the chart sets its top and leaves room for it, js/modules/chart.js) */
 .chart-plot { position: relative; }
 .chart-plot .chart-note {
     position: absolute;
-    top: 21px;
-    left: 44px;
+    top: 26px;
+    left: 0;
     right: 62px;
     z-index: 1;
     margin: 0;
@@ -328,7 +367,7 @@ button.hv-year-chip { cursor: pointer; }
     .hv-main { padding: 10px 10px 8px; }
     .hv-compare { margin-right: 0; }
     .hv-lens-sub { margin-top: 6px; }
-    .hv-main .chart-container #returnChart { height: 440px; min-height: 440px; }
+    .hv-main .chart-container #returnChart { height: 466px; min-height: 466px; }
     .chart-plot .chart-note { left: 0; right: 0; }
     .chart-head .box-readout {
         order: 3; flex-basis: 100%; text-align: left;

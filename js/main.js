@@ -346,6 +346,8 @@ function initializeChartTypeToggle() {
       setView('line');
       lineChartBtn.classList.add('active');
       boxplotBtn.classList.remove('active');
+      lineChartBtn.setAttribute('aria-pressed', 'true');
+      boxplotBtn.setAttribute('aria-pressed', 'false');
       setChartNote('Cloud note');
       // Redraw chart with current data
       updateChart(stateManager.irrData, stateManager.requiredReturnData);
@@ -357,6 +359,8 @@ function initializeChartTypeToggle() {
       setView('boxplot');
       boxplotBtn.classList.add('active');
       lineChartBtn.classList.remove('active');
+      boxplotBtn.setAttribute('aria-pressed', 'true');
+      lineChartBtn.setAttribute('aria-pressed', 'false');
       setChartNote('Box note');
       // Redraw chart as box plot
       updateChart(stateManager.irrData, stateManager.requiredReturnData);

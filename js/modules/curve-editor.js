@@ -137,7 +137,9 @@ export class CurveEditor {
   // getEdges() gives the window's x of where the chart's first year band
   // begins and the last one ends, and its number of years. Where the editor
   // has the same years and is not scrolled sideways, its plot takes the same
-  // margins, so each year stands under the chart's.
+  // margins, so each year stands under the chart's. Where it is scrolled (a
+  // phone), the years cannot stand under each other, but its plot still starts
+  // where the chart's does, so both have one left edge.
   alignTo(getEdges) {
     this.getEdges = getEdges;
     this.align();
@@ -149,11 +151,14 @@ export class CurveEditor {
     const edges = this.getEdges ? this.getEdges() : null;
     const box = this.chart.getDom().getBoundingClientRect();
     const scrolled = this.container.scrollWidth > this.container.clientWidth + 1;
-    if (edges && box.width && !scrolled && edges.count === this.years.length) {
+    if (edges && box.width && edges.count === this.years.length) {
       const left = Math.round((edges.left - box.left) * 100) / 100;
       const right = Math.round((box.right - edges.right) * 100) / 100;
       // Room left for the axis's figures, and the plot inside the box
-      if (left >= 40 && right >= 0) next = { left, right };
+      if (!scrolled && left >= 40 && right >= 0) next = { left, right };
+      // Measured as if not scrolled, so scrolling does not move the plot
+      const atStart = Math.round((left + this.container.scrollLeft) * 100) / 100;
+      if (scrolled && atStart >= 40) next = { left: atStart, right: OWN_GRID.right };
     }
     if (next.left === this.grid.left && next.right === this.grid.right) return;
     this.grid = next;

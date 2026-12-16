@@ -75,45 +75,6 @@ h2 {
     padding: 5px;
 }
 
-/* Chart type toggle styling */
-.chart-type-toggle {
-    display: flex;
-    gap: 0;
-    background: #e9ecef;
-    border-radius: 6px;
-    padding: 3px;
-}
-
-.toggle-btn {
-    padding: 6px 12px;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    color: #6c757d;
-    border-radius: 4px;
-    transition: all 0.2s ease;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.toggle-btn span {
-    font-size: 14px;
-}
-
-.toggle-btn:hover {
-    color: #495057;
-    background: rgba(255, 255, 255, 0.5);
-}
-
-.toggle-btn.active {
-    background: white;
-    color: #4263eb;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
 /* TVP Sensitivity */
 .tvp-sensitivity {
     margin-left: 10px;

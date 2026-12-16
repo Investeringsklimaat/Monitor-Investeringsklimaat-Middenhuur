@@ -120,38 +120,6 @@ body {
     flex-wrap: wrap;
 }
 
-/* Chart Type Toggle: a small segmented control, not two buttons */
-.chart-type-toggle {
-    display: flex;
-    gap: 0;
-    border: 1px solid #333;
-}
-
-.toggle-btn {
-    border-radius: 0;
-    border: none;
-    border-right: 1px solid #333;
-    background-color: #fff;
-    color: #333;
-    font-size: 11px;
-    font-weight: 500;
-    padding: 3px 10px;
-    line-height: 1.5;
-    transition: all 0.2s ease;
-}
-
-.toggle-btn:last-child {
-    border-right: none;
-}
-
-.toggle-btn:hover {
-    background-color: #f0f0f0;
-}
-
-.toggle-btn.active {
-    background-color: #333;
-    color: #fff;
-}/* Chart Container */
 .chart-container {
     background-color: #fff;
     border: 1px solid #e0e0e0;
@@ -162,12 +130,14 @@ body {
     min-height: 620px;
 }
 
-/* Title and toggle on one line, with no room to spare above the chart */
+/* Title, view switch, pinned year and box readout in one row; it lies over
+   the top of the chart, whose legend is drawn into the same row
+   (css/cards.css, js/modules/chart.js) */
 .chart-head {
     display: flex; justify-content: space-between; align-items: center;
     gap: 12px; flex-wrap: wrap; margin-bottom: 2px;
 }
-.chart-head h4 { font-size: 13px; font-weight: 700; }
+.chart-head h4 { margin: 0; font-size: 13px; font-weight: 700; }
 /* the one line under the main chart that says what the dots are: under the
    card, so the card keeps its fixed height and the chart its size */
 .chart-note { margin: -14px 2px 18px; font-size: 10.5px; line-height: 1.4; color: #8a8a8a; }

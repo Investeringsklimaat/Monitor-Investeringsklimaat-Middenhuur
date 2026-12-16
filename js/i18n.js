@@ -56,7 +56,7 @@ const translations = {
     'IRR below CAPM norm': 'IRR below CAPM norm',
     // Page chrome
     'Property Investment Analysis': 'Property Investment Analysis',
-    'Line Chart': 'Line chart',
+    'Line Chart': 'Line',
     'Box Plot': 'Box plot',
     // Tooltip / hint strings
     'Sensitivity:': 'Sensitivity:',
@@ -181,7 +181,7 @@ const translations = {
     'IRR below CAPM norm': 'IRR onder CAPM norm',
     // Page chrome
     'Property Investment Analysis': 'Vastgoedbeleggingen Analyse',
-    'Line Chart': 'Lijngrafiek',
+    'Line Chart': 'Lijn',
     'Box Plot': 'Boxplot',
     // Tooltip / hint strings
     'Sensitivity:': 'Gevoeligheid:',
