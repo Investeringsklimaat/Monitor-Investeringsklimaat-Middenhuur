@@ -100,3 +100,13 @@
 .ic-table td.ic-edited > span, .ic-swatch { background: #dde5f0; font-weight: 600; padding: 0 3px; }
 .ic-legend { margin-right: 14px; font-size: 11.5px; font-weight: 400; color: #4a4a4a; }
 .ic-swatch { display: inline-block; width: 16px; height: 11px; padding: 0; vertical-align: -1px; border-bottom: 1px solid #b9c6da; }
+
+/* The two risk-free rows and the switch over them: the row in force carries a
+   bar in the norm's colour, the other one is dimmed (js/modules/data-page.js) */
+.dp-rf-switch td { text-align: left; white-space: normal; padding: 8px 8px 6px; background: #fff; }
+.dp-rf-box { position: sticky; left: 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: min(860px, calc(100vw - 80px)); }
+.dp-rf-toggle { flex: none; }
+.dp-rf-note { font-size: 11.5px; line-height: 1.45; color: #4a4a4a; flex: 1 1 320px; }
+.dp-table tr.dp-rf-on th.dp-name { box-shadow: inset 4px 0 0 #c4623a, inset -1px 0 0 #cfcfcf; }
+.dp-table tr.dp-rf-off th.dp-name, .dp-table tr.dp-rf-off td,
+.dp-table tr.dp-rf-off th.dp-name small.dp-src { color: #b0b0b0; }

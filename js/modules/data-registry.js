@@ -67,12 +67,41 @@ function statusOf(spec, year) {
   return (spec.status || {})[String(year)] ?? spec.default_status ?? 'actual';
 }
 
+// The original risk-free rate, the government bond yield, as a row of its own
+// directly under the adjusted rate, with the publisher of the bond yield. Not a
+// stored series: its values are worked out from nl_bond_10y.json
+// (D.bondRiskFree).
+const RF_ORIGINAL_ID = 'rf_original';
+
+function rfOriginalSpec(reg) {
+  const rf = reg.series.find(spec => spec.id === 'rf') || {};
+  const bond = reg.series.find(spec => spec.store && spec.store.file === 'nl_bond_10y.json') || {};
+  return { id: RF_ORIGINAL_ID, group: rf.group || 'capm',
+    label: { en: 'Risk-free rate (government bond)', nl: 'Risicovrije rente (staatsobligaties)' },
+    unit: '%', decimals: rf.decimals ?? 2,
+    used: { en: 'CAPM norm, when Original is chosen', nl: 'CAPM-norm, bij de keuze Origineel' },
+    source: bond.source || null, derived: true };
+}
+
+// Which risk-free series is in force, as the reader has chosen it.
+function rfSeries() {
+  const now = live && live.inputs ? live.inputs() : null;
+  const chosen = now && now.shared ? now.shared.rfSeries : null;
+  return D.RF_SERIES.includes(chosen) ? chosen : D.DEFAULT_RF_SERIES;
+}
+
 /** Every series with its values, status and publisher. */
 export function registryPayload() {
   const reg = D.data().registry;
   const years = yearRange();
-  const series = reg.series.map(spec => {
-    const values = seriesValues(spec);
+  const chosen = rfSeries();
+  const specs = [];
+  for (const spec of reg.series) {
+    specs.push(spec);
+    if (spec.id === 'rf') specs.push(rfOriginalSpec(reg));
+  }
+  const series = specs.map(spec => {
+    const values = spec.id === RF_ORIGINAL_ID ? D.bondRiskFree() : seriesValues(spec);
     const status = {};
     for (const year of years) {
       if (values[year] !== undefined && STATUSES.includes(statusOf(spec, year))) {
@@ -81,11 +110,17 @@ export function registryPayload() {
     }
     const shown = {};
     for (const year of years) shown[String(year)] = values[year] ?? null;
-    return { id: spec.id, group: spec.group, label: spec.label, unit: spec.unit,
+    const out = { id: spec.id, group: spec.group, label: spec.label, unit: spec.unit,
       decimals: spec.decimals, used: spec.used, source: spec.source || null,
       values: shown, status };
+    // The two risk-free rows: which choice each is, and whether it is in force
+    if (spec.id === 'rf' || spec.id === RF_ORIGINAL_ID) {
+      out.rf_choice = spec.id === 'rf' ? 'adjusted' : 'original';
+      out.active = out.rf_choice === chosen;
+    }
+    return out;
   });
-  return { years, groups: reg.groups, series, statuses: [...STATUSES] };
+  return { years, groups: reg.groups, series, statuses: [...STATUSES], rfSeries: chosen };
 }
 
 // ---------------------------------------------------------------------------
@@ -212,12 +247,22 @@ export function investorTypesPayload(year) {
   for (const id of MARKET_SERIES) {
     const spec = byId[id];
     if (!spec) continue;
-    const value = spec.values[key] ?? null;
-    const status = spec.status[key] ?? 'actual';
+    let value = spec.values[key] ?? null;
+    let status = spec.status[key] ?? 'actual';
+    let url = (spec.source || {}).url;
+    let publisher = (publishers().series || {})[id];
+    // The risk-free rate of the series chosen: under Original the bond yield is
+    // the value in force, not an edit, with the bond yield's publisher.
+    if (id === 'rf' && rfSeries() !== D.DEFAULT_RF_SERIES) {
+      const bond = reg.series.find(s => s.store && s.store.file === 'nl_bond_10y.json') || {};
+      value = D.riskFreeRates(rfSeries())[shown] ?? value;
+      status = 'actual';
+      url = (bond.source || {}).url || url;
+      publisher = (publishers().series || {})[bond.id] || publisher;
+    }
     const cells = {};
     for (const type of TYPES) {
-      cells[type] = cell(value, (spec.source || {}).url, status,
-        (publishers().series || {})[id]);
+      cells[type] = cell(value, url, status, publisher);
     }
     add('market', id, spec.label, spec.unit, spec.decimals, cells);
   }
@@ -336,7 +381,7 @@ export function investorTypesPayload(year) {
   const standing = Object.fromEntries(TYPES.map(type =>
     [type, (live && live.returns ? live.returns(type) : null) || cache.base[type]]));
   add('result', 'irr', { en: 'IRR', nl: 'IRR' }, '%', 2, per(t => cell(standing[t][shown])));
-  const published = D.marketData()[shown];
+  const published = D.marketData(rfSeries())[shown];
   const drawn = live && live.norm ? (live.norm() || {})[shown] : undefined;
   const norm = Number.isFinite(drawn) ? drawn : (published ? published.required_return : null);
   add('result', 'norm', { en: 'CAPM norm', nl: 'CAPM-norm' }, '%', 2, per(() => cell(norm)));
@@ -366,9 +411,15 @@ function liveValue(id, type, now, year, published) {
     case 'cpb_inflation': return pct(held('cpb_inflation'));
     case 'purchase_tax': return held('transfer_tax');
     case 'rf': {
-      if (!shared.rfFollowsMortgage || !isNum(published)) return undefined;
-      const shift = D.mortgageRateShift(edits)[year];
-      return shift ? round10(Number(published) + shift) : undefined;
+      if (!isNum(published)) return undefined;
+      // The series chosen, moved by the reader's change to the mortgage rate
+      // while the risk-free rate follows it
+      const series = D.RF_SERIES.includes(shared.rfSeries) ? shared.rfSeries : D.DEFAULT_RF_SERIES;
+      const base = series === D.DEFAULT_RF_SERIES ? Number(published)
+        : (D.riskFreeRates(series)[year] ?? Number(published));
+      const shift = shared.rfFollowsMortgage ? (D.mortgageRateShift(edits)[year] || 0) : 0;
+      const value = round10(base + shift);
+      return same(value, published) ? undefined : value;
     }
     case 'beta': return shared.beta;
     case 'liq': return shared.liqPremium;
@@ -461,6 +512,14 @@ export function valueRows(lang) {
     out.push([groups[spec.group], spec.label[lang] || spec.label.en, spec.unit,
       spec.used[lang] || spec.used.en, (spec.source || {}).name || '']
       .concat(reg.years.map(year => spec.values[String(year)])));
+  }
+  // Which of the two risk-free rows the norm is drawn with
+  const inUse = reg.series.find(spec => spec.active);
+  if (inUse) {
+    out.push([]);
+    out.push([`${nl ? 'Risicovrije rente in gebruik' : 'Risk-free rate in use'}: ${
+      inUse.rf_choice === 'original' ? (nl ? 'Origineel' : 'Original')
+        : (nl ? 'Aangepast' : 'Adjusted')} (${inUse.label[lang] || inUse.label.en})`]);
   }
   return out;
 }

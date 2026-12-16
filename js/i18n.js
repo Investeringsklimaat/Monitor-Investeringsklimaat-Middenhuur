@@ -122,7 +122,13 @@ const translations = {
     'CPB growth on': 'On: rent and exit value follow inflation (CPB).',
     'CPB growth off': 'Off: uses the average rent increase (CBS) and the price change of existing homes (CBS), 1 and 10 years, of the purchase year.',
     'Rf follows on': 'On: the risk-free rate moves with a change to the mortgage rate.',
-    'Rf follows off': 'Off: uses the published risk-free rate (DNB).'
+    'Rf follows off': 'Off: uses the published risk-free rate (DNB).',
+    // The switch between the two risk-free rows on the Data tab, its line, and
+    // the label by the chart while Original is in force
+    'Rf series': 'Risk-free rate',
+    'Rf adjusted': 'Adjusted',
+    'Rf original': 'Original',
+    'Rf series note': 'Based on our research, we set an adjusted risk-free rate to reflect the interest rates that investors in rental housing face in practice. You can also use the 10-year government bond yield as the risk-free rate.'
   },
   nl: {
     // Main UI
@@ -243,7 +249,11 @@ const translations = {
     'CPB growth on': 'Aan: huur en exitwaarde volgen de inflatie (CPB).',
     'CPB growth off': 'Uit: gebruikt de gemiddelde huurverhoging (CBS) en de prijsontwikkeling bestaande koopwoningen (CBS), 1 en 10 jaar, van het aankoopjaar.',
     'Rf follows on': 'Aan: de risicovrije rente beweegt mee met een wijziging van de hypotheekrente.',
-    'Rf follows off': 'Uit: gebruikt de gepubliceerde risicovrije rente (DNB).'
+    'Rf follows off': 'Uit: gebruikt de gepubliceerde risicovrije rente (DNB).',
+    'Rf series': 'Risicovrije rente',
+    'Rf adjusted': 'Aangepast',
+    'Rf original': 'Origineel',
+    'Rf series note': 'Op basis van ons onderzoek hebben wij een aangepaste risicovrije rente vastgesteld, die aansluit bij de rente waarmee investeerders in huurwoningen in de praktijk te maken hebben. U kunt ook de rente op 10-jarige staatsobligaties als risicovrije rente gebruiken.'
   }
 };
 

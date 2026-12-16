@@ -591,7 +591,7 @@ async function updateRequiredReturnData() {
 
   try {
     const data = await calculateRequiredReturn(inputs.get('beta'), inputs.get('liqPremium'),
-      inputs.get('rfFollowsMortgage'));
+      inputs.get('rfFollowsMortgage'), inputs.get('rfSeries'));
 
     // Store required return data
     const drawn = stateManager.requiredReturnData;

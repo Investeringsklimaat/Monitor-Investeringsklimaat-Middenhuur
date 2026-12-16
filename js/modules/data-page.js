@@ -7,6 +7,8 @@ import i18n from '../i18n.js';
 import { esc } from './utils.js';
 import { registryPayload, investorTypesPayload, comparisonRows, valueRows } from './data-registry.js';
 import { download } from './xlsx.js';
+import * as inputs from './inputs.js';
+import { onChartChange } from './chart.js';
 
 const t = key => i18n.t(key);
 const lang = () => i18n.getCurrentLanguage();
@@ -152,6 +154,26 @@ function cellClass(s, y) {
   return `st-${s.status[y] || 'actual'}`;
 }
 
+// The switch between the two risk-free rows, in a row of its own over them:
+// Adjusted (the first row) or Original (the second), with its one line.
+function rfSwitch(span) {
+  const choices = [['adjusted', 'Rf adjusted'], ['original', 'Rf original']];
+  const buttons = choices.map(([value, key]) => {
+    const on = REG.rfSeries === value;
+    return `<button type="button" class="toggle-btn${on ? ' active' : ''}" data-rf-series="${value}"`
+      + ` aria-pressed="${on}">${esc(t(key))}</button>`;
+  }).join('');
+  return `<tr class="dp-rf-switch"><td colspan="${span}"><div class="dp-rf-box">`
+    + `<span class="chart-type-toggle dp-rf-toggle" role="group" aria-label="${esc(t('Rf series'))}">${buttons}</span>`
+    + `<span class="dp-rf-note">${esc(t('Rf series note'))}</span></div></td></tr>`;
+}
+
+// The row in force is marked, the other one dimmed.
+function rfRowClass(s) {
+  if (!s.rf_choice) return '';
+  return s.active ? ' class="dp-rf-row dp-rf-on"' : ' class="dp-rf-row dp-rf-off"';
+}
+
 function renderTable() {
   const years = REG.years.map(String);
   const head = `<tr><th class="dp-name">${t('Series')}</th><th class="dp-unit">${t('Unit')}</th>${
@@ -161,7 +183,8 @@ function renderTable() {
       const cells = years.map(y =>
         `<td class="${cellClass(s, y)}" data-series="${s.id}" data-year="${y}">${
           esc(fmt(s, s.values[y]))}</td>`).join('');
-      return `<tr><th class="dp-name"><span>${esc(pick(s.label))}</span>${
+      const choice = s.rf_choice === 'adjusted' ? rfSwitch(years.length + 2) : '';
+      return `${choice}<tr${rfRowClass(s)}><th class="dp-name"><span>${esc(pick(s.label))}</span>${
         s.source && s.source.name
           ? `<small class="dp-src">${t('Source')}: ${esc(s.source.name)}</small>` : ''
       }</th><td class="dp-unit">${esc(unitLabel(s))}</td>${cells}</tr>`;
@@ -274,9 +297,34 @@ function placeTip(ev) {
 
 function hideTip() { if (tip) tip.hidden = true; }
 
+// Drawn again where the reader is: the tables keep their sideways scroll and a
+// switch that had the keyboard keeps it.
+function refresh() {
+  if (!root || !REG) return;
+  const lefts = [...root.querySelectorAll('.dp-table-wrap')].map(w => w.scrollLeft);
+  const focused = document.activeElement && root.contains(document.activeElement)
+    ? document.activeElement.dataset.rfSeries : null;
+  load();
+  render();
+  root.querySelectorAll('.dp-table-wrap').forEach((w, i) => { if (lefts[i]) w.scrollLeft = lefts[i]; });
+  if (focused) {
+    const button = root.querySelector(`[data-rf-series="${REG.rfSeries}"]`);
+    if (button) button.focus();
+  }
+  markScroll();
+}
+
 function bind() {
   root.addEventListener('click', e => {
     if (e.target.closest('[data-download]')) { saveWorkbook(); return; }
+    const rf = e.target.closest('[data-rf-series]');
+    if (rf) {
+      // The norm is worked out again on the change (main.js); the norm in the
+      // types table follows once it is drawn (onChartChange below).
+      inputs.set('rfSeries', rf.dataset.rfSeries);
+      refresh();
+      return;
+    }
     const link = e.target.closest('.dp-nav-link');
     if (link) { e.preventDefault(); scrollToSection(link.dataset.section); }
   });
@@ -292,6 +340,8 @@ function bind() {
   });
   root.addEventListener('mouseleave', hideTip);
   document.addEventListener('languageChanged', render);
+  // A new norm drawn while this tab is open: the types table gives it.
+  onChartChange(() => { if (root.offsetParent) refresh(); });
   window.addEventListener('scroll', () => requestAnimationFrame(markSection), { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(() => { markSection(); markScroll(); }));
   // A table scrolled sideways: scroll events do not bubble, so they are caught

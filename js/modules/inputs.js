@@ -7,6 +7,8 @@
 // hold for every investor type. The per-type settings (the Investor group: loan
 // share, mortgage spread, holding period) are kept for each of the three types
 // apart, and kept when the reader switches tabs; the average has none of its own.
+// One more shared choice sits outside the groups, on the Data tab: which
+// risk-free series the norm is drawn with (rfSeries, 'adjusted' or 'original').
 //
 // Every value is held in the unit the engine calculates with (a share, not a
 // percentage). SPECS says how each is shown, its limits and its step, which are
@@ -32,16 +34,22 @@ export const SPECS = {
   beta: { factor: 1, min: 0.3, max: 1, step: 0.01, decimals: 2, unit: '' },
   liqPremium: { factor: 1, min: 0, max: 1, step: 0.01, decimals: 2, unit: '%' },
   rfFollowsMortgage: { kind: 'switch' },
+  // The risk-free series the norm is drawn with, chosen on the Data tab
+  rfSeries: { kind: 'choice', options: D.RF_SERIES },
 };
 
 export const TYPE_KEYS = ['ltv', 'mortgage_spread', 'period'];
 export const RETURN_KEYS = ['opCost', 'rentSpread', 'longtermInflation', 'useCpbExit'];
 export const NORM_KEYS = ['beta', 'liqPremium', 'rfFollowsMortgage'];
 export const SHARED_KEYS = [...RETURN_KEYS, ...NORM_KEYS];
+// Shared too, but not in the Model group: its reset leaves them be.
+export const SERIES_KEYS = ['rfSeries'];
+const SETTABLE = [...SHARED_KEYS, ...SERIES_KEYS];
 
 export const SHARED_DEFAULTS = Object.freeze({
   opCost: 0.23, rentSpread: 0.01, longtermInflation: 0.022, useCpbExit: true,
   beta: 0.63, liqPremium: 0.25, rfFollowsMortgage: true,
+  rfSeries: D.DEFAULT_RF_SERIES,
 });
 
 const near = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
@@ -52,6 +60,7 @@ export function normalise(key, value) {
   const spec = SPECS[key];
   if (!spec) return value;
   if (spec.kind === 'switch') return Boolean(value);
+  if (spec.kind === 'choice') return spec.options.includes(value) ? value : null;
   const shown = Number(value) * spec.factor;
   if (!Number.isFinite(shown)) return null;
   const clamped = Math.min(spec.max, Math.max(spec.min, shown));
@@ -102,7 +111,7 @@ export function typeValues(type) {
 
 /** Set a shared value; announced only when it changes. */
 export function set(key, value) {
-  if (!SHARED_KEYS.includes(key)) throw new Error(`Not a shared setting: ${key}`);
+  if (!SETTABLE.includes(key)) throw new Error(`Not a shared setting: ${key}`);
   const next = normalise(key, value);
   if (next === null || next === shared[key]) return false;
   shared[key] = next;
@@ -131,7 +140,8 @@ export function defaultOf(key, type = null) {
 export function isChanged(key, type = null) {
   if (type) return D.AVERAGE_OF.includes(type) && !near(typeValues(type)[key], typeDefaults(type)[key]);
   const value = shared[key];
-  return typeof value === 'boolean' ? value !== SHARED_DEFAULTS[key] : !near(value, SHARED_DEFAULTS[key]);
+  return typeof value === 'boolean' || typeof value === 'string'
+    ? value !== SHARED_DEFAULTS[key] : !near(value, SHARED_DEFAULTS[key]);
 }
 
 export function typeChanged(type) {
@@ -147,7 +157,7 @@ export function modelChanged() {
 }
 
 export function anyChanged() {
-  return investorChanged() || modelChanged();
+  return investorChanged() || modelChanged() || SERIES_KEYS.some(key => isChanged(key));
 }
 
 /** One value back on its default. */

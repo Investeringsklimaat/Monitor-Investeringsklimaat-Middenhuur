@@ -488,15 +488,52 @@ const ENGINE_COLUMNS = {
   price_growth_10y: 'Prop_Price_Growth_10Y',
 };
 
-/** The market data, with the CAPM norm the published figures give. */
-export function marketData() {
+// ---------------------------------------------------------------------------
+// The risk-free rate: two series to choose from.
+//
+// 'adjusted' is the rate of mkt.json, the one the Monitor has always drawn its
+// norm with. 'original' is the Dutch ten-year government bond yield of
+// nl_bond_10y.json: each year's January value, the last year its latest month
+// (monthlyToYearly), rounded to two decimals as the adjusted rate is written.
+// In the years where the adjusted rate is the bond yield itself the two agree.
+
+export const RF_SERIES = ['adjusted', 'original'];
+export const DEFAULT_RF_SERIES = 'adjusted';
+
+const round2 = v => Math.round(Number(v) * 100) / 100;
+
+/** {year: the government bond yield as the original risk-free rate, in %}. */
+export function bondRiskFree() {
+  const years = new Set((data().market || []).map(row => Math.trunc(Number(row.Year))));
+  const out = {};
+  for (const [year, value] of Object.entries(monthlyToYearly(data().bond, 'Yield'))) {
+    if (years.has(Number(year))) out[Number(year)] = round2(value);
+  }
+  return out;
+}
+
+/** {year: risk-free rate in %} of the series chosen. */
+export function riskFreeRates(series = DEFAULT_RF_SERIES) {
+  const bond = series === 'original' ? bondRiskFree() : {};
   const out = {};
   for (const row of data().market || []) {
     const year = Math.trunc(Number(row.Year));
+    out[year] = bond[year] !== undefined ? bond[year] : Number(row.Rf);
+  }
+  return out;
+}
+
+/** The market data, with the CAPM norm the published figures give. */
+export function marketData(series = DEFAULT_RF_SERIES) {
+  const rates = riskFreeRates(series);
+  const out = {};
+  for (const row of data().market || []) {
+    const year = Math.trunc(Number(row.Year));
+    const rf = rates[year];
     out[year] = {
-      rf: Number(row.Rf), beta: Number(row.Beta), erp: Number(row.ERP),
+      rf, beta: Number(row.Beta), erp: Number(row.ERP),
       liq: Number(row.LiqPremium),
-      required_return: Number(row.Rf) + Number(row.Beta) * Number(row.ERP) + Number(row.LiqPremium),
+      required_return: rf + Number(row.Beta) * Number(row.ERP) + Number(row.LiqPremium),
     };
   }
   return out;
@@ -576,14 +613,19 @@ export function loanRateByYear(rows, mortgageSpread) {
  * rfShift, when given as {year: points}, moves the risk-free rate of that year
  * by that much before the norm is worked out. It is how the reader's own change
  * to the mortgage rate reaches the norm (mortgageRateShift below).
+ *
+ * rfSeries chooses the risk-free rate the shift is taken on: 'adjusted' (the
+ * default) or 'original' (riskFreeRates above).
  */
-export function requiredReturns(beta, liqPremium, leverage = null, rfShift = null) {
+export function requiredReturns(beta, liqPremium, leverage = null, rfShift = null,
+  rfSeries = DEFAULT_RF_SERIES) {
   const market = data().market || [];
   const shift = rfShift || {};
+  const rates = riskFreeRates(rfSeries);
   const out = [];
   for (const row of market) {
     const year = Math.trunc(Number(row.Year));
-    const rf = Number(row.Rf) + Number(shift[year] || 0);
+    const rf = rates[year] + Number(shift[year] || 0);
     let value = rf + Number(beta) * Number(row.ERP) + Number(liqPremium);
     if (leverage) {
       const [ltv, rates] = leverage;
