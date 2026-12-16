@@ -59,9 +59,10 @@ const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scal
 const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 26 : 16;
 
 export class CurveEditor {
-  // onYear, when given, hears of the year a drag or a focused field holds, and
-  // of null when the drag ends or the field is left. onMode hears whether the
-  // editor works as on a phone, each time that changes.
+  // onYear, when given, hears of the year a drag, a focused field or the
+  // phone's picked year holds, and of null when the drag ends or the field is
+  // left. onMode hears whether the editor works as on a phone, each time that
+  // changes.
   constructor(container, onValueChange, getOriginal, onYear = null, onMode = null) {
     this.container = container;
     this.onValueChange = onValueChange;
@@ -86,6 +87,12 @@ export class CurveEditor {
     // Whether it works as on a phone, and the year its one field holds there
     this.phone = false;
     this.picked = -1;
+    // The text the phone's field was last given by the editor itself: only
+    // text that differs from it was typed by the reader and is applied.
+    this.pickGiven = '';
+    // Away from a phone: the index of the row field that has the keyboard
+    // (-1: none)
+    this.typing = -1;
     // How the value fields fit: every step'th one, in this font and width
     this.fit = { step: 1, width: 42, font: FONT_MAX };
 
@@ -102,6 +109,11 @@ export class CurveEditor {
   }
 
   setData(years, values, paramType) {
+    // Text typed in the phone's field belongs to the data it was typed for.
+    // It is dropped before the values change, so that nothing on the way
+    // (align() may leave phone mode and pick no year, which applies pending
+    // text) can write it over the new values.
+    this.dropPick();
     this.years = [...years];
     this.values = [...values];
     this.paramType = paramType;
@@ -111,6 +123,8 @@ export class CurveEditor {
     this.buildInputs();
     this.align();
     this.draw(true);
+    // The field starts again from the new data's value for its year
+    this.updatePick(true);
   }
 
   getValues() {
@@ -391,11 +405,13 @@ export class CurveEditor {
       // While it has the keyboard the field holds the plain number, without
       // thousands separators; away from it, the number as the page writes it.
       input.addEventListener('focus', () => {
+        this.typing = i;
         input.value = this.shown(i, true);
         input.select();
         this.holdYear(year);
       });
       input.addEventListener('blur', () => {
+        if (this.typing === i) this.typing = -1;
         this.holdYear(null);
         this.updateInputs();
       });
@@ -434,21 +450,26 @@ export class CurveEditor {
     this.pickInput = input;
     this.pickReset = reset;
 
-    const apply = () => {
-      if (this.picked >= 0) this.applyTyped(this.picked, input.value, () => this.updatePick(true));
-    };
     input.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); apply(); input.select(); }
+      if (e.key === 'Enter') { e.preventDefault(); this.applyPick(); input.select(); }
       if (e.key === 'Escape') { e.preventDefault(); this.updatePick(true); input.select(); }
     });
-    input.addEventListener('change', apply);
+    // The year the field holds is made the page's year by pick() itself; a
+    // focus here only matters for a field taken again after it was left, and
+    // holds the same year once more. A tap on another year keeps the keyboard
+    // in the field (its touchend is cancelled), so neither a focus nor a blur
+    // nor a change is seen then: pick() applies the typed text and moves the
+    // year by direct calls instead.
     input.addEventListener('focus', () => {
       if (this.picked < 0) return;
-      input.value = this.shown(this.picked, true);
+      this.givePick(this.shown(this.picked, true));
       input.select();
       this.holdYear(this.years[this.picked]);
     });
+    // Leaving the field for anything else applies what was typed and lets the
+    // year go, so the chart's pinned year or the latest year shows again.
     input.addEventListener('blur', () => {
+      this.applyPick();
       this.holdYear(null);
       this.updatePick();
     });
@@ -461,26 +482,72 @@ export class CurveEditor {
     });
   }
 
-  // Picks year i for the phone's field (-1: none). focus: the field takes the
-  // keyboard at once, as after a tap on a year in the editor or the chart.
+  // Picks year i for the phone's field (-1: none), the one way the picked year
+  // changes. What was typed for the year picked before is applied first (text
+  // that is no number is dropped, as on Enter), then the new year is picked
+  // and held as the year the page shows, so the cards move with it at once.
+  // Both are direct calls: on a touch screen a tap on another year leaves the
+  // keyboard in the field, and no blur or change would come to do either.
+  // focus: the field takes the keyboard at once, as after a tap on a year in
+  // the editor or the chart.
   pick(i, { focus = false } = {}) {
     if (i >= this.years.length) i = -1;
-    const moved = i !== this.picked;
+    this.applyPick();
+    const was = this.picked;
     this.picked = i;
-    if (moved) this.draw();
+    if (i !== was) this.draw();
     this.updatePick(true);
+    if (i >= 0) this.holdYear(this.years[i]);
+    else if (was >= 0) this.holdYear(null);
     if (focus && i >= 0 && this.pickInput) {
       this.pickInput.focus();
       this.pickInput.select();
     }
   }
 
+  // The text in the phone's field, applied to the year it was typed for.
+  // Only text the reader typed: what the editor put there itself is no edit.
+  applyPick() {
+    if (this.picked < 0 || !this.pickInput) return;
+    if (this.pickInput.value === this.pickGiven) return;
+    this.applyTyped(this.picked, this.pickInput.value, () => this.updatePick(true));
+  }
+
+  // The phone's field given a text by the editor, not by the reader
+  givePick(text) {
+    this.pickInput.value = text;
+    this.pickGiven = text;
+  }
+
+  // Typed text in the phone's field forgotten without being applied
+  dropPick() {
+    if (this.pickInput) this.givePick(this.pickInput.value);
+  }
+
+  // A row field's typed text applied to its year, then the field let go: its
+  // year no longer held, the keyboard taken from it. Away from a phone this is
+  // what a tap on a year in the chart does first. On a touch screen that tap
+  // keeps the keyboard in the field (the chart cancels its touchend), so no
+  // change or blur would come to apply the text or let the year go; both are
+  // done here by direct calls, and the blur that follows finds nothing left.
+  leaveRow() {
+    const i = this.typing;
+    const input = this.inputs[i];
+    if (i < 0 || !input) return;
+    this.applyTyped(i, input.value, () => this.updateInputs(true));
+    this.typing = -1;
+    this.holdYear(null);
+    input.blur();
+  }
+
   // A year tapped on the chart: picked here too where the editor is on a
   // phone and can be seen, its field with the keyboard as after a tap in the
   // editor. The tap's own handler calls this, so a phone lets the field have
-  // the keyboard.
+  // the keyboard. Away from a phone a row field that still has the keyboard
+  // gives up its typed value and its year, and the chart's pinned year shows.
   pickFromChart(year) {
-    if (!this.phone || !this.container.getClientRects().length) return;
+    if (!this.phone) { this.leaveRow(); return; }
+    if (!this.container.getClientRects().length) return;
     this.pick(this.years.findIndex(y => String(y) === String(year)), { focus: true });
   }
 
@@ -498,7 +565,7 @@ export class CurveEditor {
     this.pickReset.classList.toggle('on', edited);
     const focused = document.activeElement === this.pickInput;
     if (!force && focused) return;
-    this.pickInput.value = this.shown(i, focused);
+    this.givePick(this.shown(i, focused));
   }
 
   // A year's value as its field shows it: a published one in the parameter's
@@ -667,6 +734,10 @@ export class CurveEditor {
       if (this.phone) return;
       const i = this.hit(e.offsetX, e.offsetY);
       if (i < 0) return;
+      // A finger's drag brings no mouse press that would take the keyboard
+      // from a row field: what was typed there is applied first, and the
+      // drag's year is the one held from here on.
+      this.leaveRow();
       this.frozenRange = this.range();
       const by = e.event || {};
       this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY],
