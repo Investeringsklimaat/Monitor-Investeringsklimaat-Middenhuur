@@ -1,16 +1,17 @@
-// year-guide.js - With the explanations on, a thin line from the point held in
+// year-guide.js - A thin line from the point held in
 // the curve editor (pointer on it, its field focused, or dragged) straight up to
 // the top of the chart's plot area, always the full height, with the year at
 // the border between the two. It passes the IRR point of that year, which the
 // chart lifts (liftYear in chart.js), and follows the editor point as it moves.
 //
-// Only a picture over the page: it takes no pointer and changes no figure. On a
+// With the explanations on or off alike. Only a picture over the page: it takes
+// no pointer and changes no figure. On a
 // touch screen it shows during a drag only, and only where the editor's years
 // stand under the chart's.
 
 const ALIGNED = 2;   // px: further apart, the two years do not line up
 
-export function initYearGuide({ editor, irrPointAt, plotEdges, explanationsOn }) {
+export function initYearGuide({ editor, irrPointAt, plotEdges }) {
   const root = document.getElementById('hv-guide');
   const frame = root && root.parentElement;
   if (!root || !frame || !editor) return { hold() {} };
@@ -29,7 +30,7 @@ export function initYearGuide({ editor, irrPointAt, plotEdges, explanationsOn })
   function draw() {
     raf = 0;
     if (year === null) { hide(); return; }
-    const shown = explanationsOn() && !(touch() && !editor.drag);
+    const shown = !(touch() && !editor.drag);
     const from = shown ? editor.pointAt(year) : null;
     // Only the x of the chart's point is read, where there is one: whether the
     // editor's year stands under the chart's. The line ends at the plot's top.

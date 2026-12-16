@@ -22,6 +22,11 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
 }
 .demo-note[hidden] { display: none; }
+/* the curve editor's and the chart's note in the margin right of the frame:
+   narrow, small type, left-aligned */
+.demo-note.demo-margin { font-size: 10.5px; line-height: 1.4; padding: 5px 7px; text-align: left; }
+/* where that margin is too narrow: over the frame's own note at its upper edge */
+.demo-note.demo-fixed { font-size: 11px; line-height: 1.4; padding: 5px 9px; text-align: left; }
 .demo-leader {
     position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; overflow: visible;
 }
@@ -33,9 +38,8 @@
     z-index: 1003; font-size: 12.5px; padding: 10px 12px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
 }
-/* once it has been up for a moment, a tap on the hint itself is the hint's,
-   not for what lies under it */
-.demo-note.demo-step.demo-solid { pointer-events: auto; }
+/* no note, leader, dimming or ring takes a press: it goes to what lies under it */
+.demo-note, .demo-leader, .demo-leader *, .demo-shield, .demo-ring { pointer-events: none !important; }
 /* a dimming of the page and nothing more: a press goes through it to the page */
 .demo-shield {
     position: fixed; inset: 0; z-index: 1002; background: rgba(17, 24, 39, .18); pointer-events: none;

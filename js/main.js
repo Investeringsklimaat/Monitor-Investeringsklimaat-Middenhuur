@@ -43,7 +43,7 @@ import { initInputGroups, openGroup, refreshMarks, showType,
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
-import { initDemo, explanationsOn } from './modules/demo.js';
+import { initDemo } from './modules/demo.js';
 import * as engine from './modules/engine.js';
 import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
 
@@ -434,7 +434,7 @@ function getUIReferences() {
 }
 
 // The curve editor under the chart: its years under the chart's years, the
-// year the page shows marked in both, and with the explanations on a guide
+// year the page shows marked in both, and a guide
 // from the point held in the editor up to the top of the chart's plot area.
 let yearGuide = null;
 function joinEditorToChart() {
@@ -444,7 +444,7 @@ function joinEditorToChart() {
   onPlotChange(() => editor.align());
   onShownYear(year => editor.setCurrentYear(year));
   editor.setCurrentYear(shownYear());
-  yearGuide = initYearGuide({ editor, irrPointAt, plotEdges, explanationsOn });
+  yearGuide = initYearGuide({ editor, irrPointAt, plotEdges });
 }
 
 // Initialize controls

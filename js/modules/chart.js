@@ -9,8 +9,8 @@
 
 import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
-import { watchSize, formatNumber, formatSigned } from './utils.js';
-import { shownDiff, shownStanding } from './shown.js';
+import { watchSize, formatNumber } from './utils.js';
+import { shownStanding } from './shown.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -246,76 +246,97 @@ const fmt = v => (Number.isFinite(v) ? `${v.toLocaleString(
   i18n.getCurrentLanguage() === 'nl' ? 'nl-NL' : 'en-GB',
   { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })}%` : '');
 
-// The hover box: the same rows as before, on a light, see-through ground with
-// dark text. A dash where the year has no value.
-const lang = () => i18n.getCurrentLanguage();
-const tipFmt = v => (Number.isFinite(v) ? `${formatNumber(v, 2, lang())}%` : '—');
-const TIP_TEXT = '#111827';
-const TIP_MUTED = '#4b5563';
+// The figures of the hovered year, beside the crosshair, each at its own point
+// in its line's colour: plain text with a thin white outline, no box. No year,
+// no names and no difference: the cards and the bar above say those. Not at the
+// latest year, where the end labels already stand.
+const FIG_GAP_X = 10;   // px from the point's centre to the figure's near edge
+const FIG_GAP_Y = 6;    // px from the point's centre to the figure above or below
+// A figure level with its point clears the enlarged hovered IRR dot (symbol 9
+// at scale 2 with a 3 px border: radius about 10.5 px) and most of its shadow.
+const FIG_GAP_LEVEL = 16;
+let figLayer = null;
+let figIndex = -1;
 
-const marker = (color, dashed) => dashed
-  ? `<span style="display:inline-block;width:14px;border-top:2px dashed ${color};margin:0 8px 3px 0"></span>`
-  : `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin:0 10px 1px 3px"></span>`;
-
-const row = (left, right) =>
-  `<div style="display:flex;justify-content:space-between;gap:24px;line-height:1.75">${left}<b style="font-weight:600;color:${TIP_TEXT};font-variant-numeric:tabular-nums">${right}</b></div>`;
-
-function tooltipHtml(index) {
-  const year = years[index];
-  const capm = capmValues[index];
-  const lines = [`<div style="font-weight:700;color:${TIP_TEXT};margin-bottom:4px">${year}</div>`];
-
-  if (view === 'boxplot') {
-    const s = stats(cloudSamples()[index]);
-    lines.push(row(`<span>${marker(COLORS.irr)}Max</span>`, tipFmt(s.max)));
-    lines.push(row('<span style="padding-left:21px">Q3</span>', tipFmt(s.q3)));
-    lines.push(row(`<span style="padding-left:21px">${i18n.t('Median')}</span>`, tipFmt(s.med)));
-    lines.push(row('<span style="padding-left:21px">Q1</span>', tipFmt(s.q1)));
-    lines.push(row('<span style="padding-left:21px">Min</span>', tipFmt(s.min)));
-    if (Number.isFinite(capm)) {
-      lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, tipFmt(capm)));
-    }
-    return lines.join('');
+function figureLayer() {
+  const dom = chart.getDom();
+  if (!figLayer || figLayer.parentNode !== dom) {
+    figLayer = document.createElement('div');
+    figLayer.className = 'chart-figs';
+    figLayer.setAttribute('aria-hidden', 'true');
+    dom.appendChild(figLayer);
   }
-
-  const irr = irrValues[index];
-  lines.push(row(`<span>${marker(COLORS.irr)}${i18n.t('Expected IRR')}</span>`, tipFmt(irr)));
-  if (Number.isFinite(capm)) {
-    lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM Norm')}</span>`, tipFmt(capm)));
-  }
-  if (referenceShown()) {
-    lines.push(row(`<span>${marker(COLORS.ref, true)}${i18n.t('Reference IRR')}</span>`,
-      tipFmt(originalIRRData[index])));
-  }
-  const custom = customIrr();
-  if (custom && Number.isFinite(custom.values[index])) {
-    lines.push(row(`<span>${marker(custom.color)}${i18n.t('IRR with customized DCF')}</span>`,
-      tipFmt(custom.values[index])));
-  }
-  if (eventCapmShown() && Number.isFinite(eventCapmValues[index])) {
-    lines.push(row(`<span>${marker(COLORS.capm)}${i18n.t('CAPM norm with customized DCF')}</span>`,
-      tipFmt(eventCapmValues[index])));
-  }
-  if (Number.isFinite(capm) && Number.isFinite(irr)) {
-    // Neutral: the sign says which way, no colour does.
-    lines.push('<div style="border-top:1px solid rgba(17,24,39,.12);margin:6px 0 2px"></div>');
-    // The difference of the two figures as shown above it (shown.js)
-    lines.push(row('<span>IRR − CAPM</span>', `${formatSigned(shownDiff(irr, capm), 2, lang())} pt`));
-  }
-  return lines.join('');
+  return figLayer;
 }
 
-// Beside the hovered year, never on it: to the right of the pointer, or to the
-// left where the right has no room, at the top of the plot.
-function tooltipPosition(point, params, dom, rect, size) {
-  const [boxW, boxH] = size.contentSize;
-  const [viewW, viewH] = size.viewSize;
-  const gap = 28;
-  let x = point[0] + gap;
-  if (x + boxW > viewW - 4) x = point[0] - gap - boxW;
-  if (x < 4) x = 4;
-  const y = Math.max(4, Math.min(38, viewH - boxH - 4));
-  return [x, y];
+// The figures at a year: the IRR (in the box view the median) and the CAPM
+// norm, and the reference where its line is shown.
+function figuresAt(index) {
+  if (view === 'boxplot') {
+    const samples = cloudSamples()[index];
+    return [
+      { value: samples && samples.length ? stats(samples).med : NaN, color: COLORS.irr, key: 'irr' },
+      { value: capmValues[index], color: COLORS.capm, key: 'capm' }
+    ];
+  }
+  return [
+    { value: irrValues[index], color: COLORS.irr, key: 'irr' },
+    { value: capmValues[index], color: COLORS.capm, key: 'capm' },
+    ...(referenceShown() ? [{ value: originalIRRData[index], color: COLORS.ref, key: 'ref' }] : [])
+  ];
+}
+
+function drawFigures() {
+  if (!chart || typeof chart.getDom !== 'function') return;
+  const layer = figureLayer();
+  layer.textContent = '';
+  if (figIndex < 0 || figIndex >= years.length - 1) return;
+  let plot = null;
+  try { plot = chart.getModel().getComponent('grid', 0).coordinateSystem.getRect(); } catch (e) { plot = null; }
+  if (!plot) return;
+  const figs = figuresAt(figIndex).filter(f => Number.isFinite(f.value)).map(f => {
+    const [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [figIndex, f.value]);
+    const el = document.createElement('span');
+    el.className = `chart-fig chart-fig-${f.key}`;
+    el.style.color = f.color;
+    el.textContent = fmt(f.value);
+    layer.appendChild(el);
+    return { ...f, x, y, el, w: el.offsetWidth, h: el.offsetHeight };
+  }).filter(f => Number.isFinite(f.x) && Number.isFinite(f.y));
+  // Highest point first: the highest figure above its point, the lowest below
+  // its point, one between them level with its own.
+  figs.sort((a, b) => a.y - b.y);
+  figs.forEach((f, k) => {
+    if (k === 0 && figs.length > 1) f.top = f.y - FIG_GAP_Y - f.h;
+    else if (k === figs.length - 1 && figs.length > 1) f.top = f.y + FIG_GAP_Y;
+    else f.top = figs.length > 1 ? f.y - f.h / 2 : f.y - FIG_GAP_Y - f.h;
+    const level = figs.length > 2 && k > 0 && k < figs.length - 1;
+    // To the right of the point, or to the left where the plot ends; in the
+    // box view clear of the box's edge; level with a point, clear of its dot.
+    const gap = level ? FIG_GAP_LEVEL : (view === 'boxplot' ? FIG_GAP_X + 5 : FIG_GAP_X);
+    f.left = f.x + gap + f.w > plot.x + plot.width ? f.x - gap - f.w : f.x + gap;
+  });
+  // Never one over another: a figure that would touch the one above it moves
+  // down until it does not.
+  for (let k = 1; k < figs.length; k++) {
+    for (let j = 0; j < k; j++) {
+      const a = figs[j];
+      const b = figs[k];
+      const across = a.left < b.left + b.w && b.left < a.left + a.w;
+      if (across && b.top < a.top + a.h + 1 && b.top + b.h > a.top) b.top = a.top + a.h + 1;
+    }
+  }
+  figs.forEach(f => {
+    f.el.style.left = `${Math.round(f.left)}px`;
+    f.el.style.top = `${Math.round(f.top)}px`;
+  });
+}
+
+function showFigures(index) {
+  const next = Number.isInteger(index) && index >= 0 ? index : -1;
+  if (next === figIndex && (next < 0 || (figLayer && figLayer.childNodes.length))) return;
+  figIndex = next;
+  drawFigures();
 }
 
 // Soft periods behind the lines: a light tint of the IRR blue where the IRR is
@@ -806,12 +827,12 @@ function buildOption() {
       selectedMode: !isBox && customCurve() ? 'multiple' : false,
       selected: Object.fromEntries(legendData.map(item => [item.name, true]))
     },
-    // The box of figures for the hovered year, light and beside the year; the
-    // four cards above the chart follow the same year.
+    // The crosshair of the hovered year, without a box of figures: the
+    // figures stand at their points (drawFigures) and the four cards above the
+    // chart follow the same year.
     tooltip: {
       trigger: 'axis',
-      confine: true,
-      position: tooltipPosition,
+      showContent: false,
       axisPointer: {
         type: 'cross',
         lineStyle: { color: 'rgba(17, 24, 39, 0.25)', type: 'dashed' },
@@ -823,20 +844,6 @@ function buildOption() {
           formatter: p => (p.axisDimension === 'y'
             ? `${formatNumber(+p.value, 1, i18n.getCurrentLanguage())}%` : p.value)
         }
-      },
-      backgroundColor: 'rgba(255, 255, 255, 0.84)',
-      borderColor: 'rgba(17, 24, 39, 0.12)',
-      borderWidth: 1,
-      padding: [10, 14],
-      textStyle: { color: TIP_MUTED, fontFamily: MONO, fontSize: 12 },
-      extraCssText: 'border-radius:6px;box-shadow:0 6px 20px rgba(17,24,39,.12);min-width:240px;backdrop-filter:blur(2px);',
-      formatter: params => {
-        // trigger 'axis' can hand back a scatter point first, whose dataIndex is
-        // the dot's index rather than the year's, so the year comes from
-        // axisValue instead.
-        const p = Array.isArray(params) ? params[0] : params;
-        const index = p ? years.findIndex(y => String(y) === String(p.axisValue)) : -1;
-        return index >= 0 ? tooltipHtml(index) : '';
       }
     },
     xAxis: [{
@@ -895,6 +902,7 @@ function bindAxisPointer() {
   chart.on('updateAxisPointer', event => {
     const info = event.axesInfo && event.axesInfo.find(a => a.axisDim === 'x');
     const year = info ? years[info.value] : null;
+    showFigures(info ? Number(info.value) : -1);
     if (canHover()) {
       if (year !== null && year !== undefined) yearListener.hover(year);
       else yearListener.leave();
@@ -910,7 +918,9 @@ function bindAxisPointer() {
     highlightedYear = year;
   });
   const zr = chart.getZr();
-  zr.on('globalout', () => { if (canHover()) yearListener.leave(); });
+  zr.on('globalout', () => {
+    if (canHover()) { showFigures(-1); yearListener.leave(); }
+  });
   // A click anywhere in a year's column, not only on its dots.
   zr.on('click', e => {
     if (!chart.containPixel('grid', [e.offsetX, e.offsetY])) return;
@@ -943,6 +953,7 @@ export function onChartChange(fn) {
 function changed() {
   if (editorYear !== null) applyEditorYear();
   changeListeners.forEach(fn => fn());
+  if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();
 }
@@ -1043,6 +1054,7 @@ function handleResize() {
     xAxis: { axisLabel: { interval: xInterval() } },
     series: [periodSeries()]
   });
+  if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();
 }
@@ -1054,6 +1066,9 @@ export function destroyChart() {
   }
   renderedView = null;
   highlightedYear = null;
+  if (figLayer) figLayer.remove();
+  figLayer = null;
+  figIndex = -1;
   if (stopWatchingSize) stopWatchingSize();
   stopWatchingSize = null;
 }

@@ -148,6 +148,17 @@
    legend, from the block's left edge, as the cards and the axis's figures
    (the chart sets its top and leaves room for it, js/modules/chart.js) */
 .chart-plot { position: relative; }
+
+/* The hovered year's figures at their points (js/modules/chart.js): plain text
+   in the line's colour, a thin white outline round the letters, nothing else */
+.chart-figs { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.chart-fig {
+    position: absolute; white-space: nowrap; pointer-events: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;
+    text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
+        0 -1px 0 #fff, 0 1px 0 #fff, -1px 0 0 #fff, 1px 0 0 #fff;
+}
 .chart-plot .chart-note {
     position: absolute;
     top: 26px;

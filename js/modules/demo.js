@@ -8,11 +8,21 @@
 // joined to it.
 //
 // A phone has no margin and no hover. There the first tap on such an element
-// shows its hint over the page, once, and the next tap puts it away: a tap on
-// the page still does what a tap there does, a tap on the hint does only that.
+// shows its hint over the page, once, and the next tap puts it away: a tap,
+// on the hint too, still does what a tap on the page there does.
 //
 // The notes are fixed to the window and laid over the page, outside its flow,
-// so no container changes size and no chart redraws because of them.
+// so no container changes size and no chart redraws because of them. They take
+// no pointer: a press on one goes to what lies under it.
+//
+// Every note goes by itself after its reading time (readingTime), and comes
+// back only on a new hover or focus. The notes of the curve editor and of the
+// chart stand in one place whichever point is under the pointer: in the margin
+// right of the frame, level with the top of the editor or chart, or where that
+// margin is too narrow, and on a phone, over the editor's or chart's own note at
+// its upper edge. Once gone they stay away until the reader picks another
+// parameter or turns the explanations off and on; a drag or a typed value in
+// the editor puts the editor's note away at once.
 
 import i18n, { DEMO_TEXT } from '../i18n.js';
 import { esc } from './utils.js';
@@ -21,6 +31,19 @@ const STORE = 'hvDemo';
 const NOTE_WIDTH = 220;
 const MIN_NOTE = 132;        // a note narrower than this is too narrow to read
 const GAP = 12;
+// The fixed notes in the margin right of the frame.
+const MARGIN_GAP = 6;        // from the frame
+const MARGIN_EDGE = 4;       // from the window's edge
+const MARGIN_MIN = 110;      // narrower than this, the note goes over the frame's own note
+const MARGIN_MAX = 170;
+
+// How long a note stays up: about 60 ms a character, 4 to 10 seconds.
+export function readingTime(text) {
+  return Math.min(10000, Math.max(4000, 60 * String(text || '').length));
+}
+
+// The hints that stand in one fixed place, by the part of the page they are about.
+const FIXED = { curveDrag: 'editor', curveNumber: 'editor', chartYear: 'chart' };
 
 // Which elements have a hint, by the name the text is kept under in i18n.js.
 // The first selector that matches, walking out from the pointer, wins, so an
@@ -58,6 +81,9 @@ const walking = () => Boolean(document.querySelector('.pw-card'));
 let hideTimer = null;
 let frame = null;
 const seen = new Set();      // on a phone, each hint once per visit
+const dismissed = new Set(); // 'editor', 'chart': gone after their time, until a new parameter or a new start
+let readTimer = null;
+let expired = null;          // the element whose note has had its time, while the pointer is still on it
 
 const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
 // The width the page is laid out in, without a scrollbar that takes room.
@@ -114,12 +140,13 @@ function place() {
     return;
   }
   note.hidden = false;
+  if (FIXED[active.id]) { placeFixed(FIXED[active.id]); return; }
+  note.classList.remove('demo-margin', 'demo-fixed');
+  unfit();
 
   const page = document.body.getBoundingClientRect();
-  // Level with the element, or with the pointer on a tall one. On the curve
-  // editor's curve, with the pointer: during a drag the point it holds goes
-  // up and down with it, and the leader's dot goes along.
-  const follow = active.y !== undefined && (box.height > 120 || active.id === 'curveDrag');
+  // Level with the element, or with the pointer on a tall one.
+  const follow = active.y !== undefined && box.height > 120;
   const anchorY = Math.min(box.bottom - 4, Math.max(box.top + 4,
     follow ? active.y : box.top + box.height / 2));
   const anchorX = active.x !== undefined && box.width > 240
@@ -143,24 +170,6 @@ function place() {
     top = Math.min(window.innerHeight - height - 8, Math.max(8, anchorY - height / 2));
     from = { x: side === 'left' ? left + width : left, y: Math.min(top + height - 6, Math.max(top + 6, anchorY)) };
     to = { x: side === 'left' ? box.left : box.right, y: anchorY };
-  } else if (active.id === 'curveDrag' && active.x !== undefined) {
-    // The curve editor: beside the pointer and above the curve, clear of the
-    // guide that runs up from the point to the chart (js/modules/year-guide.js)
-    // and of the year on it, which lie on the pointer's vertical line.
-    const width = NOTE_WIDTH;
-    note.style.width = `${width}px`;
-    const height = note.offsetHeight;
-    const onRight = anchorX + 24 + width <= viewWidth() - 8;
-    left = onRight ? anchorX + 24 : Math.max(8, anchorX - 24 - width);
-    top = Math.max(8, box.top - 6 - height);
-    // Right over the curve it would lie on the parameter tabs and the resets
-    // above it: then it goes above the tabs, over the editor's title row.
-    const tabs = active.target.closest('.tv-editor')?.querySelector('.tv-tabs');
-    if (tabs && coversControl({ left, top, right: left + width, bottom: top + height }, active.target)) {
-      top = Math.max(8, tabs.getBoundingClientRect().top - 6 - height);
-    }
-    from = { x: onRight ? left : left + width, y: top + height - 6 };
-    to = { x: anchorX, y: anchorY };
   } else {
     // No margin: right beside the element, or above or below a wide one.
     const width = NOTE_WIDTH;
@@ -216,6 +225,83 @@ function place() {
   leader.innerHTML = `<path d="M${fromX},${fromY} L${toX},${toY}"/>
     <circle cx="${toX}" cy="${toY}" r="3"/>`;
   leader.style.display = '';
+}
+
+// The editor's or the chart's own place for its note, over the page: the note
+// the frame keeps at its upper edge (the blue line over the editor, the line
+// over the plot), which covers no point, figure or button.
+function ownSpot(group) {
+  const visible = el => el && !el.hidden && el.getClientRects().length && el.getBoundingClientRect().width > 0;
+  if (group === 'editor') {
+    const hint = document.querySelector('.tv-editor .tv-hint');
+    if (visible(hint)) return hint.getBoundingClientRect();
+    const box = document.getElementById('vertical-sliders-container');
+    return visible(box) ? box.getBoundingClientRect() : null;
+  }
+  const own = document.getElementById('chart-note');
+  if (visible(own)) return own.getBoundingClientRect();
+  const head = document.querySelector('.chart-head');
+  return visible(head) ? head.getBoundingClientRect() : null;
+}
+
+// The top of what a fixed note is about: the editor's frame, or the chart.
+function groupTop(group) {
+  const el = group === 'editor' ? document.querySelector('.tv-editor')
+    : document.querySelector('.chart-container');
+  return el ? el.getBoundingClientRect().top : null;
+}
+
+// The room right of the frame for a note, or 0.
+function marginRoom() {
+  const frameEl = document.querySelector('.hv-main');
+  if (!frameEl || narrow()) return 0;
+  const right = frameEl.getBoundingClientRect().right;
+  const room = viewWidth() - right - MARGIN_GAP - MARGIN_EDGE;
+  return room >= MARGIN_MIN ? { left: right + MARGIN_GAP, width: Math.min(MARGIN_MAX, room) } : 0;
+}
+
+// The note over the frame's own note, in a type small enough that it covers
+// no more than that note: under it there are buttons.
+const FIT_SIZES = [11, 10.5, 10, 9.5];
+function fitOver(spot, width) {
+  note.style.width = `${width}px`;
+  // All of the frame's own note covered, not a line of it showing under this one
+  note.style.minHeight = `${Math.round(spot.height)}px`;
+  note.style.padding = '4px 8px';
+  for (const size of FIT_SIZES) {
+    note.style.fontSize = `${size}px`;
+    if (note.offsetHeight <= spot.height + 1) break;
+  }
+  return note.offsetHeight;
+}
+function unfit() {
+  note.style.minHeight = '';
+  note.style.padding = '';
+  note.style.fontSize = '';
+}
+
+function placeFixed(group) {
+  leader.style.display = 'none';
+  const room = marginRoom();
+  if (room) {
+    note.classList.add('demo-margin');
+    note.classList.remove('demo-fixed');
+    unfit();
+    note.style.width = `${room.width}px`;
+    const height = note.offsetHeight;
+    const top = groupTop(group);
+    note.style.left = `${room.left}px`;
+    note.style.top = `${Math.min(window.innerHeight - height - 8, Math.max(8, top ?? 8))}px`;
+    return;
+  }
+  const spot = ownSpot(group);
+  if (!spot) { conceal(); return; }
+  note.classList.add('demo-fixed');
+  note.classList.remove('demo-margin');
+  const width = Math.min(spot.width, viewWidth() - 16);
+  const height = fitOver(spot, width);
+  note.style.left = `${Math.max(8, Math.min(viewWidth() - width - 8, spot.left))}px`;
+  note.style.top = `${Math.min(window.innerHeight - height - 8, Math.max(8, spot.top))}px`;
 }
 
 function schedule() {
@@ -336,6 +422,7 @@ function conceal() {
 
 function show(hit, x, y, source = 'pointer') {
   if (!on || walking()) return;
+  if (FIXED[hit.id] && dismissed.has(FIXED[hit.id])) return;
   ensureLayers();
   clearTimeout(hideTimer);
   if (source === 'focus') { clearTimeout(showTimer); clearTimeout(passTimer); pendingHit = null; }
@@ -347,6 +434,25 @@ function show(hit, x, y, source = 'pointer') {
   // Placed at once, not on the next frame: a note is never seen where it is not.
   if (frame) { cancelAnimationFrame(frame); frame = null; }
   place();
+  clearTimeout(readTimer);
+  readTimer = setTimeout(expire, readingTime(textOf(hit.id)));
+}
+
+// Its reading time is over: the note goes, and stays away from that element
+// until the pointer has left it, or for the editor and the chart until a new
+// parameter or a new start.
+function expire() {
+  if (!active) return;
+  const group = FIXED[active.id];
+  if (group) dismissed.add(group); else expired = active.target;
+  hide(true);
+}
+
+// The editor's note put away at once and for good, by a drag or a typed value.
+function dismissEditor() {
+  dismissed.add('editor');
+  if (active && FIXED[active.id] === 'editor') hide(true);
+  if (shield && FIXED[stepId] === 'editor') endStep();
 }
 
 function hide(now = false) {
@@ -355,6 +461,7 @@ function hide(now = false) {
   if (now) clearTimeout(passTimer);
   if (shield) return;          // a step on a phone goes with the tap that dismisses it
   const go = () => {
+    clearTimeout(readTimer);
     active = null;
     watch(false);
     if (note) note.hidden = true;
@@ -370,6 +477,11 @@ function onOver(event) {
     if (active && !document.contains(active.target)) hide(true);
     return;
   }
+  if (FIXED[hit.id] && dismissed.has(FIXED[hit.id])) {
+    if (active && FIXED[active.id] === FIXED[hit.id]) hide(true);
+    return;
+  }
+  if (expired && expired === hit.target) return;
   clearTimeout(hideTimer);
   if (active && active.target === hit.target && active.id === hit.id) return;
   // The field the keyboard is in keeps its note while the mouse passes by, as
@@ -388,6 +500,7 @@ function onOver(event) {
 }
 
 function onOut(event) {
+  if (expired && !(event.relatedTarget && expired.contains(event.relatedTarget))) expired = null;
   if (!active) {
     if (pendingHit && event.relatedTarget && pendingHit.target.contains(event.relatedTarget)) return;
     clearTimeout(showTimer);
@@ -401,6 +514,11 @@ function onOut(event) {
 }
 
 function onMove(event) {
+  // A drag on the editor's curve puts its note away.
+  if ((event.buttons & 1) && lastPress && lastPress.target instanceof Element
+      && lastPress.target.closest('#vertical-sliders-container .curve-editor-chart')) {
+    if (!dismissed.has('editor')) dismissEditor();
+  }
   if (!active || narrow() || active.source === 'focus') return;
   active.x = event.clientX;
   active.y = event.clientY;
@@ -433,14 +551,8 @@ let pendingStep = null;
 let stepId = null;           // the hint the step shows
 let stepArm = null;          // the wait before a step answers a press at all
 let stepClose = null;        // puts the step away at the next press on the page
-let stepTap = null;          // puts it away at a tap on the hint itself
 
-// What the hint's own text answers while it takes presses. A tap puts the hint
-// away, at its click; so does a press the browser takes for a scroll, which
-// brings no click. Holding the press keeps the keyboard on the field the hint
-// is about.
-const holdPress = event => event.preventDefault();
-const noteTap = () => { if (stepTap) stepTap(); };
+let stepTimer = null;        // puts it away after its reading time
 
 // The ring round the element and the note beside it, where the element is now:
 // a soft keyboard or a scroll moves it after the tap.
@@ -452,11 +564,8 @@ function placeStep() {
   let gone = !stepTarget || !document.contains(stepTarget) || !stepTarget.getClientRects().length;
   if (!gone) {
     // A layer opened over it since: the hint stays, the ring goes. The shield
-    // takes no presses, so the test looks straight through it; the hint does
-    // take them, so it is let through for the test.
-    note.style.pointerEvents = 'none';
+    // and the hint take no presses, so the test looks straight through them.
     gone = underLayer(stepTarget, stepTarget.getBoundingClientRect(), null);
-    note.style.pointerEvents = '';
   }
   ring.style.display = gone ? 'none' : '';
   const view0 = window.visualViewport || { height: window.innerHeight, offsetTop: 0 };
@@ -470,6 +579,20 @@ function placeStep() {
   // Within what the screen shows, even where the page is wider than it.
   const view = window.visualViewport
     || { width: window.innerWidth, height: window.innerHeight, offsetLeft: 0, offsetTop: 0 };
+  // The editor's and the chart's hint in their own place, over the note at
+  // their upper edge, whatever was tapped in them.
+  const spot = FIXED[stepId] && ownSpot(FIXED[stepId]);
+  if (spot) {
+    const width = Math.min(spot.width, view.width - 24);
+    note.classList.add('demo-fixed');
+    fitOver(spot, width);
+    note.style.left = `${Math.max(view.offsetLeft + 12, Math.min(view.offsetLeft + view.width - width - 12, spot.left))}px`;
+    const h = note.offsetHeight;
+    note.style.top = `${Math.max(view.offsetTop + 12, Math.min(view.offsetTop + view.height - h - 12, spot.top))}px`;
+    return;
+  }
+  note.classList.remove('demo-fixed');
+  unfit();
   note.style.width = `${view.width - 24}px`;
   note.style.left = `${view.offsetLeft + 12}px`;
   const height = note.offsetHeight;
@@ -495,6 +618,7 @@ function step(hit) {
   stepTarget = hit.target;
   watch(true);
   note.innerHTML = esc(textOf(hit.id));
+  note.classList.remove('demo-margin', 'demo-fixed');
   note.classList.add('demo-step');
   note.hidden = false;
 
@@ -507,18 +631,16 @@ function step(hit) {
   shield = layer;
   placeStep();
 
-  // For its first moment the hint is only shown: it takes no press and no
-  // press puts it away. A tap already on its way was aimed at the page as it
-  // was, and the second half of a double tap is not a reader putting the hint
-  // away. A press under way when that moment is over is let finish first,
-  // click and all; not for ever, in case its end never arrives.
+  // For its first moment the hint is only shown: no press puts it away. A tap
+  // already on its way was aimed at the page as it was, and the second half
+  // of a double tap is not a reader putting the hint away. A press under way
+  // when that moment is over is let finish first, click and all; not for
+  // ever, in case its end never arrives.
   //
-  // After that the next press puts it away. One on the page goes on to do what
-  // it does: the hint explains the page, it does not stand between the reader
-  // and a control, and the layer that dims the page takes no presses
-  // (demo.css). One on the hint's own text does nothing else: the reader is
-  // not aiming at what lies under the hint. There the hint stays until the
-  // press's click, which would otherwise land on whatever is beneath.
+  // After that the next press puts it away, and goes on to do what it does:
+  // the hint explains the page, it does not stand between the reader and a
+  // control. Neither the hint nor the layer that dims the page takes presses
+  // (demo.css). Without a press it goes after its reading time.
   const from = performance.now() + 400;
   const arm = () => {
     const now = performance.now();
@@ -527,16 +649,11 @@ function step(hit) {
       return;
     }
     stepArm = null;
-    note.classList.add('demo-solid');
-    note.addEventListener('mousedown', holdPress);
-    note.addEventListener('click', noteTap);
-    note.addEventListener('pointercancel', noteTap);
-    stepClose = event => {
-      if (!note.contains(event.target)) endStep(layer);
-    };
-    stepTap = () => endStep(layer);
+    stepClose = () => endStep(layer);
     document.addEventListener('pointerdown', stepClose, true);
   };
+  clearTimeout(stepTimer);
+  stepTimer = setTimeout(() => endStep(layer), readingTime(textOf(hit.id)));
   stepArm = setTimeout(arm, 400);
 }
 
@@ -551,21 +668,19 @@ function endStep(layer = shield) {
   if (!layer || shield !== layer) return;
   clearTimeout(stepArm);
   stepArm = null;
+  clearTimeout(stepTimer);
+  stepTimer = null;
   if (stepClose) {
     document.removeEventListener('pointerdown', stepClose, true);
     stepClose = null;
   }
-  stepTap = null;
   stepId = null;
   shield = null;
   stepTarget = null;
   watch(false);
   if (note) {
     note.hidden = true;
-    note.classList.remove('demo-step', 'demo-solid');
-    note.removeEventListener('mousedown', holdPress);
-    note.removeEventListener('click', noteTap);
-    note.removeEventListener('pointercancel', noteTap);
+    note.classList.remove('demo-step');
   }
 }
 
@@ -590,7 +705,7 @@ function onTap(event) {
   if (!on || !narrow() || shield || pendingStep || walking()) return;
   const hit = pressed || hintAt(event.target);
   pressed = null;
-  if (!hit || seen.has(hit.id)) return;
+  if (!hit || seen.has(hit.id) || (FIXED[hit.id] && dismissed.has(FIXED[hit.id]))) return;
   const x = event.clientX;
   const y = event.clientY;
   // After the tap has done what it does: the hint explains it, it does not stop
@@ -598,7 +713,7 @@ function onTap(event) {
   // drawn the element again, in which case the one now under the finger is it.
   pendingStep = setTimeout(() => {
     pendingStep = null;
-    if (!on || shield || seen.has(hit.id)) return;
+    if (!on || shield || seen.has(hit.id) || (FIXED[hit.id] && dismissed.has(FIXED[hit.id]))) return;
     // A tap that pinned a year on the chart did what the chart's hint says:
     // no hint over it. A tap on the chart that pinned nothing still has one.
     if (hit.id === 'chartYear' && performance.now() - yearTapAt < 1500) return;
@@ -632,7 +747,12 @@ function renderToggle() {
 function setOn(value) {
   on = value;
   try { localStorage.setItem(STORE, on ? '1' : '0'); } catch (e) { /* kept for this visit */ }
+  // Turned on again, every note may show once more.
+  dismissed.clear();
+  seen.clear();
+  expired = null;
   if (!on) {
+    clearTimeout(readTimer);
     clearTimeout(pendingStep);
     pendingStep = null;
     pendingHit = null;
@@ -669,6 +789,18 @@ export function initDemo() {
     }
   });
   document.addEventListener('hvStateChanged', schedule);
+  // Another parameter in the editor: its note may show again.
+  document.addEventListener('change', event => {
+    if (event.target && event.target.id === 'time-variant-param') {
+      dismissed.delete('editor');
+      seen.delete('curveDrag');
+      seen.delete('curveNumber');
+    }
+  }, true);
+  // A value typed in the editor puts its note away.
+  document.addEventListener('input', event => {
+    if (event.target instanceof Element && event.target.matches('.curve-editor-num')) dismissEditor();
+  }, true);
   document.addEventListener('hvYearClick', () => { yearTapAt = performance.now(); });
   document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('pointerup', onTap);
