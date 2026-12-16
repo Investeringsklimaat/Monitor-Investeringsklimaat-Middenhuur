@@ -45,6 +45,9 @@
 .tv-tab:first-child { padding-left: 0; }
 .tv-tab:hover { color: #1a1a1a; }
 .tv-tab[aria-selected="true"] { color: #1a1a1a; font-weight: 700; border-bottom-color: #333; }
+/* The ring sits inside the tab: the row of tabs scrolls and would clip it */
+.tv-tab:focus { outline: none; }
+.tv-tab:focus-visible { outline: 2px solid #2a78d6; outline-offset: -2px; }
 .tv-unit { font-weight: 400; }
 /* Row 3: the sensitivity, and the two resets at the right */
 .tv-sub {
@@ -57,6 +60,16 @@
     font-size: 11.5px;
 }
 .tv-sub .tvp-sensitivity { margin: 0; }
+/* The sale price's note: one small grey line between the sensitivity and the
+   editor. Hidden, not removed, for the other parameters, so its line stays
+   and nothing moves. A line of its own rather than a place beside the
+   sensitivity: there, next to a longer sensitivity text, it wrapped the row
+   onto a second line for some parameters and not for others. */
+.tv-note {
+    margin: 2px 0 0; line-height: 14px;
+    font-size: 11px; color: #8a8a8a;
+}
+.tv-note.tv-note-off { visibility: hidden; }
 .tv-actions { display: flex; gap: 8px; margin-left: auto; }
 .tv-btn {
     border: 1px solid #333; border-radius: 0; background: #fff; color: #1a1a1a;
@@ -65,12 +78,10 @@
 .tv-btn:hover { background: #333; color: #fff; }
 .tv-btn:disabled, .tv-btn:disabled:hover { color: #aaa; border-color: #d4d4d4; background: #fff; cursor: default; }
 
-/* The editor scrolls sideways on a narrow screen rather than squeezing 17 years.
-   The width it needs is asked of what is inside the scrolling box, not of the
-   box itself, which would push the whole page out sideways with it. */
-#vertical-sliders-container { overflow-x: auto; }
-.curve-editor { position: relative; }
-.curve-editor-chart, .curve-editor-values { min-width: 760px; }
+/* The editor is as wide as the chart and draws its years at the chart's own
+   positions (js/modules/editor-fit.js): it has no width of its own to keep
+   and never scrolls sideways. */
+.curve-editor { position: relative; min-width: 0; }
 .curve-editor-chart {
     width: 100%;
     height: 108px;
@@ -87,6 +98,8 @@
     gap: 1px;
     width: 42px;
 }
+/* Where the fields do not fit even in a smaller type, every other one shows */
+.curve-editor-cell.thin-off { display: none; }
 .curve-editor-num {
     width: 100%;
     box-sizing: border-box;
@@ -95,7 +108,7 @@
     border-bottom-color: #d0d0d0;
     border-radius: 0;
     background: transparent;
-    font-size: 11px;
+    font-size: var(--cell-font, 11px);
     text-align: center;
     color: #6b6b6b;
     font-variant-numeric: tabular-nums;
@@ -110,9 +123,34 @@
 .curve-editor-cell.current:not(.edited) .curve-editor-num { background: #f0f0f0; }
 .curve-editor-cell.current .curve-editor-year { color: #1a1a1a; font-weight: 700; }
 .curve-editor-year { font-size: 9.5px; color: #9a9a9a; }
-/* Under the chart, the editor reaches into the block's padding: room for the
-   axis's figures left of the years that stand under the chart's. */
-.hv-main #vertical-sliders-container { margin: 0 -16px; }
+
+/* On a phone: the points only show, the row holds the years alone, and a tap
+   on a year gives its one field under the editor, with a reset beside it */
+.curve-editor-phone .curve-editor-values { height: 16px; }
+.curve-editor-phone .curve-editor-num { display: none; }
+.curve-editor-phone .curve-editor-cell { cursor: pointer; }
+.curve-editor-cell.edited .curve-editor-year { color: #1a1a1a; }
+.curve-editor-phone .curve-editor-cell.edited .curve-editor-year { background: #dde5f0; }
+.curve-editor-cell.picked .curve-editor-year { color: #1a1a1a; font-weight: 700; text-decoration: underline; }
+.curve-editor-pick { display: none; }
+.curve-editor-phone .curve-editor-pick {
+    display: flex; align-items: center; gap: 10px;
+    height: 30px; padding: 2px 0 0;
+    visibility: hidden;
+}
+.curve-editor-phone .curve-editor-pick.on { visibility: visible; }
+.curve-editor-pick label { display: flex; align-items: center; gap: 6px; }
+.curve-editor-pick-year { font-size: 12px; font-weight: 700; color: #1a1a1a; font-variant-numeric: tabular-nums; }
+.curve-editor-pick .curve-editor-pick-num {
+    display: block; width: 96px; font-size: 16px; padding: 3px 4px;
+    border: 1px solid #b0b0b0; background: #fff; color: #1a1a1a;
+}
+.curve-editor-pick-reset {
+    border: 0; background: none; padding: 4px 2px;
+    font-size: 12px; color: #2a78d6; text-decoration: underline; text-underline-offset: 3px;
+    cursor: pointer; visibility: hidden;
+}
+.curve-editor-pick-reset.on { visibility: visible; }
 
 /* The guide from the point held in the editor to the chart's IRR point */
 .hv-main { position: relative; }
@@ -130,7 +168,6 @@
 
 @media (max-width: 700px) {
     .tv-editor { padding: 0 10px 6px; }
-    .hv-main #vertical-sliders-container { margin: 0 -10px; }
     .tv-actions { width: 100%; flex-wrap: wrap; }
     .tv-actions .tv-btn { flex: 1; }
 }

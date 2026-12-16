@@ -25,6 +25,7 @@ import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
 import { settingSensitivity } from './sensitivity.js';
 import { heldEdits } from './api.js';
+import { termHtml } from './demo.js';
 
 const GROUPS = ['market', 'investor', 'model'];
 const HINT_KEYS = { market: 'Editor hint', investor: 'Inputs hint', model: 'Inputs hint' };
@@ -87,13 +88,24 @@ export function openGroupName() {
   return openName;
 }
 
+// Whether the curve editor works as on a phone (a tap on a year, one field):
+// its hint says so there. Told by the editor itself (js/main.js).
+let editorPhone = false;
+export function setEditorPhone(phone) {
+  if (phone === editorPhone) return;
+  editorPhone = phone;
+  showHint();
+}
+
 function showHint() {
   const hint = document.getElementById('ig-hint');
   if (!hint) return;
   // A touch screen taps: the editor's hint says so there
   const touch = window.matchMedia && (window.matchMedia('(hover: none)').matches
     || window.matchMedia('(pointer: coarse)').matches);
-  const key = HINT_KEYS[openName] === 'Editor hint' && touch ? 'Editor hint touch' : HINT_KEYS[openName];
+  let key = HINT_KEYS[openName];
+  if (key === 'Editor hint' && editorPhone) key = 'Editor hint phone';
+  else if (key === 'Editor hint' && touch) key = 'Editor hint touch';
   hint.setAttribute('data-i18n', key);
   hint.textContent = i18n.t(key);
 }
@@ -303,7 +315,8 @@ function investorHtml() {
     const sub = key === 'mortgage_spread'
       ? `<span class="ig-sub">${esc(t('mortgage_spread_sub'))}</span>`
       : `<span class="ig-sub ig-sens-head" data-sens-head="${key}"></span>`;
-    return `<div class="ig-tr"><div class="ig-rh"><span class="ig-name">${esc(t(key))}</span>${sub}</div>${cells}</div>`;
+    const term = key === 'ltv' ? ' data-term="ltv"' : '';
+    return `<div class="ig-tr"><div class="ig-rh"><span class="ig-name"${term}>${esc(t(key))}</span>${sub}</div>${cells}</div>`;
   };
   // The taxes are the tax authority's: their source stands once, by the heading
   const taxSources = page.settingsConfig?.taxes || {};
@@ -321,10 +334,14 @@ function investorHtml() {
 // ---------------------------------------------------------------------------
 // Model.
 
+// The labels that are a term, for its explanation (demo.js).
+const MODEL_TERMS = { beta: 'beta', liqPremium: 'liq' };
+
 function modelRow(key, note = '') {
   const label = t(key);
+  const term = MODEL_TERMS[key] ? ` data-term="${MODEL_TERMS[key]}"` : '';
   const body = inputs.SPECS[key].kind === 'switch' ? switchControl(key, label)
-    : `<span class="ig-name">${esc(label)}</span>${control(key, null, label)}`;
+    : `<span class="ig-name"${term}>${esc(label)}</span>${control(key, null, label)}`;
   return `<div class="ig-mrow${inputs.SPECS[key].kind === 'switch' ? ' ig-mswitch' : ''}">${body}<span class="ig-note" data-note="${key}">${note}</span></div>`;
 }
 
@@ -338,7 +355,7 @@ function modelHtml() {
       ${modelRow('useCpbExit')}
     </section>
     <section class="ig-block">
-      <h5 class="ig-block-title">${esc(t('normBlock'))}</h5>
+      <h5 class="ig-block-title">${termHtml(t('normBlock'))}</h5>
       ${modelRow('beta')}
       ${modelRow('liqPremium')}
       ${modelRow('rfFollowsMortgage')}
@@ -378,7 +395,19 @@ function sync() {
   };
   switchNote('useCpbExit', 'CPB growth on', 'CPB growth off');
   switchNote('rfFollowsMortgage', 'Rf follows on', 'Rf follows off');
+  spreadInUse();
   writeSensitivities();
+}
+
+// The rent spread is added to CPB's inflation, so with CPB-based growth off it
+// is not used: its slider, number and reset are greyed out and disabled (a
+// disabled control is passed over by Tab as well), its formula line greyed.
+function spreadInUse() {
+  const box = document.querySelector('#ig-model .ig-input[data-key="rentSpread"]');
+  if (!box) return;
+  const off = !inputs.get('useCpbExit');
+  box.closest('.ig-mrow')?.classList.toggle('ig-disabled', off);
+  box.querySelectorAll('.ig-range, .ig-num, .ig-reset').forEach(el => { el.disabled = off; });
 }
 
 /**

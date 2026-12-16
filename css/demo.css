@@ -27,6 +27,9 @@
 .demo-note.demo-margin { font-size: 10.5px; line-height: 1.4; padding: 5px 7px; text-align: left; }
 /* where that margin is too narrow: over the frame's own note at its upper edge */
 .demo-note.demo-fixed { font-size: 11px; line-height: 1.4; padding: 5px 9px; text-align: left; }
+/* the stand-in for a legend item drawn on the chart's canvas: only a box the
+   note is placed by, nothing seen and no pointer taken */
+.demo-legend-proxy { position: absolute; pointer-events: none; visibility: hidden; }
 .demo-leader {
     position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; overflow: visible;
 }
@@ -55,5 +58,12 @@
         white-space: nowrap;
     }
 }
+
+/* A term with an explanation is something a finger can tap. A phone moves a
+   tap to the nearest control it knows can take one; a rule for :active marks
+   the term as such, so a tap on the label of β or the liquidity premium stays
+   on the label instead of landing on the slider just under it (and setting
+   it). It changes nothing that shows. */
+[data-term]:active { -webkit-tap-highlight-color: transparent; }
 
 @media print { .demo-note, .demo-leader, .demo-shield { display: none !important; } }

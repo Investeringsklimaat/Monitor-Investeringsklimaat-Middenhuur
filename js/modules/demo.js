@@ -54,19 +54,94 @@ export const HINTS = [
   { id: 'typeSummary', selector: "#type-summary" },
   { id: 'chartPin', selector: "#chart-pin .hv-year-chip" },
   { id: 'chartYear', selector: "#returnChart" },
-  { id: 'curveDrag', selector: "#vertical-sliders-container .curve-editor-chart" },
+  // Not on a phone, where the editor's points cannot be dragged
+  { id: 'curveDrag', selector: "#vertical-sliders-container:not(.curve-editor-phone) .curve-editor-chart" },
   { id: 'curveNumber', selector: "#vertical-sliders-container .curve-editor-num" },
   { id: 'resetAll', selector: "#reset-defaults" },
   { id: 'groupMarket', selector: ".ig-group-tab[data-group='market']" },
   { id: 'groupInvestor', selector: ".ig-group-tab[data-group='investor']" },
   { id: 'groupModel', selector: ".ig-group-tab[data-group='model']" },
   { id: 'inputLocked', selector: "#ig-investor .ig-input.ig-locked, #ig-investor .ig-input.ig-locked *" },
-  { id: 'inputReset', selector: ".ig-reset" },
-  { id: 'inputSlider', selector: ".ig-range" },
-  { id: 'inputValue', selector: ".ig-num" },
+  // A control switched off (the rent spread with CPB-based growth off) has no
+  // hint: it would tell the reader to drag or type where nothing responds.
+  { id: 'inputReset', selector: ".ig-reset:not(:disabled)" },
+  { id: 'inputSlider', selector: ".ig-range:not(:disabled)" },
+  { id: 'inputValue', selector: ".ig-num:not(:disabled)" },
   { id: 'inputSwitch', selector: ".ig-switch" },
   { id: 'demoToggle', selector: "#demo-toggle" },
+  // The terms, where the page names them: the cards' titles, the chart's
+  // legend (through a stand-in, see legendHit), the DCF model's labels and the
+  // loan share in Investor. The fourth card as a whole says what its tick is.
+  { id: 'termIrr', selector: "[data-term='irr']" },
+  { id: 'termCapm', selector: "[data-term='capm']" },
+  { id: 'termBeta', selector: "[data-term='beta']" },
+  { id: 'termLiq', selector: "[data-term='liq']" },
+  { id: 'termLtv', selector: "[data-term='ltv']" },
+  { id: 'typesTick', selector: ".hv-card-types" },
 ];
+
+// The terms inside a running text: each one in a span of its own that carries
+// its hint, the rest as it is. Only IRR and the CAPM norm stand inside longer
+// titles; the other terms are a label of their own and carry data-term whole.
+const TERM_WORDS = /\bIRR\b|\bCAPM(?:[- ][Nn]orm)?\b/g;
+function termParts(text) {
+  const parts = [];
+  let at = 0;
+  for (const match of String(text).matchAll(TERM_WORDS)) {
+    if (match.index > at) parts.push({ text: text.slice(at, match.index) });
+    parts.push({ text: match[0], term: match[0] === 'IRR' ? 'irr' : 'capm' });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at) });
+  return parts;
+}
+export function termHtml(text) {
+  return termParts(text).map(part => (part.term
+    ? `<span class="hv-term" data-term="${part.term}">${esc(part.text)}</span>` : esc(part.text))).join('');
+}
+export function termNodes(text) {
+  return termParts(text).map(part => {
+    if (!part.term) return document.createTextNode(part.text);
+    const span = document.createElement('span');
+    span.className = 'hv-term';
+    span.dataset.term = part.term;
+    span.textContent = part.text;
+    return span;
+  });
+}
+
+// The chart's legend is drawn on its canvas, so the pointer is on no element
+// of its own there. Each term has a stand-in: an empty element laid over the
+// legend item the pointer is on, inside the chart, taking no pointer, which
+// the note is placed by and points at.
+let legendItemsAt = null;    // (x, y) => { term, left, top, width, height } in the chart's pixels, or null
+const proxies = {};
+export function setLegendLookup(fn) {
+  legendItemsAt = fn;
+}
+function legendHit(node, x, y) {
+  if (!legendItemsAt || x === undefined || !(node instanceof Element)) return null;
+  const dom = node.closest('#returnChart');
+  if (!dom) return null;
+  const box = dom.getBoundingClientRect();
+  const item = legendItemsAt(x - box.left, y - box.top);
+  if (!item) return null;
+  const id = item.term === 'irr' ? 'termIrr' : 'termCapm';
+  if (!textOf(id)) return null;
+  let proxy = proxies[item.term];
+  if (!proxy || proxy.parentElement !== dom) {
+    proxy = document.createElement('span');
+    proxy.className = 'demo-legend-proxy';
+    proxy.setAttribute('aria-hidden', 'true');
+    dom.appendChild(proxy);
+    proxies[item.term] = proxy;
+  }
+  Object.assign(proxy.style, {
+    left: `${item.left}px`, top: `${item.top}px`, width: `${item.width}px`, height: `${item.height}px`,
+  });
+  return { target: proxy, id };
+}
+const isProxy = el => Boolean(el && el.classList && el.classList.contains('demo-legend-proxy'));
 
 let on = true;
 let active = null;           // { target, id }
@@ -97,7 +172,9 @@ const textOf = id => {
 };
 const narrow = () => document.documentElement.clientWidth < 700 || window.matchMedia('(hover: none)').matches;
 
-function hintAt(node) {
+function hintAt(node, x, y) {
+  const legend = legendHit(node, x, y);
+  if (legend) return legend;
   for (let el = node; el && el !== document.body; el = el.parentElement) {
     if (!(el instanceof Element)) continue;
     for (const hint of HINTS) {
@@ -472,7 +549,10 @@ function hide(now = false) {
 
 function onOver(event) {
   if (!on || narrow()) return;
-  const hit = hintAt(event.target);
+  consider(hintAt(event.target, event.clientX, event.clientY), event);
+}
+
+function consider(hit, event) {
   if (!hit) {
     if (active && !document.contains(active.target)) hide(true);
     return;
@@ -518,6 +598,21 @@ function onMove(event) {
   if ((event.buttons & 1) && lastPress && lastPress.target instanceof Element
       && lastPress.target.closest('#vertical-sliders-container .curve-editor-chart')) {
     if (!dismissed.has('editor')) dismissEditor();
+  }
+  // Over the chart the pointer goes from the plot to a legend item and back
+  // without leaving its canvas: which of them it is on is asked at every move.
+  if (on && !narrow() && !(event.buttons & 1) && event.target instanceof Element
+      && event.target.closest('#returnChart')) {
+    const hit = hintAt(event.target, event.clientX, event.clientY);
+    if (expired && isProxy(expired) && (!hit || hit.target !== expired)) expired = null;
+    const now = pendingHit || active;
+    if (!now || !hit || now.target !== hit.target || now.id !== hit.id) {
+      if (hit) consider(hit, event);
+      else if (pendingHit && isProxy(pendingHit.target)) { clearTimeout(showTimer); pendingHit = null; }
+      // Off the legend item, the note on it goes, unless another takes its place.
+      if (active && isProxy(active.target) && !pendingHit
+          && !(hit && active.target === hit.target && active.id === hit.id)) hide();
+    }
   }
   if (!active || narrow() || active.source === 'focus') return;
   active.x = event.clientX;
@@ -698,12 +793,12 @@ function onDown(event) {
   // A second press soon after the first is a double tap or a double-click,
   // which the hint must not get in the way of.
   if (pendingStep) { clearTimeout(pendingStep); pendingStep = null; }
-  pressed = on && narrow() ? hintAt(event.target) : null;
+  pressed = on && narrow() ? hintAt(event.target, event.clientX, event.clientY) : null;
 }
 
 function onTap(event) {
   if (!on || !narrow() || shield || pendingStep || walking()) return;
-  const hit = pressed || hintAt(event.target);
+  const hit = pressed || hintAt(event.target, event.clientX, event.clientY);
   pressed = null;
   if (!hit || seen.has(hit.id) || (FIXED[hit.id] && dismissed.has(FIXED[hit.id]))) return;
   const x = event.clientX;
@@ -728,7 +823,7 @@ function onTap(event) {
       step(hit);
       return;
     }
-    const again = hintAt(document.elementFromPoint(x, y));
+    const again = hintAt(document.elementFromPoint(x, y), x, y);
     step(again && again.id === hit.id ? again : { id: hit.id, target: null });
   }, 350);
 }

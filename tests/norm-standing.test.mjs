@@ -26,8 +26,22 @@ test('norm standing: the first year of the data has no run line', () => {
 
 test('norm standing: equal when rounded to two decimals, no run line', () => {
   assert.deepEqual(normStanding(years, irr, capm, 3), { kind: 'equal', since: null, first: false });
-  // an equal year counts as above in the periods, so the run goes on through it
-  assert.deepEqual(normStanding(years, irr, capm, 4), { kind: 'above', since: 2013, first: false });
+  // an equal year ends the run: the year after it begins a new one
+  assert.deepEqual(normStanding(years, irr, capm, 4), { kind: 'above', since: null, first: true });
+});
+
+test('norm standing: an equal year ends the run, "since" counts from the year after it', () => {
+  const ys = [2010, 2011, 2012, 2013, 2014, 2015, 2016];
+  //          above above  equal  above  above  above  below
+  const i = [5, 5, 3.996, 5, 5, 5, 3];
+  const c = [4, 4, 4, 4, 4, 4, 4];
+  assert.deepEqual(normStanding(ys, i, c, 1), { kind: 'above', since: 2010, first: false });
+  assert.deepEqual(normStanding(ys, i, c, 2), { kind: 'equal', since: null, first: false });
+  assert.deepEqual(normStanding(ys, i, c, 3), { kind: 'above', since: null, first: true });
+  assert.deepEqual(normStanding(ys, i, c, 5), { kind: 'above', since: 2013, first: false });
+  assert.deepEqual(normStanding(ys, i, c, 6), { kind: 'below', since: null, first: true });
+  // strictly: 4.004 shows as 4.00, equal to the norm, so not above
+  assert.deepEqual(normStanding(ys, [5, 4.004, 5], c, 2), { kind: 'above', since: null, first: true });
 });
 
 test('norm standing: a missing value has no badge and no line', () => {
@@ -48,7 +62,7 @@ const refSeries = () => {
 const legendHasRef = () => {
   for (let i = drawn.length - 1; i >= 0; i--) {
     const l = drawn[i].legend;
-    if (l && l.data) return l.data.some(d => /Refer\w* IRR/.test(d.name || d));
+    if (l && l.data) return l.data.some(d => /Refer\w*[ -]IRR/.test(d.name || d));
   }
   return false;
 };

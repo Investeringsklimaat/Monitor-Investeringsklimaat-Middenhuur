@@ -93,6 +93,10 @@
 .ig-mrow.ig-mswitch .ig-note { grid-column: 1 / -1; padding-left: 22px; }
 .ig-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; flex: 1 1 auto; }
 .ig-check { width: 14px; height: 14px; margin: 0; accent-color: #1d3f72; cursor: pointer; }
+/* A setting not in use (the rent spread with CPB-based growth off): greyed out */
+.ig-mrow.ig-disabled .ig-name, .ig-mrow.ig-disabled .ig-input, .ig-mrow.ig-disabled .ig-note { opacity: 0.4; }
+.ig-mrow.ig-disabled .ig-range, .ig-mrow.ig-disabled .ig-num, .ig-mrow.ig-disabled .ig-reset { cursor: not-allowed; }
+.ig-mrow.ig-disabled .ig-num { border-bottom-color: transparent; }
 
 /* A phone: each group its own height, the table one type under another */
 @media (max-width: 700px) {

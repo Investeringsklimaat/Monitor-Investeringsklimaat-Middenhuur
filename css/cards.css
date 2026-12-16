@@ -87,6 +87,10 @@
    curve and values at the bottom of the window the whole chart still shows
    below the slim bar; a large screen keeps a taller chart. The title row lies
    over its top, so the height holds that row too. */
+/* The chart takes the keyboard (js/modules/chart.js): a ring only when it was
+   reached with the keyboard, not after a click on a year */
+#returnChart:focus { outline: none; }
+#returnChart:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
 .hv-main .chart-container #returnChart {
     height: clamp(426px, calc(100vh - 301px), 726px);
     min-height: 426px;
@@ -197,6 +201,8 @@
 button.hv-year-chip { cursor: pointer; }
 .hv-year-chip.pinned { background: #333; color: #fff; }
 .hv-year-chip.pinned:hover { background: #000; }
+button.hv-year-chip:focus { outline: none; }
+button.hv-year-chip:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
 .hv-year-chip.muted { background: #fff; color: #555; border-color: #9a9a9a; font-weight: 500; }
 .hv-year-chip.muted:hover { background: #f0f0f0; }
 .hv-year-x { font-weight: 400; }
@@ -325,6 +331,18 @@ button.hv-year-chip { cursor: pointer; }
     margin-left: -1px; background: #1a1a1a;
 }
 .hv-type-tick[hidden] { display: none; }
+/* its key at the right of the card's title: the same dark tick, small, and
+   "CAPM" in grey. Floated, so only the first line of the title gives way to
+   it: the title keeps its one line (or two where titles wrap) and the card
+   its height. */
+.hv-tick-key {
+    float: right; margin-left: 6px; color: #9ca3af; font-size: 9px; letter-spacing: 0.02em;
+    text-transform: none; white-space: nowrap;
+}
+.hv-tick-key-mark {
+    display: inline-block; width: 2px; height: 10px; margin-right: 3px;
+    vertical-align: -1px; background: #1a1a1a;
+}
 .hv-type-value { text-align: right; }
 
 /* the sensitivity line under the chart: neutral text, the value in a pill */

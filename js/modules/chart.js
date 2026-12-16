@@ -28,7 +28,7 @@ export function getView() {
 }
 
 // The cloud is drawn from a fixed seed so it keeps its shape between renders
-// and can glide with the line instead of being reshuffled on every update.
+// instead of being reshuffled on every update.
 const CLOUD_SEED = 20261016;
 const CLOUD_LAYERS = 50;
 // How far the dots lie from the line, against the cloud as first drawn. Only
@@ -361,12 +361,16 @@ export function periodsOf(irr, capm) {
   return out;
 }
 
-// Where a year stands against the norm, for the third card, read from the same
-// periods as the background: kind 'above', 'below' or 'equal' (the two figures
-// as shown are the same), or null where a value is missing; since, the year the
-// unbroken period holding this year began, when that is an earlier year; first,
-// true when the period begins in this year, unless this is the first year with
-// both values (where nothing came before to compare). Equal or missing: neither.
+// Where a year stands against the norm, for the third card: kind 'above' (the
+// IRR as shown is strictly greater than the norm as shown), 'below' (strictly
+// smaller), 'equal' (the two figures as shown are the same), or null where a
+// value is missing; since, the first year of the unbroken run of years with
+// this same kind, when that is an earlier year; first, true when the run begins
+// in this year, unless this is the first year with both values (where nothing
+// came before to compare). A year where the two are equal, or a year without
+// both values, ends a run, so "since" counts from the year after it. The
+// periods behind the chart are drawn separately (periodsOf), where an equal
+// year is shaded with the years above. Equal or missing: neither line.
 export function normStanding(yearList, irr, capm, index) {
   const none = { kind: null, since: null, first: false };
   const v = irr[index];
@@ -374,9 +378,10 @@ export function normStanding(yearList, irr, capm, index) {
   if (!(index >= 0) || !Number.isFinite(v) || !Number.isFinite(c)) return none;
   const kind = shownStanding(v, c);
   if (kind === 'equal') return { kind: 'equal', since: null, first: false };
-  const p = periodsOf(irr, capm).find(q => q.start <= index && index <= q.end);
-  if (!p) return none;
-  if (p.start < index) return { kind, since: yearList[p.start], first: false };
+  const kindAt = i => (Number.isFinite(irr[i]) && Number.isFinite(capm[i]) ? shownStanding(irr[i], capm[i]) : null);
+  let start = index;
+  while (start > 0 && kindAt(start - 1) === kind) start--;
+  if (start < index) return { kind, since: yearList[start], first: false };
   const earlier = irr.slice(0, index).some((x, i) => Number.isFinite(x) && Number.isFinite(capm[i]));
   return { kind, since: null, first: earlier };
 }
@@ -422,8 +427,8 @@ const GRID_BOTTOM = 24;
 
 // The left: the widest of the axis's figures starts at the chart's left edge,
 // which is the left edge of the cards above it, and the plot starts after it.
-// Never nearer the edge than PLOT_LEFT_MIN: the curve editor puts its plot
-// under this one, and its own figures need that room left of it.
+// Never nearer the edge than PLOT_LEFT_MIN: the curve editor's years stand
+// at this plot's, and its own figures need that room left of the first.
 const PLOT_LEFT_MIN = 36;
 const Y_LABEL_GAP = 8;
 const Y_LABEL_SIZE = 11;
@@ -610,7 +615,6 @@ function cloudSeries(samples) {
       clip: true,
       silent: false,
       emphasis: { scale: false, itemStyle: { opacity: 0.8 } },
-      animationDelay: i => 250 + y * 45 + i * 3,
       data: samples[y].map((v, i) => {
         const layer = flatLayers[i];
         const k = mid > 0 ? Math.abs(rank[i] - mid) / mid : 0;
@@ -636,7 +640,6 @@ function endLabel(color) {
     fontFamily: MONO,
     fontSize: 11,
     fontWeight: 600,
-    valueAnimation: true,
     formatter: p => fmt(Array.isArray(p.value) ? p.value[1] : p.value)
   };
 }
@@ -658,8 +661,7 @@ function lineSeries() {
       itemStyle: { color: COLORS.irr, borderColor: '#fff', borderWidth: 2, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
       lineStyle: { width: 3.5, color: COLORS.irr, shadowBlur: 12, shadowColor: 'rgba(29, 63, 114, 0.35)' },
       emphasis: { scale: 2, itemStyle: { borderWidth: 3, shadowBlur: 10, shadowColor: 'rgba(29, 63, 114, 0.5)' } },
-      endLabel: endLabel(COLORS.irr),
-      animationDuration: 1400
+      endLabel: endLabel(COLORS.irr)
     },
     {
       id: 'capm',
@@ -672,12 +674,11 @@ function lineSeries() {
       itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
       lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(196, 98, 58, 0.22)' },
       emphasis: { scale: 2 },
-      endLabel: endLabel(COLORS.capm),
-      animationDuration: 1400
+      endLabel: endLabel(COLORS.capm)
     },
     {
       // Kept in the option even when hidden, so a type switch is a plain merge
-      // and the line glides instead of being torn down and rebuilt.
+      // instead of the line being torn down and rebuilt.
       id: 'ref',
       name: i18n.t('Reference IRR'),
       type: 'line',
@@ -813,11 +814,13 @@ function buildOption() {
           ? [{ name: i18n.t('CAPM norm with customized DCF'), icon: 'circle' }] : [])
       ];
 
+  // Which term each item names: the IRR lines and the CAPM norm's.
+  legendTerms = legendData.map(item => (/CAPM/.test(item.name) ? 'capm' : 'irr'));
+
   return {
-    animationDuration: 1200,
-    animationEasing: 'cubicOut',
-    animationDurationUpdate: 800,
-    animationEasingUpdate: 'cubicInOut',
+    // No animation anywhere: a restore, an edit, a type switch, a language
+    // or a reload shows the new figures at once, never a line on its way.
+    animation: false,
     textStyle: { fontFamily: MONO },
     // Room on the right for the end labels
     grid: { left: plotLeft, right: buildGridRight(), top: gridTop(), bottom: GRID_BOTTOM },
@@ -895,8 +898,9 @@ function buildOption() {
 }
 
 // What the page is told about the year under the pointer: hover and leave for
-// a pointer that can hover, click for a click or a tap on a year.
-let yearListener = { hover() {}, leave() {}, click() {} };
+// a pointer that can hover, click for a click or a tap on a year, unpin for
+// Escape on the focused chart.
+let yearListener = { hover() {}, leave() {}, click() {}, unpin() {} };
 // A touch screen has no hover: a tap pins, and the crosshair it leaves behind
 // says nothing about where a pointer is.
 const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
@@ -936,15 +940,113 @@ function bindAxisPointer() {
     const year = years[Math.round(index)];
     if (year !== undefined) {
       yearListener.click(year);
-      // For the explanations: a tap that pinned a year needs no hint (demo.js)
+      // For the explanations: a tap that pinned a year needs no hint (demo.js),
+      // and on a phone the editor's field for the year takes the keyboard
       document.dispatchEvent(new CustomEvent('hvYearClick', { detail: { year } }));
+      // A tap is a click here at its touchend. The browser's own mouse events
+      // for it follow later, where the page has moved to by then (the field
+      // scrolled into view) and would take the keyboard from the field.
+      if (e.event && e.event.type === 'touchend' && e.event.cancelable) e.event.preventDefault();
     }
   });
+}
+
+// The chart with the keyboard: Tab reaches it, Left and Right move the year as
+// the pointer would (the crosshair, the figures and the cards follow through
+// the same updateAxisPointer path as a hover), Home and End go to the first
+// and last year, Enter pins the year as a click does, Escape unpins. The
+// keyboard's year is let go when the chart loses focus, as a hover is when the
+// pointer leaves.
+let keyIndex = -1;
+
+function moveKeyYear(index) {
+  if (!chart || !years.length) return;
+  keyIndex = Math.max(0, Math.min(years.length - 1, index));
+  const x = chart.convertToPixel({ xAxisIndex: 0 }, keyIndex);
+  const value = view === 'boxplot' ? null : irrValues[keyIndex];
+  const y = Number.isFinite(value) ? chart.convertToPixel({ yAxisIndex: 0 }, value)
+    : (chart.getHeight() - GRID_BOTTOM + gridTop()) / 2;
+  chart.dispatchAction({ type: 'showTip', x, y });
+  // A touch screen's chart does not pass a hover on (canHover); the keyboard
+  // is no touch, so it tells the page itself.
+  yearListener.hover(years[keyIndex]);
+}
+
+function dropKeyYear() {
+  if (keyIndex < 0) return;
+  keyIndex = -1;
+  if (chart) chart.dispatchAction({ type: 'hideTip' });
+  showFigures(-1);
+  yearListener.leave();
+}
+
+// The container outlives a reset's new chart, so it is bound once. The
+// tests hand over a stand-in without events, which has nothing to bind.
+const keyBound = new WeakSet();
+function bindKeys(container) {
+  if (keyBound.has(container) || typeof container.addEventListener !== 'function') return;
+  keyBound.add(container);
+  container.tabIndex = 0;
+  container.setAttribute('role', 'group');
+  const label = () => container.setAttribute('aria-label', i18n.t('Chart keys'));
+  label();
+  document.addEventListener('languageChanged', label);
+  container.addEventListener('keydown', event => {
+    if (!chart || !years.length || event.altKey || event.ctrlKey || event.metaKey) return;
+    // The first key starts from the year the cards show.
+    const shownAt = years.findIndex(y => String(y) === String(shownYear));
+    const at = keyIndex >= 0 ? Math.min(keyIndex, years.length - 1)
+      : (shownAt >= 0 ? shownAt : years.length - 1);
+    switch (event.key) {
+      case 'ArrowLeft': moveKeyYear(at - 1); break;
+      case 'ArrowRight': moveKeyYear(at + 1); break;
+      case 'Home': moveKeyYear(0); break;
+      case 'End': moveKeyYear(years.length - 1); break;
+      case 'Enter': yearListener.click(years[at]); break;
+      case 'Escape': yearListener.unpin(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+  container.addEventListener('blur', dropKeyYear);
+}
+
+// Focus back on the chart, after its pinned year was let go with the keyboard
+// on the chip that held it (cards.js): the chip itself is gone.
+export function focusChart() {
+  if (chart) chart.getDom().focus();
 }
 
 // What the chart draws, for the cards: they read the same series.
 export function getSeries() {
   return { years: [...years], irr: [...irrValues], capm: [...capmValues], view };
+}
+
+// The legend item at a point of the chart, in its pixels, and the term it
+// names (the IRR or the CAPM norm), for the explanations (demo.js): the legend
+// is drawn on the canvas, so no element of the page stands for an item.
+let legendTerms = [];
+export function legendItemAt(x, y) {
+  if (!chart) return null;
+  try {
+    const model = chart.getModel().getComponent('legend');
+    const legendView = model && chart.getViewOfComponentModel(model);
+    if (!legendView || typeof legendView.getContentGroup !== 'function') return null;
+    let found = null;
+    legendView.getContentGroup().eachChild(child => {
+      if (found) return;
+      const term = legendTerms[child.__legendDataIndex];
+      if (!term) return;
+      const rect = child.getBoundingRect().clone();
+      rect.applyTransform(child.getComputedTransform());
+      if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) {
+        found = { term, left: rect.x, top: rect.y, width: rect.width, height: rect.height };
+      }
+    });
+    return found;
+  } catch (e) {
+    return null;
+  }
 }
 
 // The box of a year, as the box view draws it.
@@ -987,24 +1089,28 @@ export function setYearMarks(shown, pinned) {
   });
 }
 
-// Where the plot's first and last year bands begin and end, in the window's
-// pixels: the curve editor puts its years under these (js/modules/curve-editor.js).
-export function plotEdges() {
-  if (!chart) return null;
+// Where each year stands, in the window's pixels: the one source for the
+// curve editor's years and its guide line (js/modules/curve-editor.js), read
+// from the x axis as drawn, so the editor never works out a position itself.
+// top: the top of the plot area as drawn, where the guide line ends.
+export function yearPositions() {
+  if (!chart || !years.length) return null;
   const box = chart.getDom().getBoundingClientRect();
   if (!box.width) return null;
-  // The top of the plot area as drawn, for the curve editor's guide line.
+  let xs;
   let top = gridTop();
   try {
+    xs = years.map((_, i) => box.left + chart.convertToPixel({ xAxisIndex: 0 }, i));
     const rect = chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
     if (rect && Number.isFinite(rect.y)) top = rect.y;
-  } catch (e) { /* the grid's own setting is where it is drawn */ }
-  return { left: box.left + plotLeft, right: box.right - buildGridRight(), top: box.top + top,
-    count: years.length };
+  } catch (e) {
+    return null;
+  }
+  if (!xs.every(Number.isFinite)) return null;
+  return { xs, top: box.top + top };
 }
 
-// The IRR point of a year, in the window's pixels, where it is drawn now
-// (while the line glides to new figures, where it is on the way).
+// The IRR point of a year, in the window's pixels, where it is drawn now.
 export function irrPointAt(year) {
   if (!chart) return null;
   const i = years.findIndex(y => String(y) === String(year));
@@ -1077,6 +1183,7 @@ export function destroyChart() {
   if (figLayer) figLayer.remove();
   figLayer = null;
   figIndex = -1;
+  keyIndex = -1;
   if (stopWatchingSize) stopWatchingSize();
   stopWatchingSize = null;
 }
@@ -1098,6 +1205,7 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
 
   chart = echarts.init(chartContainer, null, { renderer: 'canvas' });
   bindAxisPointer();
+  bindKeys(chartContainer);
   bindLegend();
   if (stopWatchingSize) stopWatchingSize();
   stopWatchingSize = watchSize(chartContainer, handleResize);
@@ -1125,8 +1233,8 @@ export function updateChart(newIRRValues, newRequiredReturnValues, referenceData
   const viewChanged = renderedView !== view;
   highlightedYear = null;
 
-  // A view switch replaces the series, so the dots do not morph into boxes; a
-  // data change keeps the same series ids so everything glides.
+  // A view switch replaces the series, so no dot is left among the boxes; a
+  // data change keeps the same series ids and is merged.
   chart.setOption(buildOption(), viewChanged);
   renderedView = view;
   changed();
@@ -1167,8 +1275,8 @@ export function setCloudBases(values, inUse = true) {
   // What is drawn, not what is held: while the lines are not in use the cloud
   // belongs to the line in force whatever they are, so taking in a fresh set
   // for the average's tab changes no dot and must not redraw. A redraw here
-  // would be a rebuild, which undoes the merge the chart has just glided
-  // through, and a type's tab takes in a fresh set on every recalculation.
+  // would be a rebuild, which undoes the merge the chart has just made, and a
+  // type's tab takes in a fresh set on every recalculation.
   const drawn = () => (cloudBasesInUse ? JSON.stringify(cloudBases) : 'the line in force');
   const before = drawn();
   const linesBefore = cloudLines().length;
@@ -1177,8 +1285,8 @@ export function setCloudBases(values, inUse = true) {
   if (before === drawn()) return;
   // One line more or fewer is one set of cloud series more or fewer, so those
   // are replaced rather than merged and the layers are drawn again for the new
-  // number. The same number of lines with new values glides, as every other
-  // change of the figures does.
+  // number. The same number of lines with new values is merged, as every
+  // other change of the figures is.
   const rebuild = cloudLines().length !== linesBefore;
   if (rebuild) {
     layers = null;

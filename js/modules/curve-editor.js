@@ -9,6 +9,12 @@
 // Under each handle its value is always an editable number: Tab moves to the
 // next year, Enter applies.
 //
+// Where each year stands is the chart's: the editor reads the chart's year
+// positions and draws its points, fields and labels there (editor-fit.js). On
+// a phone, where the years stand too close to drag or to type under each, the
+// points only show the course: a tap on a year gives one field for that year
+// under the editor, with a reset beside it.
+//
 // Same interface as the VerticalSliders it replaces (setData, getValues,
 // resetValues), so every edit goes through the existing time-variant path
 // (/apply_parameter_changes) and the results are the ones the sliders gave.
@@ -16,6 +22,9 @@
 import i18n from '../i18n.js';
 import { MONO } from './theme.js';
 import { readNumber, watchSize, formatNumber } from './utils.js';
+import {
+  FONT_MAX, localPositions, spacingOf, isPhone, fieldFit, labelStep, keeps, editorPlot,
+} from './editor-fit.js';
 
 // ECharts goes by the browser's name, and under Edge's it listens to pointer
 // events alone, of which it passes over every move of a finger or a pen: a
@@ -33,8 +42,6 @@ const LINE = '#7a7a7a';
 // An edited year: a light tint in its point and its value cell (the cell's in
 // css/curve-editor.css)
 const TINT = '#dde5f0';
-// The plot's own margins where it does not stand under the chart's years
-const OWN_GRID = { left: 52, right: 12 };
 
 // Range, a drag's rounding and display per parameter, in the units the server
 // sends (CPB inflation as a decimal, the rest as shown). A typed value is not
@@ -53,12 +60,14 @@ const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').m
 
 export class CurveEditor {
   // onYear, when given, hears of the year a drag or a focused field holds, and
-  // of null when the drag ends or the field is left.
-  constructor(container, onValueChange, getOriginal, onYear = null) {
+  // of null when the drag ends or the field is left. onMode hears whether the
+  // editor works as on a phone, each time that changes.
+  constructor(container, onValueChange, getOriginal, onYear = null, onMode = null) {
     this.container = container;
     this.onValueChange = onValueChange;
     this.getOriginal = getOriginal;
     this.onYear = onYear;
+    this.onMode = onMode;
     this.years = [];
     this.values = [];
     this.paramType = '';
@@ -70,12 +79,17 @@ export class CurveEditor {
     this.current = null;
     // The year the pointer is on, while no point is dragged
     this.hovered = null;
-    // Where the plot stands: under the chart's years (getEdges gives them) or
-    // in its own margins
-    this.getEdges = null;
-    this.grid = { ...OWN_GRID };
+    // The chart's year positions (getPositions gives them in the window's x),
+    // and the same in the editor's own box; none until the chart is drawn
+    this.getPositions = null;
+    this.xs = null;
+    // Whether it works as on a phone, and the year its one field holds there
+    this.phone = false;
+    this.picked = -1;
+    // How the value fields fit: every step'th one, in this font and width
+    this.fit = { step: 1, width: 42, font: FONT_MAX };
 
-    document.addEventListener('languageChanged', () => this.draw());
+    document.addEventListener('languageChanged', () => this.draw(true));
   }
 
   spec() {
@@ -92,10 +106,11 @@ export class CurveEditor {
     this.values = [...values];
     this.paramType = paramType;
     this.frozenRange = null;
+    if (this.picked >= this.years.length) this.picked = -1;
     this.ensureChart();
     this.buildInputs();
-    this.draw(true);
     this.align();
+    this.draw(true);
   }
 
   getValues() {
@@ -134,48 +149,48 @@ export class CurveEditor {
     this.draw();
   }
 
-  // getEdges() gives the window's x of where the chart's first year band
-  // begins and the last one ends, and its number of years. Where the editor
-  // has the same years and is not scrolled sideways, its plot takes the same
-  // margins, so each year stands under the chart's. Where it is scrolled (a
-  // phone), the years cannot stand under each other, but its plot still starts
-  // where the chart's does, so both have one left edge.
-  alignTo(getEdges) {
-    this.getEdges = getEdges;
+  // getPositions() gives the chart's year positions: { xs } in the window's
+  // x, one per year (yearPositions in chart.js). The editor has no positions
+  // of its own; it takes these on every resize or redraw of either.
+  alignTo(getPositions) {
+    this.getPositions = getPositions;
     this.align();
   }
 
   align() {
     if (!this.chart) return;
-    let next = { ...OWN_GRID };
-    const edges = this.getEdges ? this.getEdges() : null;
-    const box = this.chart.getDom().getBoundingClientRect();
-    const scrolled = this.container.scrollWidth > this.container.clientWidth + 1;
-    if (edges && box.width && edges.count === this.years.length) {
-      const left = Math.round((edges.left - box.left) * 100) / 100;
-      const right = Math.round((box.right - edges.right) * 100) / 100;
-      // Room left for the axis's figures, and the plot inside the box
-      if (!scrolled && left >= 40 && right >= 0) next = { left, right };
-      // Measured as if not scrolled, so scrolling does not move the plot. The
-      // box has already moved left by the scroll, which `left` holds; it is
-      // taken off again here, or each redraw while scrolled would push the
-      // plot further right and squeeze the years into what is left of it.
-      const atStart = Math.round((left - this.container.scrollLeft) * 100) / 100;
-      if (scrolled && atStart >= 40) next = { left: atStart, right: OWN_GRID.right };
-    }
-    if (next.left === this.grid.left && next.right === this.grid.right) return;
-    this.grid = next;
+    const el = this.chart.getDom();
+    // The editor's canvas may not have heard of its own new size yet
+    if (el.clientWidth && this.chart.getWidth() !== el.clientWidth) this.chart.resize();
+    const at = this.getPositions ? this.getPositions() : null;
+    const box = el.getBoundingClientRect();
+    let xs = at && box.width && at.xs.length === this.years.length
+      ? localPositions(at.xs, box.left) : null;
+    if (xs && !xs.every(x => x >= 0 && x <= box.width)) xs = null;
+    const same = xs && this.xs && xs.every((x, i) => Math.abs(x - this.xs[i]) < 0.01);
+    if (same || (!xs && !this.xs)) return;
+    this.xs = xs;
+    this.setPhone(xs ? isPhone(spacingOf(xs)) : false);
     this.draw(true);
   }
 
-  // A year's point in the window's pixels, for the guide to the chart
+  setPhone(phone) {
+    if (phone === this.phone) return;
+    this.phone = phone;
+    this.container.classList.toggle('curve-editor-phone', phone);
+    if (!phone) this.pick(-1);
+    if (this.onMode) this.onMode(phone);
+  }
+
+  // A year's point in the window's pixels, for the guide to the chart: at the
+  // chart's own x for that year.
   pointAt(year) {
-    if (!this.chart) return null;
+    if (!this.chart || !this.xs) return null;
     const i = this.years.findIndex(y => String(y) === String(year));
     if (i < 0) return null;
     const box = this.chart.getDom().getBoundingClientRect();
-    const [x, y] = this.chart.convertToPixel('grid', [i, this.display(this.values[i])]);
-    return { x: box.left + x, y: box.top + y };
+    const [, y] = this.chart.convertToPixel('grid', [this.xs[i], this.display(this.values[i])]);
+    return { x: box.left + this.xs[i], y: box.top + y };
   }
 
   // ---------- drawing ----------
@@ -190,6 +205,7 @@ export class CurveEditor {
     this.row = document.createElement('div');
     this.row.className = 'curve-editor-values';
     this.container.appendChild(this.row);
+    this.buildPick();
     this.chart = echarts.init(el, null, { renderer: 'canvas' });
     watchSize(el, () => {
       if (!this.chart) return;
@@ -228,21 +244,15 @@ export class CurveEditor {
     const orig = this.original().map(v => this.display(v));
     const cur = this.values.map(v => this.display(v));
     const { lo, hi } = this.range();
+    const { xs } = this;
 
     return {
       animation: false,
       textStyle: { fontFamily: MONO },
-      grid: { left: this.grid.left, right: this.grid.right, top: 10, bottom: 6 },
+      // The plot is the editor's whole width, its x the editor's own pixels,
+      // so each year is drawn exactly at the x the chart gave it.
+      ...editorPlot(this.chart.getWidth()),
       tooltip: { show: false },
-      xAxis: {
-        type: 'category',
-        data: this.years.map(String),
-        boundaryGap: true,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: { show: false },
-        splitLine: { show: false },
-      },
       yAxis: {
         type: 'value',
         min: lo,
@@ -251,7 +261,15 @@ export class CurveEditor {
         splitNumber: 3,
         axisLine: { show: false },
         axisLabel: {
-          color: '#9a9a9a', fontFamily: MONO, fontSize: 10,
+          // Inside the plot at its left edge, in the room the chart keeps for
+          // its own figures left of the first year: the same column as the
+          // chart's. A phone's room is smaller, its figures too, small enough
+          // to leave a gap before the first year's point.
+          inside: true,
+          margin: 0,
+          verticalAlign: 'bottom',
+          color: '#9a9a9a', fontFamily: MONO,
+          fontSize: this.phone ? 8 : 10,
           // A rent or a price with its thousands grouped, a rate with the
           // decimals it needs; both in the page's language.
           formatter: v => (this.spec().unit === '€'
@@ -270,10 +288,11 @@ export class CurveEditor {
           data: cur.slice(0, -1).map((_, i) => i),
           renderItem: (params, api) => {
             const i = api.value(0);
+            const [a, b] = [xs[i], xs[i + 1]];
             return {
               type: 'polygon',
-              shape: { points: [api.coord([i, orig[i]]), api.coord([i + 1, orig[i + 1]]),
-                api.coord([i + 1, cur[i + 1]]), api.coord([i, cur[i]])] },
+              shape: { points: [api.coord([a, orig[i]]), api.coord([b, orig[i + 1]]),
+                api.coord([b, cur[i + 1]]), api.coord([a, cur[i]])] },
               style: { fill: 'rgba(26, 26, 26, 0.07)' },
             };
           },
@@ -284,7 +303,7 @@ export class CurveEditor {
           type: 'line',
           z: 2,
           silent: true,
-          data: orig,
+          data: orig.map((v, i) => [xs[i], v]),
           symbol: 'none',
           lineStyle: { width: 1.5, color: '#c4c4c4' },
         },
@@ -295,9 +314,9 @@ export class CurveEditor {
           // Every point hollow; an edited one tinted, the year shown larger.
           data: cur.map((v, i) => {
             const edited = this.edited(i);
-            const current = String(this.years[i]) === this.current;
+            const current = String(this.years[i]) === this.current || i === this.picked;
             return {
-              value: v,
+              value: [xs[i], v],
               symbol: 'circle',
               symbolSize: current ? 12 : (edited ? 9 : 7),
               itemStyle: {
@@ -309,8 +328,9 @@ export class CurveEditor {
           }),
           showAllSymbol: true,
           lineStyle: { width: 1.5, color: LINE },
-          emphasis: { scale: 1.3 },
-          cursor: 'ns-resize',
+          // On a phone the points only show; a tap picks the year
+          emphasis: { disabled: this.phone, scale: 1.3 },
+          cursor: this.phone ? 'pointer' : 'ns-resize',
         },
       ],
     };
@@ -318,9 +338,35 @@ export class CurveEditor {
 
   // ---------- the numbers under the handles ----------
 
+  // A typed value for year i, by one rule for every field that takes one: the
+  // text as it was shown is no edit (a published value can have more decimals
+  // than its field shows); text that is no number, or the value the year
+  // already has, puts the field back; anything else is kept within range.
+  // refresh shows the value the curve took in the field that still has the
+  // keyboard (draw() leaves a focused field's text alone).
+  applyTyped(i, text, refresh) {
+    const s = this.spec();
+    if (text === this.shown(i, true) || text === this.shown(i)) return;
+    const v = readNumber(text, i18n.getCurrentLanguage(), s.min * s.scale, s.max * s.scale);
+    if (!Number.isFinite(v)) { refresh(); return; }
+    const next = this.clamp(v / s.scale);
+    if (next === this.values[i]) { refresh(); return; }
+    this.values[i] = next;
+    this.draw();
+    refresh();
+    this.changed(true);
+  }
+
+  // A year given back its published value (a double-click, or the phone's reset)
+  restore(i) {
+    if (i < 0 || !this.edited(i)) return;
+    this.values[i] = this.original()[i];
+    this.draw();
+    this.changed(true);
+  }
+
   buildInputs() {
     this.row.innerHTML = '';
-    const s = this.spec();
     this.inputs = this.years.map((year, i) => {
       const cell = document.createElement('label');
       cell.className = 'curve-editor-cell';
@@ -336,21 +382,7 @@ export class CurveEditor {
       cell.appendChild(yearLabel);
       this.row.appendChild(cell);
 
-      const apply = () => {
-        // The text as it was shown is no edit: a published value can have more
-        // decimals than its field shows.
-        if (input.value === this.shown(i, true) || input.value === this.shown(i)) return;
-        const v = readNumber(input.value, i18n.getCurrentLanguage(), s.min * s.scale, s.max * s.scale);
-        if (!Number.isFinite(v)) { this.updateInputs(true); return; }
-        const next = this.clamp(v / s.scale);
-        if (next === this.values[i]) { this.updateInputs(true); return; }
-        this.values[i] = next;
-        this.draw();
-        // The field still has the keyboard, so draw() leaves its text alone;
-        // it has to show the value the curve took, which is within range.
-        this.updateInputs(true);
-        this.changed(true);
-      };
+      const apply = () => this.applyTyped(i, input.value, () => this.updateInputs(true));
       input.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); apply(); input.select(); }
         if (e.key === 'Escape') { e.preventDefault(); this.updateInputs(true); input.select(); }
@@ -367,8 +399,106 @@ export class CurveEditor {
         this.holdYear(null);
         this.updateInputs();
       });
+      // On a phone the row holds only the years, and a tap on one picks it
+      cell.addEventListener('click', e => {
+        if (!this.phone) return;
+        e.preventDefault();
+        this.pick(i, { focus: true });
+      });
       return input;
     });
+  }
+
+  // The phone's one field: the year picked, its value, and a reset beside it.
+  // Built once; it shows only on a phone, and only once a year is picked.
+  buildPick() {
+    const box = document.createElement('div');
+    box.className = 'curve-editor-pick';
+    const label = document.createElement('label');
+    const year = document.createElement('span');
+    year.className = 'curve-editor-pick-year';
+    const input = document.createElement('input');
+    input.className = 'curve-editor-num curve-editor-pick-num';
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'curve-editor-pick-reset';
+    label.appendChild(year);
+    label.appendChild(input);
+    box.appendChild(label);
+    box.appendChild(reset);
+    this.container.appendChild(box);
+    this.pickBox = box;
+    this.pickYear = year;
+    this.pickInput = input;
+    this.pickReset = reset;
+
+    const apply = () => {
+      if (this.picked >= 0) this.applyTyped(this.picked, input.value, () => this.updatePick(true));
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); apply(); input.select(); }
+      if (e.key === 'Escape') { e.preventDefault(); this.updatePick(true); input.select(); }
+    });
+    input.addEventListener('change', apply);
+    input.addEventListener('focus', () => {
+      if (this.picked < 0) return;
+      input.value = this.shown(this.picked, true);
+      input.select();
+      this.holdYear(this.years[this.picked]);
+    });
+    input.addEventListener('blur', () => {
+      this.holdYear(null);
+      this.updatePick();
+    });
+    // Pressed, the reset would take the keyboard from the field first, and the
+    // field's own change would be applied on the way: the press keeps it.
+    reset.addEventListener('mousedown', e => e.preventDefault());
+    reset.addEventListener('click', () => {
+      this.restore(this.picked);
+      this.updatePick(true);
+    });
+  }
+
+  // Picks year i for the phone's field (-1: none). focus: the field takes the
+  // keyboard at once, as after a tap on a year in the editor or the chart.
+  pick(i, { focus = false } = {}) {
+    if (i >= this.years.length) i = -1;
+    const moved = i !== this.picked;
+    this.picked = i;
+    if (moved) this.draw();
+    this.updatePick(true);
+    if (focus && i >= 0 && this.pickInput) {
+      this.pickInput.focus();
+      this.pickInput.select();
+    }
+  }
+
+  // A year tapped on the chart: picked here too where the editor is on a
+  // phone and can be seen, its field with the keyboard as after a tap in the
+  // editor. The tap's own handler calls this, so a phone lets the field have
+  // the keyboard.
+  pickFromChart(year) {
+    if (!this.phone || !this.container.getClientRects().length) return;
+    this.pick(this.years.findIndex(y => String(y) === String(year)), { focus: true });
+  }
+
+  updatePick(force = false) {
+    if (!this.pickBox) return;
+    const i = this.picked;
+    const on = this.phone && i >= 0;
+    this.pickBox.classList.toggle('on', on);
+    this.pickReset.textContent = i18n.t('Reset year');
+    if (!on) return;
+    const edited = this.edited(i);
+    this.pickYear.textContent = this.years[i];
+    this.pickInput.setAttribute('aria-label', `${this.years[i]}`);
+    this.pickInput.classList.toggle('edited', edited);
+    this.pickReset.classList.toggle('on', edited);
+    const focused = document.activeElement === this.pickInput;
+    if (!force && focused) return;
+    this.pickInput.value = this.shown(i, focused);
   }
 
   // A year's value as its field shows it: a published one in the parameter's
@@ -385,28 +515,78 @@ export class CurveEditor {
   updateInputs(force = false) {
     this.inputs.forEach((input, i) => {
       const edited = this.edited(i);
+      const cell = input.parentElement;
+      cell.classList.toggle('edited', edited);
       input.classList.toggle('edited', edited);
-      input.parentElement.classList.toggle('edited', edited);
-      input.parentElement.classList.toggle('current', String(this.years[i]) === this.current);
+      cell.classList.toggle('current', String(this.years[i]) === this.current);
+      cell.classList.toggle('picked', this.phone && i === this.picked);
       const focused = document.activeElement === input;
       if (!force && focused) return;
       input.value = this.shown(i, focused);
-      // Six characters fill the field; a longer number is set smaller
-      const { length } = input.value;
-      input.style.fontSize = length > 6 ? `${Math.max(7, 66 / length)}px` : '';
+    });
+    this.fitInputs();
+    this.updatePick(force);
+  }
+
+  // The width of a text at the fields' full size, in their own type
+  measure(text) {
+    if (this.measureCtx === undefined) {
+      try { this.measureCtx = document.createElement('canvas').getContext('2d') || null; } catch (e) { this.measureCtx = null; }
+    }
+    const ctx = this.measureCtx;
+    if (!ctx || !this.inputs.length) return text.length * FONT_MAX * 0.6;
+    const style = getComputedStyle(this.inputs[0]);
+    ctx.font = `600 ${FONT_MAX}px ${style.fontFamily}`;
+    return ctx.measureText(text).width;
+  }
+
+  // The fields between the chart's years (editor-fit.js decides): one font for
+  // the row, smaller where the years stand close, and every other field where
+  // even that does not fit. A field whose own number is longer than the rest
+  // (a typed value with many decimals) is set smaller on its own, until the
+  // whole of it shows. On a phone only the years show, as many as fit.
+  fitInputs() {
+    if (!this.xs || !this.inputs.length) return;
+    const band = spacingOf(this.xs);
+    let fit;
+    if (this.phone) {
+      const step = labelStep(band, this.measure(String(this.years[0])) * (9.5 / FONT_MAX));
+      fit = { step, width: Math.max(1, Math.floor(band * step) - 1), font: FONT_MAX };
+    } else {
+      const widest = Math.max(...this.years.map((_, i) => this.measure(this.shown(i))));
+      fit = fieldFit(band, widest);
+    }
+    this.fit = fit;
+    this.row.style.setProperty('--cell-font', `${fit.font}px`);
+    this.inputs.forEach((input, i) => {
+      const cell = input.parentElement;
+      cell.style.width = `${fit.width}px`;
+      cell.classList.toggle('thin-off', !keeps(i, fit.step));
+      input.style.fontSize = '';
+      if (this.phone || !input.isConnected || !cell.offsetParent) return;
+      let size = fit.font;
+      while (size > 6 && input.scrollWidth > input.clientWidth) {
+        size -= 0.25;
+        input.style.fontSize = `${size}px`;
+      }
     });
   }
 
+  // Each field and year at the chart's x for its year
   placeInputs() {
-    if (!this.chart || !this.inputs.length) return;
+    if (!this.inputs.length) return;
+    this.row.hidden = !this.xs;
+    if (!this.xs) return;
     this.inputs.forEach((input, i) => {
-      const [x] = this.chart.convertToPixel('grid', [i, 0]);
-      input.parentElement.style.left = `${x}px`;
+      input.parentElement.style.left = `${this.xs[i]}px`;
     });
+    this.fitInputs();
   }
 
   draw(full = false) {
     if (!this.chart || !this.years.length) return;
+    // Nothing is drawn until the chart has given the years' positions
+    if (!this.xs) { this.chart.clear(); this.placeInputs(); return; }
     this.chart.setOption(this.option(), full);
     this.updateInputs();
     if (full) this.placeInputs();
@@ -416,19 +596,26 @@ export class CurveEditor {
 
   // Pixel → [year index, value in the server's units], or null outside the plot
   fromPixel(x, y) {
-    if (!this.chart.containPixel('grid', [x, y])) return null;
-    const [ix, v] = this.chart.convertFromPixel('grid', [x, y]);
-    const i = Math.max(0, Math.min(this.years.length - 1, Math.round(ix)));
-    return [i, v / this.spec().scale];
+    if (!this.xs || !this.chart.containPixel('grid', [x, y])) return null;
+    const [, v] = this.chart.convertFromPixel('grid', [x, y]);
+    return [this.nearest(x), v / this.spec().scale];
+  }
+
+  // The year whose x is nearest
+  nearest(x) {
+    let best = 0;
+    this.xs.forEach((px, i) => { if (Math.abs(px - x) < Math.abs(this.xs[best] - x)) best = i; });
+    return best;
   }
 
   // The point under the pointer, by distance to the drawn points
   hit(x, y) {
+    if (!this.xs) return -1;
     let best = -1;
     let bestD = HIT_RADIUS;
     this.values.forEach((v, i) => {
-      const [px, py] = this.chart.convertToPixel('grid', [i, this.display(v)]);
-      const d = Math.hypot(px - x, py - y);
+      const [, py] = this.chart.convertToPixel('grid', [this.xs[i], this.display(v)]);
+      const d = Math.hypot(this.xs[i] - x, py - y);
       if (d < bestD) { bestD = d; best = i; }
     });
     return best;
@@ -476,6 +663,8 @@ export class CurveEditor {
     };
 
     zr.on('mousedown', e => {
+      // On a phone the points only show the course
+      if (this.phone) return;
       const i = this.hit(e.offsetX, e.offsetY);
       if (i < 0) return;
       this.frozenRange = this.range();
@@ -526,6 +715,7 @@ export class CurveEditor {
     // touch screen as well, the chart hears nothing of a mouse outside itself.
     zr.on('mousemove', e => {
       if (!this.drag) {
+        if (this.phone) { zr.setCursorStyle(this.xs ? 'pointer' : 'default'); return; }
         const i = this.hit(e.offsetX, e.offsetY);
         zr.setCursorStyle(i >= 0 ? 'ns-resize' : 'default');
         this.hover(i >= 0 ? this.years[i] : null);
@@ -552,11 +742,20 @@ export class CurveEditor {
     // Listened for on the chart's own element: ECharts passes over every mouse
     // event for a moment after a touch, a double tap's dblclick among them.
     el.addEventListener('dblclick', event => {
-      const i = this.hit(...onChart(event));
-      if (i < 0 || !this.edited(i)) return;
-      this.values[i] = this.original()[i];
-      this.draw();
-      this.changed(true);
+      if (this.phone) return;
+      this.restore(this.hit(...onChart(event)));
+    });
+
+    // On a phone a tap anywhere over a year picks it for the one field, which
+    // takes the keyboard at once.
+    zr.on('click', e => {
+      if (!this.phone || !this.xs) return;
+      this.pick(this.nearest(e.offsetX), { focus: true });
+    });
+    // The browser follows a tap with a mouse press of its own, on the canvas,
+    // which would take the keyboard straight back from the field just focused.
+    el.addEventListener('touchend', event => {
+      if (this.phone && event.cancelable) event.preventDefault();
     });
   }
 }

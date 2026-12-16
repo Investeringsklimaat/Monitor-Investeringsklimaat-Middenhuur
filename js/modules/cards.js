@@ -8,9 +8,10 @@
 // are drawn from; on a type's own tab that type's row is the chart's line.
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
-import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding } from './chart.js';
+import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding, focusChart } from './chart.js';
 import { createYearState } from './year-state.js';
 import { round2, shownDiff, shownDiffers } from './shown.js';
+import { termNodes } from './demo.js';
 
 const TYPES = ['institutional', 'private', 'foreign'];
 
@@ -57,6 +58,7 @@ export function initCards(options) {
     hover: year => state.hover(year),
     leave: () => state.leave(),
     click: year => state.click(year),
+    unpin: () => state.unpin(),
   });
   onChartChange(() => {
     const { years } = getSeries();
@@ -166,25 +168,29 @@ function build() {
 
   const grid = el('div', 'hv-cards-grid');
   els.years = [];
-  const card = (key, label, dot) => {
+  // term: the term the whole title names, for its explanation; without one,
+  // the terms inside the title (IRR, CAPM) carry their own.
+  const card = (key, label, dot, term) => {
     const c = el('div', `hv-card hv-card-${key}`);
     const l = el('div', 'hv-card-label');
+    if (term) l.dataset.term = term;
     if (dot) l.append(el('span', `hv-dot hv-dot-${dot}`));
     // The year the cards show stands in each title, in figures of one width,
     // so the title keeps its length from year to year.
     const year = el('span', 'hv-card-year');
-    l.append(document.createTextNode(label), document.createTextNode(' \u00b7 '), year);
+    l.append(...(term ? [document.createTextNode(label)] : termNodes(label)),
+      document.createTextNode(' \u00b7 '), year);
     els.years.push(year);
     c.append(l);
     return c;
   };
 
-  const irr = card('irr', t.irr, 'irr');
+  const irr = card('irr', t.irr, 'irr', 'irr');
   els.irr = el('div', 'hv-card-value hv-irr');
   els.irrDelta = el('div', 'hv-card-delta');
   irr.append(els.irr, el('div', 'hv-card-sub', t.irrLine), els.irrDelta);
 
-  const capm = card('capm', t.capm, 'capm');
+  const capm = card('capm', t.capm, 'capm', 'capm');
   els.capm = el('div', 'hv-card-value hv-capm');
   els.capmDelta = el('div', 'hv-card-delta');
   capm.append(els.capm, el('div', 'hv-card-sub', t.capmLine), els.capmDelta);
@@ -201,7 +207,17 @@ function build() {
   els.diffDelta = el('div', 'hv-card-delta');
   diff.append(diffRow, els.normRun, els.diffDelta);
 
+  // At the right of its title, what the dark tick on the bars is: the same
+  // tick, small, and "CAPM" in grey, floated to the right of the title's
+  // first line, so the title's own text gives way to it there.
   const types = card('types', t.types);
+  const typesLabel = types.querySelector('.hv-card-label');
+  const key = el('span', 'hv-tick-key');
+  const mark = el('span', 'hv-tick-key-mark');
+  key.append(mark, document.createTextNode('CAPM'));
+  // A key to a mark that is only seen; read aloud first it would only confuse.
+  key.setAttribute('aria-hidden', 'true');
+  typesLabel.prepend(key);
   const list = el('div', 'hv-type-rows');
   els.rows = {};
   TYPES.forEach(type => {
@@ -265,7 +281,12 @@ function pinChip(year, muted) {
   chip.setAttribute('aria-label', t.unpin);
   chip.title = t.unpin;
   chip.append(el('span', 'hv-year-num', String(year)), el('span', 'hv-year-x', '\u00d7'));
-  chip.addEventListener('click', () => state.unpin());
+  // A click from the keyboard (Enter or Space, detail 0) takes the chip
+  // away with the focus on it: the focus goes back to the chart.
+  chip.addEventListener('click', event => {
+    state.unpin();
+    if (event.detail === 0) focusChart();
+  });
   return chip;
 }
 

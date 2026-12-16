@@ -8,7 +8,7 @@
 
 import { CurveEditor } from './modules/curve-editor.js';
 import { initializeChart, updateChart, destroyChart, getView, setView,
-         setCloudBases, plotEdges, irrPointAt, liftYear, onPlotChange } from './modules/chart.js';
+         setCloudBases, yearPositions, irrPointAt, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
 import { initYearGuide } from './modules/year-guide.js';
 import {
   calculateRequiredReturn,
@@ -39,11 +39,11 @@ import {
 } from './modules/investor-type.js';
 import * as inputs from './modules/inputs.js';
 import { initInputGroups, openGroup, refreshMarks, showType,
-         updateGroupSensitivities } from './modules/input-groups.js';
+         updateGroupSensitivities, setEditorPhone } from './modules/input-groups.js';
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
-import { initDemo } from './modules/demo.js';
+import { initDemo, setLegendLookup } from './modules/demo.js';
 import * as engine from './modules/engine.js';
 import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
 
@@ -114,6 +114,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize language switcher
   initializeLanguageSwitcher();
   initDemo();
+  // The legend is drawn on the chart's canvas: the chart says which item, and
+  // so which term, lies under the pointer.
+  setLegendLookup(legendItemAt);
 
   // Initialize controls
   initializeControls();
@@ -433,18 +436,22 @@ function getUIReferences() {
   elements.chartContainer = document.getElementById('returnChart');
 }
 
-// The curve editor under the chart: its years under the chart's years, the
-// year the page shows marked in both, and a guide
-// from the point held in the editor up to the top of the chart's plot area.
+// The curve editor under the chart: its years at the chart's own year
+// positions, read again after every drawing or change of size of the chart,
+// the year the page shows marked in both, and a guide from the point held in
+// the editor up to the top of the chart's plot area.
 let yearGuide = null;
 function joinEditorToChart() {
   const editor = controls.verticalSliders;
   if (!editor) return;
-  editor.alignTo(plotEdges);
+  editor.alignTo(yearPositions);
   onPlotChange(() => editor.align());
   onShownYear(year => editor.setCurrentYear(year));
   editor.setCurrentYear(shownYear());
-  yearGuide = initYearGuide({ editor, irrPointAt, plotEdges });
+  yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
+  // On a phone a tap on the chart's year pins it as before, and picks that
+  // year in the editor as well: its field shows, with the keyboard.
+  document.addEventListener('hvYearClick', event => editor.pickFromChart(event.detail.year));
 }
 
 // Initialize controls
@@ -471,21 +478,40 @@ function initializeControls() {
       liftYear(year);
       if (yearGuide) yearGuide.hold(year);
     },
+    // On a phone the editor takes a tap on a year, and its hint says so
+    setEditorPhone,
   );
 
-  // Parameter tabs drive the (hidden) select the rest of the page reads
-  document.querySelectorAll('.tv-tab').forEach(tab => {
+  // Parameter tabs drive the (hidden) select the rest of the page reads. As
+  // with the three group tabs, only the open tab is in the Tab order and Left
+  // and Right open the one beside it.
+  const paramTabs = [...document.querySelectorAll('.tv-tab')];
+  const markParamTab = open => paramTabs.forEach(t => {
+    t.setAttribute('aria-selected', String(t === open));
+    t.tabIndex = t === open ? 0 : -1;
+  });
+  markParamTab(openTab || paramTabs[0]);
+  paramTabs.forEach((tab, k) => {
     tab.addEventListener('click', () => {
       if (!elements.timeVariantParam || elements.timeVariantParam.value === tab.dataset.param) return;
-      document.querySelectorAll('.tv-tab').forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      markParamTab(tab);
       elements.timeVariantParam.value = tab.dataset.param;
       elements.timeVariantParam.dispatchEvent(new Event('change'));
+    });
+    tab.addEventListener('keydown', event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = paramTabs[(k + step + paramTabs.length) % paramTabs.length];
+      next.click();
+      next.focus();
     });
   });
 
   // Setup event listeners
   if (elements.timeVariantParam) {
     elements.timeVariantParam.addEventListener('change', handleParameterChange);
+    showPriceNote();
   }
 
   if (elements.resetButton) {
@@ -702,7 +728,18 @@ async function applyParameterChangesNow() {
 }
 
 // Event Handlers
+// The note on the sale price: the model buys below it. Its place is kept for
+// every parameter (css/curve-editor.css), so showing it moves nothing.
+function showPriceNote() {
+  const note = document.getElementById('tv-price-note');
+  if (!note || !elements.timeVariantParam) return;
+  const on = elements.timeVariantParam.value === 'property_price';
+  note.classList.toggle('tv-note-off', !on);
+  note.setAttribute('aria-hidden', String(!on));
+}
+
 function handleParameterChange() {
+  showPriceNote();
   // Save the current state before switching
   stateManager.saveCurrentParameterState();
 

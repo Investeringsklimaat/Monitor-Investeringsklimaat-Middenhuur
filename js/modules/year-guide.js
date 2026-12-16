@@ -6,12 +6,13 @@
 //
 // With the explanations on or off alike. Only a picture over the page: it takes
 // no pointer and changes no figure. On a
-// touch screen it shows during a drag only, and only where the editor's years
-// stand under the chart's.
+// touch screen it shows during a drag only. Never on a phone, where the
+// editor's points cannot be dragged. Its x is the chart's own for the year,
+// which the editor's point has too (yearPositions in chart.js).
 
 const ALIGNED = 2;   // px: further apart, the two years do not line up
 
-export function initYearGuide({ editor, irrPointAt, plotEdges }) {
+export function initYearGuide({ editor, irrPointAt, yearPositions }) {
   const root = document.getElementById('hv-guide');
   const frame = root && root.parentElement;
   if (!root || !frame || !editor) return { hold() {} };
@@ -30,17 +31,21 @@ export function initYearGuide({ editor, irrPointAt, plotEdges }) {
   function draw() {
     raf = 0;
     if (year === null) { hide(); return; }
-    const shown = !(touch() && !editor.drag);
+    const shown = !editor.phone && !(touch() && !editor.drag);
     const from = shown ? editor.pointAt(year) : null;
     // Only the x of the chart's point is read, where there is one: whether the
     // editor's year stands under the chart's. The line ends at the plot's top.
     const at = shown ? irrPointAt(year) : null;
-    const edges = shown ? plotEdges() : null;
-    const to = edges && Number.isFinite(edges.top) ? { y: edges.top } : null;
+    const plot = shown ? yearPositions() : null;
+    const to = plot && Number.isFinite(plot.top) ? { y: plot.top } : null;
     if (!from || !to || (at && Math.abs(from.x - at.x) > ALIGNED) || from.y <= to.y) {
       hide();
     } else {
-      const box = frame.getBoundingClientRect();
+      // The guide is placed inside the frame's border, which is measured from
+      // its outer edge: without the border's width the line stood a pixel
+      // and a half beside the year.
+      const outer = frame.getBoundingClientRect();
+      const box = { left: outer.left + frame.clientLeft, top: outer.top + frame.clientTop };
       const x = from.x - box.left;
       line.style.left = `${x}px`;
       line.style.top = `${to.y - box.top}px`;
