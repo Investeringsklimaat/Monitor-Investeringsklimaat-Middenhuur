@@ -20,7 +20,7 @@ function drawType(type) {
     { irr: results.lines[type].values, norm: results.norm });
   const focus = createYearState();
   focus.setYears(results.years);
-  cards.initCards({ activeType: () => type, results: () => R.current(),
+  cards.initCards({ activeType: () => type, results,
     reference: t => R.reference(t), focus });
   return { years: results.years, typeLines };
 }

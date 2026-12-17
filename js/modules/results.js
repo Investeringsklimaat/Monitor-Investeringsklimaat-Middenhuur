@@ -168,6 +168,7 @@ export function normOf(snapshot = current()) {
 // stand. A view that is hidden does nothing until it is shown again.
 
 const views = new Set();
+let handedOut = null;
 
 /** fn(results) runs each time the page hands the results out. */
 export function onPublish(fn) {
@@ -175,11 +176,19 @@ export function onPublish(fn) {
   return () => views.delete(fn);
 }
 
-/** The results as they stand, handed to every view that listens. */
-export function publish() {
-  const results = current();
+/** The results given (those as they stand by default), handed to every view that listens. */
+export function publish(results = current()) {
+  handedOut = results;
   views.forEach(fn => fn(results));
   return results;
+}
+
+/**
+ * The results the page shows: the ones last handed out, which in a drag may be
+ * a step behind the inputs; those as they stand before anything was handed out.
+ */
+export function shown() {
+  return handedOut || current();
 }
 
 // The lines as a fresh page draws them, worked out once per type.

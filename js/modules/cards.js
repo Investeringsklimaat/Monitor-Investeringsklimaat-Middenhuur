@@ -6,9 +6,11 @@
 // the latest year, the year under the pointer, the year pinned, or the year
 // held in the curve editor. The fourth card's three types are the lines the
 // Data tab and the average's dot cloud are drawn from; on a type's own tab
-// that type's row is the chart's line. All four change in the same frame as
-// the chart: the page hands them the results when it hands them to the chart
-// (updateCards).
+// that type's row is the chart's line. The cards hold the results the page
+// last handed them, the ones the chart draws (updateCards): a new year in the
+// focus is read from those, never from results worked out anew, so in a drag
+// the cards and the chart change together, when the page hands both the new
+// results.
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
 import { normStanding, focusChart } from './chart.js';
@@ -20,6 +22,7 @@ import { pinChip, plainChip } from './year-chip.js';
 const TYPES = ['institutional', 'private', 'foreign'];
 
 let page = null;          // what main.js hands over
+let results = null;       // the results the chart draws, as last handed over
 let root = null;
 let bar = null;
 let els = {};
@@ -45,7 +48,7 @@ const pp = v => (Number.isFinite(v) ? `${num(v, true)} ${text().pp}` : '—');
 /**
  * page: {
  *   activeType(): the type in force ('average' or one of TYPES),
- *   results(): the results in force (results.js current()),
+ *   results: the results the chart is first drawn from (results.js current()),
  *   reference(type): { irr: [...], capm: [...] } at the defaults, no edits,
  *   focus: the page's year focus (year-state.js), which the cards show and
  *     the slim bar's × lets go of,
@@ -53,6 +56,7 @@ const pp = v => (Number.isFinite(v) ? `${num(v, true)} ${text().pp}` : '—');
  */
 export function initCards(options) {
   page = options;
+  results = options.results;
   root = document.getElementById('hv-cards');
   if (!root) return null;
   state = options.focus;
@@ -65,14 +69,15 @@ export function initCards(options) {
   return state;
 }
 
-/** New results: the cards show them. */
-export function updateCards() {
+/** The results the chart now draws: the cards show them. */
+export function updateCards(next) {
+  results = next;
   render();
 }
 
 // The four cards' figures for a year, from the results the chart is drawn from.
 export function figuresFor(year) {
-  const r = page.results();
+  const r = results;
   const type = page.activeType();
   const line = r.lines[type].values;
   const i = r.years.findIndex(y => String(y) === String(year));
@@ -301,7 +306,7 @@ function render() {
 
 function renderStanding(f) {
   const t = text();
-  const r = page.results();
+  const r = results;
   const st = normStanding(r.years, r.lines[page.activeType()].values, r.norm, f.index);
   els.normBadge.textContent = st.kind ? t.norm[st.kind] : '';
   els.normBadge.hidden = !st.kind;

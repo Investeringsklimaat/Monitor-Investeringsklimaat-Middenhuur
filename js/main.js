@@ -27,7 +27,7 @@ import * as inputs from './modules/inputs.js';
 import * as pageState from './modules/page-state.js';
 import { createYearState } from './modules/year-state.js';
 import { initInputGroups, updateGroupSensitivities, setEditorPhone, onGroupOpen } from './modules/input-groups.js';
-import { initMarketGroup, marketEditor, shownParam, showReadout } from './modules/market-group.js';
+import { initMarketGroup, marketEditor, showReadout } from './modules/market-group.js';
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
@@ -39,9 +39,9 @@ import { initCards, updateCards } from './modules/cards.js';
 const focus = createYearState();
 
 // The Data tab's result rows are the chart's own: each type's return and the
-// norm from the results as they stand, and its input rows the inputs those
+// norm from the results the chart draws, and its input rows the inputs those
 // results were worked out with.
-setLiveResults(() => R.current());
+setLiveResults(() => R.shown());
 
 document.addEventListener('DOMContentLoaded', async () => {
   i18n.updateDOM();
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // The first chart: the type in force, the CAPM norm, the same type at its
   // defaults as the dashed reference (hidden until an edit moves the line),
   // and on the average's tab the three types' lines for the dot cloud.
-  const results = R.current();
+  const results = R.publish();
   focus.setYears(results.years);
   const chartContainer = document.getElementById('returnChart');
   if (chartContainer && results.years.length) {
@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   timeline.drawn(timelineState());
 
   // The four cards above the chart, from the same results
-  initCards({ activeType, results: () => R.current(), reference: type => R.reference(type), focus });
+  initCards({ activeType, results, reference: type => R.reference(type), focus });
   // The chart marks the year the page shows, and the year pinned
   setYearMarks(focus.shown(), focus.pinned());
   focus.onChange(snap => setYearMarks(snap.year, snap.pinned));
@@ -159,14 +159,16 @@ function flushEdits() {
   publish('now');
 }
 
-// The results as they stand handed to everything that shows them; the
-// readouts at once ('now') or once the hand rests ('rest').
+// The results as they stand handed to everything that shows them, the same
+// results to each: the chart, the cards, every other view that shows results
+// (the Data tab), and the readouts at once ('now') or once the hand rests
+// ('rest'). Until the next time, each shows these, whatever the inputs do.
 function publish(readoutTiming) {
   if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
-  renderChart(chartFigures(R.current()));
-  updateCards();
-  // and every other view that shows results (the Data tab)
-  R.publish();
+  const results = R.current();
+  renderChart(chartFigures(results));
+  updateCards(results);
+  R.publish(results);
   clearTimeout(readoutTimer);
   if (readoutTiming === 'now') updateReadouts();
   else readoutTimer = setTimeout(updateReadouts, READOUT_REST);
@@ -184,10 +186,10 @@ function chartFigures(results) {
 }
 
 // The readout above the editor and the ones beside the inputs, for the tab in
-// force and the parameter the editor shows.
+// force and the parameter the editor shows, on the results the chart draws.
 function updateReadouts() {
   clearTimeout(readoutTimer);
-  const readout = readouts(R.current(), activeType(), shownParam());
+  const readout = readouts(R.shown(), activeType(), pageState.get('parameter'));
   showReadout(readout.editor);
   updateGroupSensitivities(readout);
 }

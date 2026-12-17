@@ -64,11 +64,6 @@ export function marketEditor() {
   return editor;
 }
 
-/** The series the editor shows. */
-export function shownParam() {
-  return param;
-}
-
 /** The readout above the editor: { param, year, value } (sensitivity.js). */
 export function showReadout(entry) {
   readout = entry;
