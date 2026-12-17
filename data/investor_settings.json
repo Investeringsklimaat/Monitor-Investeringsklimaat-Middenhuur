@@ -1,54 +1,13 @@
 {
- "_note": "Reference values per investor type, mirroring DEFAULT_DCF_SETTINGS and INVESTOR_DCF_SETTINGS in app/routes/main.py. A value names its publisher where it has one; a value without one carries no source line.",
+ "_note": "The publisher of each investor type's own settings where it has one, and of each tax. The values themselves are the model's, in js/modules/dataset.js (DEFAULT_DCF_SETTINGS and INVESTOR_DCF_SETTINGS); a setting without a publisher is not listed here and carries no source line.",
  "settings": {
-  "institutional": {
-   "ltv": {
-    "value": 0.4
-   },
-   "mortgage_spread": {
-    "value": 0.0153
-   },
-   "period": {
-    "value": 15
-   }
-  },
+  "institutional": {},
   "private": {
    "ltv": {
-    "value": 0.75,
     "source": "financieren.nl"
-   },
-   "mortgage_spread": {
-    "value": 0.0153
-   },
-   "period": {
-    "value": 15
    }
   },
-  "social": {
-   "ltv": {
-    "value": 0.4,
-    "source": "EY"
-   },
-   "mortgage_spread": {
-    "value": -0.0045,
-    "source": "Credion"
-   },
-   "period": {
-    "value": 30,
-    "source": "Aedes"
-   }
-  },
-  "foreign": {
-   "ltv": {
-    "value": 0.4
-   },
-   "mortgage_spread": {
-    "value": 0.0153
-   },
-   "period": {
-    "value": 15
-   }
-  }
+  "foreign": {}
  },
  "taxes": {
   "transfer_tax": "Belastingdienst",
