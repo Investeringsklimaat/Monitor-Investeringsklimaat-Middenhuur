@@ -12,45 +12,45 @@ const irr = type => R.current().lines[type].values.at(-1);
 const capm = async () => R.current().norm.at(-1);
 
 test('beta moves the norm and not the return', async () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const [r0, c0] = [irr('institutional'), await capm()];
   inputs.set('beta', 0.9);
   assert.equal(irr('institutional'), r0);
   assert.ok(await capm() > c0);
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('the loan share moves the return and not the norm', async () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const [r0, c0] = [irr('institutional'), await capm()];
   inputs.setType('institutional', 'ltv', 0.6);
   assert.notEqual(irr('institutional'), r0);
   assert.equal(await capm(), c0);
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('operating costs move every type and the average', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const before = ['institutional', 'private', 'foreign', D.AVERAGE_TYPE].map(irr);
   inputs.set('opCost', 0.3);
   ['institutional', 'private', 'foreign', D.AVERAGE_TYPE].map(irr)
     .forEach((value, i) => assert.ok(value < before[i]));
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('a type keeps its own settings; the others and the average follow', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const avg0 = irr(D.AVERAGE_TYPE);
   inputs.setType('private', 'period', 20);
   assert.equal(inputs.typeValues('private').period, 20);
   assert.equal(inputs.typeValues('institutional').period, 15);
   assert.notEqual(irr(D.AVERAGE_TYPE), avg0);
   assert.ok(inputs.investorChanged() && !inputs.modelChanged());
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('limits, steps and the restore', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   inputs.setType('foreign', 'ltv', 1.5);
   assert.equal(inputs.typeValues('foreign').ltv, 0.9);
   inputs.set('beta', 0.123);
@@ -61,7 +61,7 @@ test('limits, steps and the restore', () => {
   assert.ok(inputs.anyChanged());
   let calls = 0;
   const off = inputs.onChange(() => { calls += 1; });
-  inputs.resetAll();
+  inputs.restore('all');
   off();
   assert.equal(calls, 1);
   assert.ok(!inputs.anyChanged());
@@ -70,7 +70,7 @@ test('limits, steps and the restore', () => {
 });
 
 test('the defaults give the published figures', async () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const near = (a, b) => Math.abs(a - b) < 0.0005;
   assert.ok(near(irr(D.AVERAGE_TYPE), 2.783));
   assert.ok(near(irr('institutional'), 4.248));
@@ -81,13 +81,13 @@ test('the defaults give the published figures', async () => {
 
 test('the dashed reference appears after an edit that moves the line and goes on restore', async () => {
   const { referenceDeparts } = await import('../js/modules/chart.js');
-  inputs.resetAll();
+  inputs.restore('all');
   const line = () => R.current().lines.institutional.values;
   const reference = line();
   assert.equal(referenceDeparts(line(), reference), false);
   inputs.setType('institutional', 'ltv', 0.6);
   assert.equal(referenceDeparts(line(), reference), true);
-  inputs.resetAll();
+  inputs.restore('all');
   assert.equal(referenceDeparts(line(), reference), false);
 });
 
@@ -98,7 +98,7 @@ test('every input moves its own card and not the other', async () => {
     ['ltv', 0.6, 'irr', true], ['mortgage_spread', 0.025, 'irr', true], ['period', 25, 'irr', true],
   ];
   for (const [key, value, moves, perType] of cases) {
-    inputs.resetAll();
+    inputs.restore('all');
     const [r0, c0] = [irr('institutional'), await capm()];
     if (perType) inputs.setType('institutional', key, value); else inputs.set(key, value);
     const [r1, c1] = [irr('institutional'), await capm()];
@@ -108,12 +108,59 @@ test('every input moves its own card and not the other', async () => {
   // The growth switch moves the return only. The risk-free switch matters only
   // after a mortgage-rate edit in the curve editor; it never moves the return.
   for (const key of ['useCpbExit', 'rfFollowsMortgage']) {
-    inputs.resetAll();
+    inputs.restore('all');
     const [r0, c0] = [irr('institutional'), await capm()];
     inputs.set(key, !inputs.get(key));
     const [r1, c1] = [irr('institutional'), await capm()];
     if (key === 'useCpbExit') { assert.notEqual(r1, r0, key); assert.equal(c1, c0, key); }
     else assert.equal(r1, r0, key);
   }
-  inputs.resetAll();
+  inputs.restore('all');
+});
+
+test('a setting put back on its default is the default itself, and no change', () => {
+  inputs.restore('all');
+  let calls = 0;
+  const off = inputs.onChange(() => { calls += 1; });
+  for (const key of Object.keys(inputs.SHARED_DEFAULTS)) {
+    assert.equal(inputs.reset(key), false, `${key}: nothing to restore`);
+  }
+  for (const type of D.AVERAGE_OF) {
+    for (const key of inputs.TYPE_KEYS) assert.equal(inputs.reset(key, type), false, `${type} ${key}`);
+  }
+  assert.equal(calls, 0, 'nothing announced');
+  // set away and back by the figure the reader types
+  inputs.set('longtermInflation', 0.03);
+  inputs.set('longtermInflation', 2.2 / 100);
+  assert.equal(inputs.get('longtermInflation'), 0.022);
+  inputs.set('rentSpread', 0.02);
+  inputs.reset('rentSpread');
+  assert.equal(inputs.get('rentSpread'), inputs.SHARED_DEFAULTS.rentSpread);
+  inputs.setType('foreign', 'mortgage_spread', 0.02);
+  inputs.reset('mortgage_spread', 'foreign');
+  assert.equal(inputs.typeValues('foreign').mortgage_spread, inputs.typeDefaults('foreign').mortgage_spread);
+  off();
+  assert.ok(!inputs.anyChanged());
+});
+
+test('Restore defaults sets back the three groups and keeps the risk-free series chosen on the Data tab', () => {
+  inputs.restore('all');
+  inputs.set('rfSeries', 'bond');
+  assert.ok(inputs.anyChanged(), 'the choice is a change');
+  assert.ok(!inputs.groupsChanged(), 'but none of the three groups holds one');
+  assert.equal(inputs.restoreGroups(), false, 'nothing to restore');
+  assert.equal(inputs.get('rfSeries'), 'bond');
+  inputs.set('beta', 0.8);
+  inputs.setType('private', 'period', 20);
+  inputs.setYears('mortgage_rate', [2026], [4.5]);
+  assert.ok(inputs.groupsChanged());
+  let calls = 0;
+  const off = inputs.onChange(() => { calls += 1; });
+  assert.equal(inputs.restoreGroups(), true);
+  off();
+  assert.equal(calls, 1, 'announced once');
+  assert.ok(!inputs.groupsChanged());
+  assert.equal(inputs.get('rfSeries'), 'bond', 'the Data tab\'s choice stays');
+  inputs.restore('all');
+  assert.equal(inputs.get('rfSeries'), 'published');
 });

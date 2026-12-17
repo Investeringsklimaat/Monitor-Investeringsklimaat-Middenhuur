@@ -7,7 +7,7 @@ const inputs = await import('../js/modules/inputs.js');
 const R = await import('../js/modules/results.js');
 
 const at2026 = type => {
-  inputs.resetAll();
+  inputs.restore('all');
   const { inputs: frame, values } = R.current().lines[type];
   return values[frame.years.indexOf(2026)];
 };

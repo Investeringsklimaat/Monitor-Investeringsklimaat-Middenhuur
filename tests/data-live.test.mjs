@@ -11,7 +11,7 @@ const R = await import('../js/modules/results.js');
 const live = () => reg.setLiveResults(() => R.current());
 
 test('no edits: no value marked', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   live();
   const p = reg.investorTypesPayload(2026);
   assert.equal(p.rows.some(r => r.edited), false);
@@ -19,7 +19,7 @@ test('no edits: no value marked', () => {
 });
 
 test('an edited price and loan share are listed as used, and marked', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   inputs.setYears('property_price', [2026], [450000]);
   inputs.setType('private', 'ltv', 0.5);
   inputs.set('beta', 0.7);
@@ -44,5 +44,5 @@ test('an edited price and loan share are listed as used, and marked', () => {
   live();
   assert.notEqual(effect, before, 'not the effect at 75%');
   reg.setLiveResults(null);
-  inputs.resetAll();
+  inputs.restore('all');
 });

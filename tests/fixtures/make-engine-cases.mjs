@@ -170,7 +170,7 @@ export async function computeCases(root) {
 
   // A case set up as the reader sets it up, from a fresh page.
   async function setUp(name, c) {
-    inputs.resetAll();
+    inputs.restore('all');
     for (const [type, key, value] of c.types || []) {
       if (!inputs.setType(type, key, value)) throw new Error(`${name}: ${type} ${key} not changed`);
     }
@@ -257,7 +257,7 @@ export async function computeCases(root) {
     i18n.setLanguage('nl');
     data[name] = entry;
   }
-  inputs.resetAll();
+  inputs.restore('all');
 
   const irr = Object.fromEntries(Object.entries(CASH_FLOWS).map(([name, c]) =>
     [name, { flows: c.flows, hand: raw(c.hand), irr: raw(engine.irr(c.flows.slice())) }]));

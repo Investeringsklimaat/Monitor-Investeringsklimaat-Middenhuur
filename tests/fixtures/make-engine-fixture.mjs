@@ -71,7 +71,7 @@ export async function computeResults(root) {
   const R = await mod('js/modules/results.js');
   const { shownDiff } = await mod('js/modules/shown.js');
   const S = await mod('js/modules/sensitivity.js');
-  inputs.resetAll();
+  inputs.restore('all');
 
   // A type's settings as its tab opens on them. The average's tab opens on the
   // average type's own figures; each of the three types then keeps its own
@@ -120,7 +120,7 @@ export async function computeResults(root) {
     difference[series] = Object.fromEntries(ALL_TYPES.map(type =>
       [type, YEARS.map((_, i) => num(shownDiff(irr[type][i], norm[series].page[i])))]));
   }
-  inputs.resetAll();
+  inputs.restore('all');
 
   // The sensitivities, for every year and type. Like the returns they take no
   // risk-free series, so they are the same with the bond switch off and on.

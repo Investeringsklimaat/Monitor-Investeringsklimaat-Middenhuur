@@ -74,7 +74,10 @@ export const SHARED_DEFAULTS = Object.freeze({
 const near = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
 
 // A setting as the shown unit rounds it, back in the engine's unit, inside its
-// limits. A switch is a plain true or false.
+// limits. A switch is a plain true or false. The rounded figure is divided
+// once, by a whole power of ten, so the result is the double nearest the
+// decimal it stands for: 2.2% is 0.022 exactly as written in the defaults,
+// not 2.2 / 100 (0.022000000000000002).
 function normalise(key, value) {
   const spec = SPECS[key];
   if (!spec) return value;
@@ -84,7 +87,7 @@ function normalise(key, value) {
   if (!Number.isFinite(shown)) return null;
   const clamped = Math.min(spec.max, Math.max(spec.min, shown));
   const scale = Math.pow(10, spec.decimals);
-  return Math.round(clamped * scale) / scale / spec.factor;
+  return Math.round(clamped * scale) / (scale * spec.factor);
 }
 
 // A type's own three at its defaults.
@@ -301,12 +304,17 @@ export function changedAt(scope) {
   return changedWithin(scope).length > 0;
 }
 
-/** Everything within scope back on its default, announced once. */
-export function restore(scope, meta = {}) {
-  return change(changedWithin(scope).map(addr => {
+// The given addresses back on their defaults, announced once.
+function restoreAll(addrs, meta) {
+  return change(addrs.map(addr => {
     const at = parse(addr);
     return [addr, at.kind === 'year' ? null : published(addr)];
   }), meta);
+}
+
+/** Everything within scope back on its default, announced once. */
+export function restore(scope, meta = {}) {
+  return restoreAll(changedWithin(scope), meta);
 }
 
 // ---------------------------------------------------------------------------
@@ -369,28 +377,32 @@ export function yearChanged(param = null) {
 
 /** Whether anything at all is away from its default. */
 export function anyChanged() {
-  return investorChanged() || modelChanged() || SERIES_KEYS.some(key => isChanged(key))
-    || yearChanged();
+  return groupsChanged() || SERIES_KEYS.some(key => isChanged(key));
+}
+
+// The three groups under the chart: Market (the per-year series), Investor
+// (each type's own three) and Model (the shared settings it shows). The
+// risk-free series is not among them: it is chosen, and set back, with its
+// switch on the Data tab.
+
+/** Whether anything in the three groups is away from its default. */
+export function groupsChanged() {
+  return yearChanged() || investorChanged() || modelChanged();
+}
+
+/**
+ * Everything in the three groups back on its default, announced once
+ * (Restore defaults). The risk-free series chosen on the Data tab stays.
+ */
+export function restoreGroups(meta = {}) {
+  return restoreAll([...changedWithin('year'), ...changedWithin('type'),
+    ...SHARED_KEYS.filter(key => isChanged(key)).map(address.shared)], meta);
 }
 
 /** One setting back on its default. */
 export function reset(key, type = null, meta = {}) {
   return type ? setType(type, key, typeDefaults(type)[key], meta)
     : set(key, SHARED_DEFAULTS[key], meta);
-}
-
-/**
- * Every input back on its default and every per-year edit gone, announced once
- * so the page recalculates once.
- */
-export function resetAll(meta = {}) {
-  const changed = changedWithin('all');
-  const any = changed.length > 0 || anyChanged();
-  shared = { ...SHARED_DEFAULTS };
-  perType = {};
-  yearEdits = {};
-  if (any) announce(changed, meta);
-  return any;
 }
 
 /**

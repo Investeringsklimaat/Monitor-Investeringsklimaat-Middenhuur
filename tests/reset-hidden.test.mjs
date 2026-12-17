@@ -31,7 +31,7 @@ const band = (355 - 36 - 62) / 17;
 editor.alignTo(() => ({ xs: YEARS.map((_, i) => 46 + band * (i + 0.5)), top: 0 }));
 
 test('Restore defaults with the editor hidden: one change, and the editor shows the defaults', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const published = inputs.yearSeries('mortgage_rate', YEARS).published;
   assert.equal(editor.phone, true);
 
@@ -52,7 +52,7 @@ test('Restore defaults with the editor hidden: one change, and the editor shows 
 
   const changes = [];
   const off = inputs.onChange(change => changes.push(change));
-  inputs.resetAll({ source: 'reset', phase: 'done' });
+  inputs.restoreGroups({ source: 'reset', phase: 'done' });
   off();
   assert.equal(changes.length, 1, 'one change');
   assert.deepEqual(changes[0].params, ['mortgage_rate']);
@@ -72,7 +72,7 @@ test('Restore defaults with the editor hidden: one change, and the editor shows 
 });
 
 test('an edit made elsewhere reaches the editor; its own edits are not handed back to it', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const i2020 = YEARS.indexOf(2020);
   inputs.write('year:mortgage_rate:2020', 6, { source: 'test', phase: 'done' });
   assert.equal(editor.getValues()[i2020], 6, 'the series shown follows the inputs');
@@ -89,5 +89,5 @@ test('an edit made elsewhere reaches the editor; its own edits are not handed ba
   assert.equal(changes[0].source, 'editor');
   assert.equal(changes[0].phase, 'done');
   assert.equal(inputs.value('year:mortgage_rate:2020'), 6.5);
-  inputs.resetAll();
+  inputs.restore('all');
 });

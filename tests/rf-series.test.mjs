@@ -42,7 +42,7 @@ test('CAPM norm: published unchanged, bond as the bond yield gives it', () => {
 });
 
 test('IRR does not move with the series', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   inputs.set('rfSeries', 'bond');
   const at = type => {
     const { inputs: i, values } = R.current().lines[type];
@@ -52,23 +52,23 @@ test('IRR does not move with the series', () => {
   near(assert, at('institutional'), 4.248, 0.0005, 'institutional');
   near(assert, at('private'), 0.271, 0.0005, 'private');
   near(assert, at('foreign'), 3.831, 0.0005, 'corporate');
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('average tab with the bond yield: 2012-2014 above the norm, 2023-2026 below', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   inputs.set('rfSeries', 'bond');
   const { inputs: i, values } = R.current().lines.average;
   const bond = normOf('bond');
   near(assert, R.current().norm[i.years.indexOf(2012)], bond[2012], 1e-12, 'the page draws the bond norm');
-  inputs.resetAll();
+  inputs.restore('all');
   const standing = year => shownStanding(values[i.years.indexOf(year)], bond[year]);
   for (const year of [2012, 2013, 2014]) assert.equal(standing(year), 'above', String(year));
   for (const year of [2023, 2024, 2025, 2026]) assert.equal(standing(year), 'below', String(year));
 });
 
 test('the mortgage-rate shift moves the bond series by the same amount', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   const published = D.publishedSeries('mortgage_rate');
   inputs.setYears('mortgage_rate', [2020], [Number(published['2020']) + 1]);
   inputs.set('rfSeries', 'bond');
@@ -78,18 +78,18 @@ test('the mortgage-rate shift moves the bond series by the same amount', () => {
   near(assert, followed.riskFree[2020], D.riskFreeRates('bond')[2020] + 1, 1e-9, 'the rate in use');
   inputs.set('rfFollowsMortgage', false);
   near(assert, at(R.current()), normOf('bond')[2020], 1e-9);
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('the choice is one shared input: not the Model group, back to published on reset', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   assert.equal(inputs.get('rfSeries'), 'published');
   assert.equal(inputs.set('rfSeries', 'bogus'), false);
   assert.equal(inputs.set('rfSeries', 'bond'), true);
   assert.equal(inputs.get('rfSeries'), 'bond');
   assert.ok(inputs.anyChanged());
   assert.ok(!inputs.modelChanged());
-  inputs.resetAll();
+  inputs.restore('all');
   assert.equal(inputs.get('rfSeries'), 'published');
   assert.ok(!inputs.anyChanged());
 });
@@ -111,7 +111,7 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
     near(assert, bondRow.values[String(year)], value, 0.005, `bond ${year}`);
   }
 
-  inputs.resetAll();
+  inputs.restore('all');
   inputs.set('rfSeries', 'bond');
   reg.setLiveResults(() => R.current());
   const p = reg.registryPayload();
@@ -125,5 +125,5 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
   const rf = types.rows.find(r => r.id === 'rf');
   assert.equal(rf.cells.institutional.value, 2.2);
   reg.setLiveResults(null);
-  inputs.resetAll();
+  inputs.restore('all');
 });

@@ -24,15 +24,15 @@ function edit(param, year, value) {
 const live = () => reg.setLiveResults(() => R.current());
 
 test('N1: the Investor group gives the transfer tax in use, following an edit', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   assert.deepEqual(groups.transferTaxInUse(2026), { value: 8, edited: false });
   edit('transfer_tax', 2026, 12);
   assert.deepEqual(groups.transferTaxInUse(2026), { value: 12, edited: true });
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('N2: Values per year gives the value in use, marked', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   edit('mortgage_rate', 2026, 4);
   edit('cpb_inflation', 2026, 0.03);
   live();
@@ -48,13 +48,13 @@ test('N2: Values per year gives the value in use, marked', () => {
   assert.ok(Math.abs(s('rf').values['2026'] - (rf + 4 - published)) < 1e-9);
   assert.equal(s('rf').edited['2026'], true);
   // nothing changed: nothing marked
-  inputs.resetAll();
+  inputs.restore('all');
   assert.ok(reg.registryPayload().series.every(x => !Object.keys(x.edited).length));
   reg.setLiveResults(null);
 });
 
 test('N3: a changed model setting is listed as an input, the effects on the settings in force', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   live();
   const before = reg.investorTypesPayload(2026);
   const ltvBefore = before.rows.find(r => r.id === 'ltv').cells.private.effect;
@@ -74,11 +74,11 @@ test('N3: a changed model setting is listed as an input, the effects on the sett
   assert.ok(Number.isFinite(effect));
   assert.notEqual(effect, ltvBefore);
   reg.setLiveResults(null);
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('N3b: the input rows are those of the results they stand beside', () => {
-  inputs.resetAll();
+  inputs.restore('all');
   edit('mortgage_rate', 2026, 4);
   const shown = R.current();
   reg.setLiveResults(() => shown);
@@ -91,17 +91,17 @@ test('N3b: the input rows are those of the results they stand beside', () => {
   assert.equal(row('rf').edited, true);
   assert.equal(row('irr').cells.institutional.value, R.lineByYear('institutional', shown)[2026]);
   reg.setLiveResults(null);
-  inputs.resetAll();
+  inputs.restore('all');
 });
 
 test('N4: the change against the default is the one of the figures as shown', () => {
   // operating costs 22%: the average 2026 goes from 2.78 to 2.84
-  inputs.resetAll();
+  inputs.restore('all');
   const avg = () => R.current().lines.average.values.at(-1);
   const was = avg();
   inputs.set('opCost', 0.22);
   const nowIrr = avg();
-  inputs.resetAll();
+  inputs.restore('all');
   const capm = D.marketData()[2026].required_return;
   assert.equal(round2(was), 2.78);
   assert.equal(round2(nowIrr), 2.84);
@@ -131,7 +131,7 @@ test('V1: the y axis goes below 0 to the next even figure where a line or a dot 
   assert.equal(chart.axisFloor([1, -0.3]), -2);
   assert.equal(chart.axisFloor([-2.5, NaN, null]), -4);
   // the private type at its defaults: its dots in 2026 run below 0
-  inputs.resetAll();
+  inputs.restore('all');
   const { inputs: frame, values } = R.current().lines.private;
   const capm = frame.years.map(y => D.marketData()[y].required_return);
   drawn.length = 0;

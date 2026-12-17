@@ -70,10 +70,10 @@ const legendHasRef = () => {
 
 // A tab's line on the page as it opens, or with the operating costs at 30%.
 function lineOf(type, opCost = null) {
-  inputs.resetAll();
+  inputs.restore('all');
   if (opCost !== null) inputs.set('opCost', opCost);
   const line = R.current().lines[type];
-  inputs.resetAll();
+  inputs.restore('all');
   return line;
 }
 const defaultLine = type => lineOf(type).values;

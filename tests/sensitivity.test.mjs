@@ -8,7 +8,7 @@ const sensitivity = await import('../js/modules/sensitivity.js');
 const { editorSensitivity, settingSensitivity, sensitivityText, EDITOR_STEPS } = sensitivity;
 
 // The readouts on the page as it opens
-inputs.resetAll();
+inputs.restore('all');
 const mortgage = type => editorSensitivity('mortgage_rate', 2026, type);
 
 test('2026 mortgage rate +1.00 percentage point, per type', () => {

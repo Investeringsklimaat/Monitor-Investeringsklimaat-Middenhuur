@@ -69,7 +69,7 @@ export function initInputGroups() {
   pageState.onChange('type', showType);
   // "Restore defaults": every model input back on its default, in one change
   const restore = document.getElementById('reset-defaults');
-  if (restore) restore.addEventListener('click', () => inputs.resetAll({ source: 'reset', phase: 'done' }));
+  if (restore) restore.addEventListener('click', () => inputs.restoreGroups({ source: 'reset', phase: 'done' }));
   render();
   showGroup(pageState.get('group'));
 }
@@ -152,8 +152,10 @@ function refreshMarks() {
     tab.classList.toggle('ig-changed', on);
     tab.title = on ? t('changedTab') : '';
   });
+  // Restore defaults sets back what the three groups hold, and is active
+  // while one of them is marked
   const restore = document.getElementById('reset-defaults');
-  if (restore) restore.disabled = !inputs.anyChanged();
+  if (restore) restore.disabled = !inputs.groupsChanged();
   if (started) syncTaxes();
 }
 
