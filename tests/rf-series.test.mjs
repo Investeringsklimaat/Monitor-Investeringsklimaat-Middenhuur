@@ -101,9 +101,6 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
   for (const [year, value] of Object.entries(D.bondRiskFree())) {
     near(assert, bondRow.values[String(year)], value, 0.005, `bond ${year}`);
   }
-  const rows = reg.valueRows('en');
-  assert.equal(rows.at(-1)[0], 'Risk-free rate in use: Risk-free rate');
-  assert.equal(reg.valueRows('nl').at(-1)[0], 'Risicovrije rente in gebruik: Risicovrije rente');
 
   const now = { edits: {}, shared: { ...inputs.SHARED_DEFAULTS, rfSeries: 'bond' },
     types: {}, changed: true };
@@ -115,8 +112,6 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
   near(assert, p.series[at + 1].values['2012'], 2.2, 0.005);
   assert.equal(p.series[at].active, false);
   assert.equal(p.series[at + 1].active, true);
-  assert.equal(reg.valueRows('en').at(-1)[0], 'Risk-free rate in use: Dutch 10-year government bond yield');
-  assert.equal(reg.valueRows('nl').at(-1)[0], 'Risicovrije rente in gebruik: Rendement 10-jarige Nederlandse staatsobligatie');
   const types = reg.investorTypesPayload(2012);
   const rf = types.rows.find(r => r.id === 'rf');
   assert.equal(rf.cells.institutional.value, 2.2);

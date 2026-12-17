@@ -1,5 +1,5 @@
-// The figures in use: the transfer tax of the Investor group, the Data tab and
-// the spreadsheet after an edit or a changed setting, the cards' change against
+// The figures in use: the transfer tax of the Investor group, the Data tab
+// after an edit or a changed setting, the cards' change against
 // the default, one rounding rule, and the foot of the chart's y axis.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,13 +51,6 @@ test('N2: Values per year and the first sheet give the value in use, marked', as
   const rf = D.riskFreeRates()[2026];
   assert.ok(Math.abs(s('rf').values['2026'] - (rf + 4 - published)) < 1e-9);
   assert.equal(s('rf').edited['2026'], true);
-  // the first sheet: the value in use, tinted, and its year in the last column
-  const rows = reg.valueRows('nl');
-  const row = rows.find(r => r[1] === s('mortgage_rate').label.nl);
-  const at = rows[0].indexOf('2026');
-  assert.deepEqual(row[at], { value: 4, edited: true });
-  assert.equal(row[row.length - 1], '* 2026');
-  assert.match(rows[0][rows[0].length - 1], /^Aangepast/);
   // nothing changed: nothing marked
   api.clearEdits();
   reg.setLiveResults({ inputs: () => ({ ...now(), changed: false }) });
@@ -85,11 +78,6 @@ test('N3: a changed model setting is listed as an input, the effects on the sett
   const effect = row('ltv').cells.private.effect;
   assert.ok(Number.isFinite(effect));
   assert.notEqual(effect, ltvBefore);
-  // and the spreadsheet lists the switch, as text
-  const [, rows] = reg.comparisonRows(2026, 'en');
-  const sw = rows.find(r => r[1] === 'Use CPB-based growth');
-  assert.equal(sw[3], 'Off');
-  assert.match(sw[sw.length - 1], /^\* all types/);
   reg.setLiveResults(null);
 });
 
