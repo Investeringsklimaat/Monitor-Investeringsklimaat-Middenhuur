@@ -111,21 +111,28 @@ export function termNodes(text) {
   });
 }
 
+// What the chart says of what it draws on its canvas, where no element of the
+// page stands (js/main.js hands it over from chart.js):
+//   legendItemAt(x, y)  the legend item at a point, in the chart's pixels:
+//                       { term, left, top, width, height }, or null
+//   yearAxisBand()      the strip of years under the plot, in the window's
+//                       pixels: { left, right, top, bottom }, or null
+let chartHooks = { legendItemAt: () => null, yearAxisBand: () => null };
+export function setChartHooks(hooks) {
+  chartHooks = { ...chartHooks, ...hooks };
+}
+
 // The chart's legend is drawn on its canvas, so the pointer is on no element
 // of its own there. Each term has a stand-in: an empty element laid over the
 // legend item the pointer is on, inside the chart, taking no pointer, which
 // the note is placed by and points at.
-let legendItemsAt = null;    // (x, y) => { term, left, top, width, height } in the chart's pixels, or null
 const proxies = {};
-export function setLegendLookup(fn) {
-  legendItemsAt = fn;
-}
 function legendHit(node, x, y) {
-  if (!legendItemsAt || x === undefined || !(node instanceof Element)) return null;
+  if (x === undefined || !(node instanceof Element)) return null;
   const dom = node.closest('#returnChart');
   if (!dom) return null;
   const box = dom.getBoundingClientRect();
-  const item = legendItemsAt(x - box.left, y - box.top);
+  const item = chartHooks.legendItemAt(x - box.left, y - box.top);
   if (!item) return null;
   const id = item.term === 'irr' ? 'termIrr' : 'termCapm';
   if (!textOf(id)) return null;
@@ -419,24 +426,11 @@ function coveredAbove(target) {
 // the year and the figures of the cards.
 const CONTROLS = 'button, input, select, textarea, a[href], [role="tab"], .hv-year-chip, .hv-card-value';
 
-// The chart's years under its plot, which a note about something else must
-// not hide either: the group tabs' notes would otherwise lie on them.
-function yearLabels() {
-  const dom = document.getElementById('returnChart');
-  if (!dom) return null;
-  const box = dom.getBoundingClientRect();
-  if (!box.width) return null;
-  let top = box.bottom - 28;
-  try {
-    const grid = window.echarts.getInstanceByDom(dom).getModel().getComponent('grid', 0)
-      .coordinateSystem.getRect();
-    if (grid && Number.isFinite(grid.y)) top = box.top + grid.y + grid.height;
-  } catch (e) { /* the bottom strip of the chart, roughly */ }
-  return { left: box.left, right: box.right, top, bottom: box.bottom };
-}
-
+// The chart's years under its plot (chartHooks.yearAxisBand), which a note
+// about something else must not hide either: the group tabs' notes would
+// otherwise lie on them.
 function coversControl(rect, target) {
-  const years = target.closest('#returnChart') ? null : yearLabels();
+  const years = target.closest('#returnChart') ? null : chartHooks.yearAxisBand();
   if (years && years.left < rect.right && years.right > rect.left
       && years.top < rect.bottom && years.bottom > rect.top) return true;
   for (const control of document.querySelectorAll(CONTROLS)) {

@@ -16,7 +16,7 @@
 // told.
 
 import { initializeChart, render as renderChart, setView, setYearListener, setYearMarks,
-         timelineState, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
+         timelineState, liftYear, onPlotChange, legendItemAt, yearAxisBand } from './modules/chart.js';
 import { createTimelineFrame } from './modules/timeline-frame.js';
 import { initYearGuide } from './modules/year-guide.js';
 import * as R from './modules/results.js';
@@ -31,7 +31,7 @@ import { initMarketGroup, marketEditor, shownParam, showReadout } from './module
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
-import { initDemo, setLegendLookup, yearTapped } from './modules/demo.js';
+import { initDemo, setChartHooks, yearTapped } from './modules/demo.js';
 import { initCards, updateCards } from './modules/cards.js';
 
 initInvestorType();
@@ -61,9 +61,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   initializeLanguageSwitcher();
   initDemo();
-  // The legend is drawn on the chart's canvas: the chart says which item, and
-  // so which term, lies under the pointer.
-  setLegendLookup(legendItemAt);
+  // The legend and the years are drawn on the chart's canvas: the chart says
+  // which legend item, and so which term, lies under the pointer, and where
+  // the years stand.
+  setChartHooks({ legendItemAt, yearAxisBand });
 
   // The first chart: the type in force, the CAPM norm, the same type at its
   // defaults as the dashed reference (hidden until an edit moves the line),

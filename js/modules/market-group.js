@@ -107,7 +107,7 @@ function bindTabs() {
       if (!step) return;
       event.preventDefault();
       const next = tabs[(k + step + tabs.length) % tabs.length];
-      next.click();
+      page.set('parameter', next.dataset.param);
       next.focus();
     });
   });

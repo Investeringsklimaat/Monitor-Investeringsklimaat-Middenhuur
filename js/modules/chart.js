@@ -897,6 +897,16 @@ export function focusChart() {
   if (chart) chart.getDom().focus();
 }
 
+// The strip under the plot where the years stand, in the window's pixels, for
+// the explanations (demo.js): a note about something else must not cover it.
+// Null while the chart has no width.
+export function yearAxisBand() {
+  if (!chart) return null;
+  const box = chart.getDom().getBoundingClientRect();
+  if (!box.width) return null;
+  return { left: box.left, right: box.right, top: box.top + chart.getHeight() - GRID_BOTTOM, bottom: box.bottom };
+}
+
 // The legend item at a point of the chart, in its pixels, and the term it
 // names (the IRR or the CAPM norm), for the explanations (demo.js): the legend
 // is drawn on the canvas, so no element of the page stands for an item.
