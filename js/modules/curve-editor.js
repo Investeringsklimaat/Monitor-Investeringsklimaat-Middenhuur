@@ -26,6 +26,7 @@
 import i18n from '../i18n.js';
 import { MONO } from './theme.js';
 import { readNumber, watchSize, formatNumber } from './utils.js';
+import { keepAboveKeyboard, reveal } from './keyboard-room.js';
 import {
   FONT_MAX, localPositions, spacingOf, isPhone, fieldFit, labelStep, keeps, editorPlot,
 } from './editor-fit.js';
@@ -446,6 +447,7 @@ export class CurveEditor {
         input.value = this.shown(i, true);
         input.select();
         this.holdYear(year);
+        keepAboveKeyboard(input);
       });
       input.addEventListener('blur', () => {
         if (this.typing === i) this.typing = -1;
@@ -491,13 +493,15 @@ export class CurveEditor {
       if (e.key === 'Enter') { e.preventDefault(); this.applyPick(); input.select(); }
       if (e.key === 'Escape') { e.preventDefault(); this.updatePick(true); input.select(); }
     });
-    // The year the field holds is made the page's year by pick() itself; a
-    // focus here only matters for a field taken again after it was left, and
-    // holds the same year once more. A tap on another year keeps the keyboard
-    // in the field (its touchend is cancelled), so neither a focus nor a blur
-    // nor a change is seen then: pick() applies the typed text and moves the
-    // year by direct calls instead.
+    // A tap in the editor makes the field's year the page's year by pick()
+    // itself; a focus here also comes from a tap on the field (after a chart
+    // tap picked its year, or after it was left), and holds that year. Either
+    // way the field is kept in sight above the keyboard. A tap on another
+    // year keeps the keyboard in the field (its touchend is cancelled), so
+    // neither a focus nor a blur nor a change is seen then: pick() applies the
+    // typed text and moves the year by direct calls instead.
     input.addEventListener('focus', () => {
+      keepAboveKeyboard(input);
       if (this.picked < 0) return;
       this.givePick(this.shown(this.picked, true));
       input.select();
@@ -521,12 +525,12 @@ export class CurveEditor {
 
   // Picks year i for the phone's field (-1: none), the one way the picked year
   // changes. What was typed for the year picked before is applied first (text
-  // that is no number is dropped, as on Enter), then the new year is picked
-  // and held as the year the page shows, so the cards move with it at once.
+  // that is no number is dropped, as on Enter), then the new year is picked.
   // Both are direct calls: on a touch screen a tap on another year leaves the
   // keyboard in the field, and no blur or change would come to do either.
   // focus: the field takes the keyboard at once, as after a tap on a year in
-  // the editor or the chart.
+  // the editor, and the year is held as the year the page shows, so the cards
+  // move with it at once. Without it no year is held.
   pick(i, { focus = false } = {}) {
     if (i >= this.years.length) i = -1;
     this.applyPick();
@@ -534,9 +538,12 @@ export class CurveEditor {
     this.picked = i;
     if (i !== was) this.draw();
     this.updatePick(true);
-    if (i >= 0) this.holdYear(this.years[i]);
+    if (i >= 0 && focus) this.holdYear(this.years[i]);
     else if (was >= 0) this.holdYear(null);
     if (focus && i >= 0 && this.pickInput) {
+      // A field that already has the keyboard sees no focus event: it is
+      // brought into sight here for the new year.
+      if (document.activeElement === this.pickInput) reveal(this.pickInput);
       this.pickInput.focus();
       this.pickInput.select();
     }
@@ -578,14 +585,15 @@ export class CurveEditor {
   }
 
   // A year tapped on the chart: picked here too where the editor is on a
-  // phone and can be seen, its field with the keyboard as after a tap in the
-  // editor. The tap's own handler calls this, so a phone lets the field have
-  // the keyboard. Away from a phone a row field that still has the keyboard
-  // gives up its typed value and its year, and the chart's pinned year shows.
+  // phone and can be seen, without the keyboard: the field may be out of
+  // sight, and the chart has pinned the year the page shows. A field that
+  // still has the keyboard gives up its typed value and its year first, on a
+  // phone as away from it.
   pickFromChart(year) {
     if (!this.phone) { this.leaveRow(); return; }
+    if (this.pickInput && document.activeElement === this.pickInput) this.pickInput.blur();
     if (!this.container.getClientRects().length) return;
-    this.pick(this.years.findIndex(y => String(y) === String(year)), { focus: true });
+    this.pick(this.years.findIndex(y => String(y) === String(year)));
   }
 
   updatePick(force = false) {
@@ -862,8 +870,8 @@ export class CurveEditor {
       this.restore(this.hit(...onChart(event)));
     });
 
-    // On a phone a tap anywhere over a year picks it for the one field, which
-    // takes the keyboard at once.
+    // On a phone a tap anywhere over a year in the editor picks it for the one
+    // field, which takes the keyboard at once.
     zr.on('click', e => {
       if (!this.phone || !this.xs) return;
       this.pick(this.nearest(e.offsetX), { focus: true });

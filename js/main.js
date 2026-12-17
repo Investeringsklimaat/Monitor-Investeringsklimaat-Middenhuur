@@ -422,7 +422,7 @@ function joinEditorToChart() {
   editor.setCurrentYear(shownYear());
   yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
   // On a phone a tap on the chart's year pins it and picks that year in the
-  // editor as well: its field shows, with the keyboard.
+  // editor as well: its field shows, without the keyboard.
   document.addEventListener('hvYearClick', event => editor.pickFromChart(event.detail.year));
 }
 

@@ -1,7 +1,7 @@
 /* modern-theme.css - The font, the buttons and the chart's frame. */
 
 /* JetBrains Mono, served from vendor/jetbrains-mono */
-@import url('../vendor/jetbrains-mono/jetbrains-mono.css?v=1618421ed0');
+@import url('../vendor/jetbrains-mono/jetbrains-mono.css?v=b5d8537ed6');
 
 * {
     font-family: 'JetBrains Mono', monospace !important;

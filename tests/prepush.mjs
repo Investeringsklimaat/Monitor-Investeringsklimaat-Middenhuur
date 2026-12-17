@@ -342,6 +342,8 @@ const SEQUENCES = [
       check(this.tag, 'chart: 2015 took 4,4', valueOf(st, 2015) === 4.4, `2015 is ${valueOf(st, 2015)}`);
       cardsOn(this.tag, st, 2012, 'chart: after the tap on 2012');
       const before = valueOf(st, 2012);
+      // The chart's tap leaves the keyboard down: the field is taken in the editor
+      await tapEditorYear(s, 2012);
       await s.page.keyboard.press('ControlOrMeta+A');
       await s.page.keyboard.type('abc');
       await tapEditorYear(s, 2013);
@@ -635,6 +637,83 @@ const SEQUENCES = [
       await tap(s, '.tab-button[data-tab="main-analysis"]');
       await openGroup(s, 'market');
       await editorChecks(this.tag, s, s.page, 'back from the Data tab');
+    },
+  },
+  {
+    n: 12, tag: 'keyboard', widths: ['phone', 'phone-600'],
+    name: 'tap a year in the chart, then in the editor, with the keyboard coming up',
+    async run(s) {
+      // A stand-in for the visual viewport that the keyboard shrinks: Chromium
+      // shows no on-screen keyboard. It starts as the whole window.
+      await s.page.evaluate(() => {
+        const view = new EventTarget();
+        view.offsetTop = 0;
+        view.offsetLeft = 0;
+        view.width = window.innerWidth;
+        view.height = window.innerHeight;
+        view.scale = 1;
+        Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => view });
+      });
+      const field = () => s.page.evaluate(() => {
+        const input = document.querySelector('#vertical-sliders-container .curve-editor-pick input');
+        const r = input.getBoundingClientRect();
+        const v = window.visualViewport;
+        return { focused: document.activeElement === input, top: r.top, bottom: r.bottom,
+          viewTop: v.offsetTop, viewBottom: v.offsetTop + v.height };
+      });
+      await tapChartYear(s, 2018);
+      let st = await readPage(s.page);
+      let f = await field();
+      check(this.tag, 'chart tap on 2018: the field on 2018', st.pick && st.pick.year === '2018', JSON.stringify(st.pick));
+      check(this.tag, 'chart tap on 2018: the field without the keyboard', !f.focused, 'the field has the focus');
+      cardsOn(this.tag, st, 2018, 'chart tap on 2018');
+      await tapEditorYear(s, 2020);
+      st = await readPage(s.page);
+      f = await field();
+      check(this.tag, 'editor tap on 2020: the field on 2020 with the keyboard', st.pick && st.pick.year === '2020' && f.focused,
+        JSON.stringify({ pick: st.pick, focused: f.focused }));
+      // The keyboard comes up over the lower 340 px of the window
+      await s.page.evaluate(() => {
+        window.visualViewport.height = window.innerHeight - 340;
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await settle(s.page);
+      f = await field();
+      check(this.tag, 'keyboard up: the field in sight above it', f.focused && f.top >= f.viewTop && f.bottom <= f.viewBottom,
+        JSON.stringify(f));
+      // Another year with the keyboard still up, the field pushed under it by
+      // a scroll: no focus and no resize come, the tap itself brings it back
+      await s.page.evaluate(() => {
+        const r = document.querySelector('#vertical-sliders-container .curve-editor-pick input').getBoundingClientRect();
+        const v = window.visualViewport;
+        window.scrollBy(0, -(v.offsetTop + v.height - r.top + 10));
+      });
+      f = await field();
+      check(this.tag, 'scrolled: the field under the keyboard', f.top > f.viewBottom, JSON.stringify(f));
+      await tapEditorYear(s, 2011);
+      f = await field();
+      check(this.tag, 'another year, no resize: the field back in sight', f.focused && f.top >= f.viewTop && f.bottom <= f.viewBottom,
+        JSON.stringify(f));
+      await s.page.evaluate(() => {
+        const v = window.visualViewport;
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        v.dispatchEvent(new Event('resize'));
+      });
+      await settle(s.page);
+      f = await field();
+      check(this.tag, 'page scrolled to its end, the view resized: the field in sight', f.focused && f.top >= f.viewTop && f.bottom <= f.viewBottom,
+        JSON.stringify(f));
+      // The field left: the keyboard goes, and the room below the page with it
+      await s.page.evaluate(() => {
+        document.activeElement.blur();
+        window.visualViewport.height = window.innerHeight;
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      });
+      await settle(s.page);
+      const room = await s.page.evaluate(() => [...document.querySelectorAll('.keyboard-room')].reduce((h, n) => h + n.offsetHeight, 0));
+      check(this.tag, 'field left: no room left below the page', room === 0, `${room} px`);
+      cardsOn(this.tag, await readPage(s.page), 2018, 'field left: back to the pinned year');
+      await editorChecks(this.tag, s, s.page, 'after the keyboard');
     },
   },
 ];

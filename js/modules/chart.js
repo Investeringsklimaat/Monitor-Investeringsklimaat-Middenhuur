@@ -842,11 +842,11 @@ function bindAxisPointer() {
     if (year !== undefined) {
       yearListener.click(year);
       // For the explanations: a tap that pinned a year needs no hint (demo.js),
-      // and on a phone the editor's field for the year takes the keyboard
+      // and on a phone the editor's field moves to the year, without the keyboard
       document.dispatchEvent(new CustomEvent('hvYearClick', { detail: { year } }));
-      // A tap is a click here at its touchend. The browser's own mouse events
-      // for it follow later, where the page has moved to by then (the field
-      // scrolled into view) and would take the keyboard from the field.
+      // A tap is a click here at its touchend and is done with: the mouse
+      // events the browser would send for it afterwards would only move the
+      // focus to the chart (it has a tabindex).
       if (e.event && e.event.type === 'touchend' && e.event.cancelable) e.event.preventDefault();
     }
   });

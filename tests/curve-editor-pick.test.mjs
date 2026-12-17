@@ -170,3 +170,51 @@ test('tablet: text that is no number is dropped when a year is tapped in the cha
   assert.equal(edits.length, 0, 'and nothing was sent');
   assert.equal(state.shown(), 2012);
 });
+
+// A tap on the chart picks the year in the editor but leaves the keyboard
+// down: the field may be out of sight. Only a tap in the editor gives the
+// field the keyboard.
+test('chart: a tap picks the year without the keyboard, and holds no year', () => {
+  const { editor, state, held, tapChart } = phoneEditor();
+  document.activeElement = null;
+  tapChart(2017);
+  assert.equal(editor.picked, at(2017), 'the field is on 2017');
+  assert.notEqual(document.activeElement, editor.pickInput, 'the field has no keyboard');
+  assert.equal(state.shown(), 2017, 'the cards are on the pinned year');
+  assert.deepEqual(held.filter(y => y !== null && y !== undefined), [], 'no year held');
+  state.unpin();
+  assert.equal(state.shown(), 2026, 'unpinned, the cards go back to the latest year');
+});
+
+test('editor: a tap on a year gives the field the keyboard', () => {
+  const { editor, tapEditor } = phoneEditor();
+  document.activeElement = null;
+  tapEditor(2019);
+  assert.equal(document.activeElement, editor.pickInput);
+  assert.equal(editor.picked, at(2019));
+});
+
+test('editor: a tap on a year label gives the field the keyboard', () => {
+  const { editor } = phoneEditor();
+  document.activeElement = null;
+  const cell = editor.inputs[at(2014)].parentElement;
+  cell.dispatch('click');
+  assert.equal(document.activeElement, editor.pickInput);
+  assert.equal(editor.picked, at(2014));
+});
+
+test('chart: a tap takes the keyboard from the field, its typed value applied', () => {
+  const { editor, state, tapEditor, tapChart } = phoneEditor();
+  i18n.currentLanguage = 'en';
+  document.activeElement = null;
+  tapEditor(2021);
+  editor.pickInput.value = '3.3';
+  tapChart(2015);
+  assert.equal(editor.getValues()[at(2021)], 3.3, '2021 took the typed value');
+  assert.notEqual(document.activeElement, editor.pickInput, 'the field gave up the keyboard');
+  assert.equal(editor.picked, at(2015));
+  assert.equal(editor.pickInput.value, editor.shown(at(2015)));
+  assert.equal(state.shown(), 2015);
+  state.unpin();
+  assert.equal(state.shown(), 2026, 'no year left held');
+});
