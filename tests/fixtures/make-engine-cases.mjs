@@ -2,7 +2,7 @@
 // copy of the site: a set of edited cases (one per-year parameter edited in an
 // early or a late year, one setting changed, the CPB-based growth off, the
 // risk-free rate following the mortgage rate or not, the bond series), the
-// Data tab and the spreadsheet for three of them, and irr() on a few cash flows
+// Data tab for three of them, and irr() on a few cash flows
 // whose answer is known.
 //
 // tests/fixtures/engine-cases.json was written by this file, and
@@ -21,11 +21,8 @@
 // for the norm as main.js draws it after a recalculation, shownDiff for the
 // difference card, editorSensitivity and settingSensitivity for the readouts of
 // the latest year. The Data tab is drawn by data-page.js itself into a
-// stand-in element, and its Excel button writes the workbook through xlsx.js;
-// the rows that go into it are those of data-registry.js comparisonRows and
-// valueRows. Nothing is recalculated here by a formula of its own.
+// stand-in element. Nothing is recalculated here by a formula of its own.
 import { readFile, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -103,7 +100,7 @@ export const CASES = {
     shared: { rfSeries: 'bond' } },
 };
 
-// The cases whose Data tab and spreadsheet are kept as well.
+// The cases whose Data tab is kept as well.
 export const DATA_CASES = ['mortgage_rate_late', 'cpb_growth_off', 'bond_series_mortgage_rate_late'];
 
 // Cash flows for irr(), each with the rate a hand calculation gives.
@@ -284,27 +281,6 @@ export async function computeCases(root) {
           }) })),
       },
       drawn: {},
-      spreadsheet: {},
-    };
-
-    // The Excel button: the workbook data-page.js builds, caught where xlsx.js
-    // hands it to the browser.
-    const saveWorkbook = async () => {
-      let blob = null;
-      const make = URL.createObjectURL;
-      const revoke = URL.revokeObjectURL;
-      URL.createObjectURL = b => { blob = b; return 'blob:fixture'; };
-      URL.revokeObjectURL = () => {};
-      try {
-        const target = { closest: selector => (selector === '[data-download]' ? target : null) };
-        (dataTab.handlers.click || []).forEach(fn => fn({ target, preventDefault() {} }));
-      } finally {
-        URL.createObjectURL = make;
-        URL.revokeObjectURL = revoke;
-      }
-      if (!blob) throw new Error(`${name}: no workbook written`);
-      const bytes = Buffer.from(await blob.arrayBuffer());
-      return { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };
     };
 
     await dataPage.showDataPage();
@@ -313,13 +289,6 @@ export async function computeCases(root) {
       if (i18n.getCurrentLanguage() !== language) i18n.setLanguage(language);
       entry.drawn[language] = { types: drawnRows(dataTab.html, 'dp-types'),
         values: drawnRows(dataTab.html, 'dp-values') };
-      const [sheet, comparison] = registry.comparisonRows(ic.year, language);
-      entry.spreadsheet[language] = {
-        sheets: ['Data', sheet],
-        values: registry.valueRows(language),
-        types: comparison,
-        file: await saveWorkbook(),
-      };
     }
     i18n.setLanguage('nl');
     data[name] = entry;
@@ -344,7 +313,7 @@ const HEADER = {
     'settings.cases: each case from a fresh page; edits as [parameter, year, value], types as [type, setting, value], shared as the Model group and the risk-free series.',
     'cases.<case>.irr.<type>, .norm, .difference.<type>: per year 2010 to 2026 (settings.years). irr is api.js irrCurve on inputs.engineSettings of that tab; norm is api.js calculateRequiredReturn as main.js draws it; difference is shown.js shownDiff.',
     'cases.<case>.sensitivity: sensitivity.js editorSensitivity and settingSensitivity in the year given, per type in the order of settings.types.',
-    'data.<case>: registry and types are data-registry.js registryPayload and investorTypesPayload; drawn is the Data tab as data-page.js writes it, per table row the text of each cell, " (edited)" where the page marks a cell edited; spreadsheet holds the rows of valueRows and comparisonRows and the size and SHA-256 of the workbook the Excel button writes.',
+    'data.<case>: registry and types are data-registry.js registryPayload and investorTypesPayload; drawn is the Data tab as data-page.js writes it, per table row the text of each cell, " (edited)" where the page marks a cell edited.',
     'irr: engine.js irr() on each cash flow, with the rate a hand calculation gives (hand); NaN is the string "NaN".',
   ],
 };

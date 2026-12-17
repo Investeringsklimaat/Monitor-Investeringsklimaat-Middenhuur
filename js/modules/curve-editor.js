@@ -55,7 +55,7 @@ const TINT = '#dde5f0';
 // editor shows and takes: CPB inflation in percent, the sale price in
 // thousands of euros ("490" is 490,000), so that its figure is as short as the
 // others' and every year keeps its field from a tablet's width up. Only the
-// editor counts in thousands: the Data tab, Excel and the sensitivity keep
+// editor counts in thousands: the Data tab and the sensitivity keep
 // whole euros. A typed value is not rounded.
 const SPECS = {
   mortgage_rate: { round: 0.01, decimals: 2, unit: '%', scale: 1 },
@@ -68,7 +68,7 @@ const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scal
 
 // A value as the editor shows it, back in the data's units. The sale price
 // comes back in whole euros: a figure in thousands with decimals ("50.035")
-// would otherwise carry the noise of the division into the Data tab and Excel.
+// would otherwise carry the noise of the division into the Data tab.
 function unscaled(v, s) {
   return s.scale < 1 ? Math.round(v / s.scale) : v / s.scale;
 }

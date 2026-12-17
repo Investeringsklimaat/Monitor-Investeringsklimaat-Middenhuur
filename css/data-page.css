@@ -4,8 +4,6 @@
 .data-page h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .data-page h3 { margin: 26px 0 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 10px; }
 .dp-sub { margin: 0; font-size: 13px; color: #444; }
-.dp-download { border: 2px solid #333; background: #333; color: #fff; padding: 8px 16px; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
-.dp-download:hover { background: #fff; color: #333; }
 
 .dp-table-wrap { overflow-x: auto; border: 1px solid #333; background: #fff; }
 /* more to the right: the table fades out at its right edge (js/modules/data-page.js) */
@@ -68,8 +66,6 @@
 .dp-nav-link:first-child { padding-left: 0; }
 .dp-nav-link:hover { color: #1a1a1a; }
 .dp-nav-link.on { color: #1a1a1a; font-weight: 700; border-bottom-color: #333; }
-.dp-nav-meta { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: #707070; white-space: nowrap; }
-.dp-nav-meta .dp-download { padding: 5px 10px; font-size: 12px; border-width: 1px; }
 .dp-section { scroll-margin-top: 56px; }
 .dp-section h3 { margin-top: 22px; }
 .ic-norm { margin-left: auto; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: #4a4a4a; }
@@ -84,7 +80,6 @@
 @media (max-width: 700px) {
   .dp-nav { margin: 0 -12px 4px; padding: 0 12px; flex-wrap: wrap; gap: 0 12px; }
   .dp-nav-links { order: 2; width: 100%; }
-  .dp-nav-meta { order: 1; width: 100%; justify-content: flex-end; padding-top: 6px; }
   .dp-nav-link { padding: 9px 10px 8px; font-size: 12px; }
   .dp-section { scroll-margin-top: 90px; }
   .ic-norm { margin-left: 0; }

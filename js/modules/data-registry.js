@@ -638,7 +638,7 @@ export function valueRows(lang) {
       anyEdited ? [nl ? 'Aangepast (* = niet de standaardwaarde)' : 'Edited (* = not the default value)'] : []);
   const out = [head];
   for (const spec of reg.series) {
-    // A value in use that is not the published one: tinted (xlsx.js) and its
+    // A value in use that is not the published one: marked as edited and its
     // years in the last column, as on the sheet of the investor types
     const edited = reg.years.filter(year => (spec.edited || {})[String(year)]);
     out.push([groups[spec.group], spec.label[lang] || spec.label.en, spec.unit,

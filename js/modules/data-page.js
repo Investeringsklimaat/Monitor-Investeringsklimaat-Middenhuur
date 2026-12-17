@@ -1,12 +1,11 @@
 // data-page.js - the Data tab, in reading order: how the investor types differ
 // and what they earn, then every value the types share, per year, with its
 // source and what kind of figure it is. A sticky bar lists the two sections and
-// marks the one in view. The spreadsheet download is made from the same tables.
+// marks the one in view.
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
-import { registryPayload, investorTypesPayload, comparisonRows, valueRows } from './data-registry.js';
-import { download } from './xlsx.js';
+import { registryPayload, investorTypesPayload } from './data-registry.js';
 import * as inputs from './inputs.js';
 import { onPublish } from './results.js';
 import * as pageState from './page-state.js';
@@ -226,13 +225,12 @@ function renderTable() {
   </section>`;
 }
 
-// Sticky bar: the sections, the one in view marked; the download at the right.
+// Sticky bar: the sections, the one in view marked.
 function renderNav() {
   const links = SECTIONS.map(([id, key]) =>
     `<a href="#${id}" class="dp-nav-link" data-section="${id}">${t(key)}</a>`).join('');
   return `<nav class="dp-nav" aria-label="${t('Data')}">
     <div class="dp-nav-links">${links}</div>
-    <div class="dp-nav-meta"><button type="button" class="dp-download" data-download>Excel ↓</button></div>
   </nav>`;
 }
 
@@ -257,18 +255,6 @@ function markScroll() {
   root.querySelectorAll('.dp-table-wrap').forEach(wrap => {
     wrap.classList.toggle('dp-more', wrap.scrollLeft + wrap.clientWidth < wrap.scrollWidth - 2);
   });
-}
-
-function saveWorkbook() {
-  const l = lang();
-  const [name, rows] = comparisonRows(IC.year, l);
-  const types = IC.types.length;
-  const values = valueRows(l);
-  download([
-    ['Data', values, [18, 40, 8, 40, 36].concat(REG.years.map(() => 10), [34])],
-    [name, rows, [18, 44, 7].concat(
-      Array(types).fill(14), Array(Math.max(0, types - 1)).fill(22), [90, 40])],
-  ], 'Monitor-Investeringsklimaat-Middenhuur.xlsx');
 }
 
 function navOffset() {
@@ -347,7 +333,6 @@ function refresh() {
 
 function bind() {
   root.addEventListener('click', e => {
-    if (e.target.closest('[data-download]')) { saveWorkbook(); return; }
     if (e.target.closest('[data-rf-switch]')) {
       // The norm is worked out again on the change, and the tab drawn once
       // with it when the results are handed out (onPublish below).

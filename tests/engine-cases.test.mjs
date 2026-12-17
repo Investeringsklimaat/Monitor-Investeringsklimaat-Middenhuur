@@ -1,7 +1,7 @@
 // The results away from the defaults are the ones tests/fixtures/engine-cases.json
 // holds, to the last bit: every edited case (returns per year for the three
 // types and their average, the norm, the difference card, the readouts of the
-// latest year), the Data tab and the spreadsheet of three of them, and irr()
+// latest year), the Data tab of three of them, and irr()
 // on a few cash flows whose answer is known.
 //
 // The results are worked out from the tree as it is now by the code that wrote
@@ -65,7 +65,7 @@ for (const name of Object.keys(fixture.results.cases)) {
 }
 
 for (const name of Object.keys(fixture.results.data)) {
-  test(`case ${name}: the Data tab and the spreadsheet as frozen`,
+  test(`case ${name}: the Data tab as frozen`,
     () => check(fixture.results.data[name], now.results.data?.[name], `data.${name}`));
 }
 

@@ -49,7 +49,7 @@ their average, on two tabs:
   premium). The chart, the cards and the Data tab follow every change at once.
 - **Data** — the investor types side by side for a chosen purchase year, every
   series the model reads with its publisher and what kind of figure each year's
-  value is, and a spreadsheet of both tables.
+  value is.
 
 **Uitleg / Explanations**, on until it is switched off, puts a note beside
 whatever the pointer is on. The page is in Dutch and English.
