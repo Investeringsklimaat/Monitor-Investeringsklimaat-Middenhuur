@@ -1,7 +1,7 @@
-// year-state.js - Which year the four cards show.
+// year-state.js - Which year the page shows: the year focus.
 //
-// One year for all four cards, worked out from four sources, the first that
-// has one winning:
+// One year for the cards, the chart's marks and the editor's marked year,
+// worked out from four sources, the first that has one winning:
 //   1. a year held in the curve editor (a point being dragged, a field with
 //      the keyboard), until the drag ends or the field is left;
 //   2. the year the pointer is on in the chart, until it leaves the chart;
@@ -9,9 +9,12 @@
 //      with its × or with a second click on the same year;
 //   4. the latest year.
 //
-// No DOM here, so it can be tested on its own (tests/year-state.test.mjs).
+// The page makes one (js/main.js) and hands it to whatever shows the year or
+// sets it. No DOM here, so it can be tested on its own
+// (tests/year-state.test.mjs).
 
 export function createYearState(onChange = () => {}) {
+  const listeners = new Set([onChange]);
   let years = [];
   let pinned = null;
   let hovered = null;
@@ -41,7 +44,8 @@ export function createYearState(onChange = () => {}) {
     const key = `${shown()}|${pinned}|${source()}`;
     if (key === last) return;
     last = key;
-    onChange(snapshot());
+    const snap = snapshot();
+    listeners.forEach(fn => fn(snap));
   }
 
   function snapshot() {
@@ -51,6 +55,12 @@ export function createYearState(onChange = () => {}) {
   return {
     snapshot,
     shown,
+    // fn(snapshot) runs on every change of the year shown, the year pinned or
+    // where the year comes from. Returns a function that stops it.
+    onChange(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
     pinned: () => pinned,
     latest,
     // The years the chart has. A held, pointed or pinned year the chart no

@@ -2,14 +2,15 @@
 // in for them once they are scrolled away.
 //
 // Every figure is read from the series the chart draws (chart.js getSeries),
-// for the one year year-state.js says: the latest year, the year under the
-// pointer, the year pinned, or the year held in the curve editor. The fourth
+// for the one year the page's year focus says (year-state.js): the latest
+// year, the year under the pointer, the year pinned, or the year held in the
+// curve editor. The fourth
 // card's three types are the lines the Data tab and the average's dot cloud
 // are drawn from; on a type's own tab that type's row is the chart's line.
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
-import { getSeries, boxStatsAt, onChartChange, setYearListener, setYearMarks, normStanding, focusChart } from './chart.js';
-import { createYearState } from './year-state.js';
+import { getSeries, boxStatsAt, onChartChange, setYearMarks, normStanding, focusChart } from './chart.js';
+import * as pageState from './page-state.js';
 import { round2, shownDiff, shownDiffers } from './shown.js';
 import { termNodes } from './demo.js';
 
@@ -45,52 +46,26 @@ const pp = v => (Number.isFinite(v) ? `${num(v, true)} ${text().pp}` : '—');
  *   activeType(): the type in force ('average' or one of TYPES),
  *   typeValues(): each type's line on the settings and edits in force,
  *   defaults(type): { irr: [...], capm: [...] } at the defaults, no edits,
+ *   focus: the page's year focus (year-state.js), which the cards show and
+ *     the pin's × lets go of,
  * }
  */
 export function initCards(options) {
   page = options;
   root = document.getElementById('hv-cards');
   if (!root) return null;
-  state = createYearState(render);
+  state = options.focus;
   build();
 
-  setYearListener({
-    hover: year => state.hover(year),
-    leave: () => state.leave(),
-    click: year => state.click(year),
-    unpin: () => state.unpin(),
-  });
+  state.onChange(render);
   onChartChange(() => {
-    const { years } = getSeries();
-    state.setYears(years);
     render();
     refreshTypesSoon();
   });
   document.addEventListener('languageChanged', () => { build(); render(); });
   watchScroll();
-  state.setYears(getSeries().years);
   refreshTypes();
   return state;
-}
-
-// The year the cards show, for anything else on the page that follows it.
-export function shownYear() {
-  return state ? state.shown() : null;
-}
-
-// Told of the year the cards show, whenever it changes (the curve editor marks
-// it as the chart does).
-const shownWatchers = [];
-let lastShown;
-export function onShownYear(fn) {
-  shownWatchers.push(fn);
-}
-
-// The curve editor: a point dragged or a field focused holds its year.
-export function holdYear(year) {
-  if (!state) return;
-  if (year === null || year === undefined) state.release();
-  else state.hold(year);
 }
 
 // The four cards' figures for a year, from the chart's own series.
@@ -227,10 +202,7 @@ function build() {
     track.append(fill, tick);
     const value = el('span', 'hv-type-value');
     row.append(name, track, value);
-    row.addEventListener('click', () => {
-      const button = document.querySelector(`.investor-preset-btn[data-preset="${type}"]`);
-      if (button) button.click();
-    });
+    row.addEventListener('click', () => pageState.set('type', type));
     list.append(row);
     els.rows[type] = { row, fill, tick, value };
   });
@@ -369,10 +341,6 @@ function render() {
   // box view a light readout of the year's box.
   setYearMarks(snap.year, snap.pinned);
   renderBoxReadout(f);
-  if (snap.year !== lastShown) {
-    lastShown = snap.year;
-    shownWatchers.forEach(fn => fn(snap.year));
-  }
 }
 
 function renderStanding(f) {
@@ -447,7 +415,7 @@ function renderBoxReadout(f) {
 
 // Shown once the cards have slipped under the place where the bar sits, while
 // their tab is the one open; worked out again on every scroll, resize and
-// page-tab switch. Appearing that early, the bar leaves the chart's head in
+// page-tab switch (page-state.js 'pageTab'). Appearing that early, the bar leaves the chart's head in
 // view below it.
 let barHeight = 0;
 function measureBar() {
@@ -475,9 +443,7 @@ function watchScroll() {
     const s = getSeries();
     if (els.box && s.view === 'boxplot') holdReadoutRoom(els.box, s);
   });
-  document.addEventListener('click', event => {
-    if (event.target.closest('.tab-button, #compare-types')) requestAnimationFrame(update);
-  });
+  pageState.onChange('pageTab', () => requestAnimationFrame(update));
   measureBar();
   update();
 }

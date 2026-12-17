@@ -15,12 +15,17 @@
 // edited year is in the editor, and has a small reset of its own. A group with
 // such a value carries a mark on its tab.
 //
+// Which group is open, and the type in force, are page choices
+// (page-state.js 'group' and 'type'): the group tabs choose the group, and the
+// frame shows whatever is chosen.
+//
 // On a desktop the three groups are laid over one another, so the frame has
 // one height and a switch of group moves nothing on the page. On a phone each
 // group takes its own height.
 
 import i18n, { INPUTS_TEXT, SENSITIVITY_TEXT } from '../i18n.js';
 import * as inputs from './inputs.js';
+import * as pageState from './page-state.js';
 import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
 import { termHtml } from './demo.js';
@@ -29,7 +34,6 @@ const GROUPS = ['market', 'investor', 'model'];
 const HINT_KEYS = { market: 'Editor hint', investor: 'Inputs hint', model: 'Inputs hint' };
 
 let page = null;
-let openName = 'market';
 let builtFor = '';
 let sensitivities = { year: null, ltv: {}, period: {}, opCost: null };
 
@@ -57,8 +61,9 @@ export function initInputGroups(options) {
   });
   document.addEventListener('languageChanged', () => { builtFor = ''; render(); showHint(); });
   inputs.onChange(() => { sync(); refreshMarks(); });
+  pageState.onChange('type', showType);
   render();
-  openGroup('market');
+  showGroup(pageState.get('group'));
 }
 
 // Who is told that a group was opened (onGroupOpen)
@@ -77,7 +82,18 @@ export function onGroupOpen(fn) {
 /** Open one group; with scroll, bring the frame into sight. */
 export function openGroup(name, { scroll = false } = {}) {
   if (!GROUPS.includes(name)) return;
-  openName = name;
+  pageState.set('group', name);
+  if (scroll) {
+    const frame = document.getElementById('inputs-frame');
+    if (frame) frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+}
+
+// The group chosen, shown; then whoever listens is told. Bound here when the
+// module loads, so the group is shown before anyone else hears of the change.
+pageState.onChange('group', showGroup);
+
+function showGroup(name) {
   document.querySelectorAll('.ig-group-tab').forEach(tab => {
     const on = tab.dataset.group === name;
     tab.setAttribute('aria-selected', String(on));
@@ -90,10 +106,6 @@ export function openGroup(name, { scroll = false } = {}) {
   });
   showHint();
   openListeners.forEach(fn => fn(name));
-  if (scroll) {
-    const frame = document.getElementById('inputs-frame');
-    if (frame) frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
 }
 
 // Whether the curve editor works as on a phone (a tap on a year, one field):
@@ -111,7 +123,7 @@ function showHint() {
   // A touch screen taps: the editor's hint says so there
   const touch = window.matchMedia && (window.matchMedia('(hover: none)').matches
     || window.matchMedia('(pointer: coarse)').matches);
-  let key = HINT_KEYS[openName];
+  let key = HINT_KEYS[pageState.get('group')];
   if (key === 'Editor hint' && editorPhone) key = 'Editor hint phone';
   else if (key === 'Editor hint' && touch) key = 'Editor hint touch';
   hint.setAttribute('data-i18n', key);
@@ -135,8 +147,8 @@ export function refreshMarks() {
   if (page) syncTaxes();
 }
 
-/** Redraw for the tab in force (called when the investor type changes). */
-export function showType() {
+// Redrawn for the type in force when another is chosen.
+function showType() {
   builtFor = '';
   render();
 }

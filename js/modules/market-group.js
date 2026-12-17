@@ -8,9 +8,13 @@
 // step of a drag still going on, or a finished edit). When the series changes
 // anywhere else (Restore defaults, the reset here) the editor is given the
 // values again. The editor holds nothing of the series that the inputs do not.
+//
+// Which series is shown is a page choice (page-state.js 'parameter'): the
+// tabs here choose it, and the group shows whatever is chosen.
 
 import i18n from '../i18n.js';
 import * as inputs from './inputs.js';
+import * as page from './page-state.js';
 import { CurveEditor } from './curve-editor.js';
 import { sensitivityLine } from './sensitivity.js';
 
@@ -18,7 +22,6 @@ let editor = null;
 let param = null;
 let years = [];
 let readout = null;
-const paramListeners = [];
 
 /**
  * options: years (the chart's entry years, which the editor shows), container
@@ -51,8 +54,8 @@ export function initMarketGroup(options) {
   }
   document.addEventListener('languageChanged', writeReadout);
 
-  const open = document.querySelector('.tv-tab[aria-selected="true"]');
-  showParam(open ? open.dataset.param : inputs.YEAR_PARAMS[0]);
+  page.onChange('parameter', showParam);
+  showParam(page.get('parameter'));
   return editor;
 }
 
@@ -64,11 +67,6 @@ export function marketEditor() {
 /** The series the editor shows. */
 export function shownParam() {
   return param;
-}
-
-/** fn(param) runs each time another series is shown. */
-export function onParamChange(fn) {
-  paramListeners.push(fn);
 }
 
 /** The readout above the editor: { param, year, value } (sensitivity.js). */
@@ -96,13 +94,6 @@ function showParam(next) {
   markTab();
   showPriceNote();
   updateResetButton();
-  // The hidden select behind the tabs, which the explanations listen to
-  const select = document.getElementById('time-variant-param');
-  if (select && select.value !== param) {
-    select.value = param;
-    select.dispatchEvent(new Event('change'));
-  }
-  paramListeners.forEach(fn => fn(param));
 }
 
 // The parameter tabs. As with the three group tabs, only the open tab is in
@@ -110,7 +101,7 @@ function showParam(next) {
 function bindTabs() {
   const tabs = [...document.querySelectorAll('.tv-tab')];
   tabs.forEach((tab, k) => {
-    tab.addEventListener('click', () => showParam(tab.dataset.param));
+    tab.addEventListener('click', () => page.set('parameter', tab.dataset.param));
     tab.addEventListener('keydown', event => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (!step) return;

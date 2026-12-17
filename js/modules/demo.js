@@ -26,6 +26,7 @@
 
 import i18n, { DEMO_TEXT } from '../i18n.js';
 import { esc } from './utils.js';
+import * as pageState from './page-state.js';
 
 const STORE = 'hvDemo';
 const NOTE_WIDTH = 220;
@@ -846,6 +847,12 @@ function setOn(value) {
   renderToggle();
 }
 
+// A click or a tap on a year in the chart, which pins it: the chart's own
+// hint is not needed for it (js/main.js tells, from the chart's tap).
+export function yearTapped() {
+  yearTapAt = performance.now();
+}
+
 export function initDemo() {
   try { on = localStorage.getItem(STORE) !== '0'; } catch (e) { on = true; }
   renderToggle();
@@ -873,18 +880,15 @@ export function initDemo() {
     }
   });
   // Another parameter in the editor: its note may show again.
-  document.addEventListener('change', event => {
-    if (event.target && event.target.id === 'time-variant-param') {
-      dismissed.delete('editor');
-      seen.delete('curveDrag');
-      seen.delete('curveNumber');
-    }
-  }, true);
+  pageState.onChange('parameter', () => {
+    dismissed.delete('editor');
+    seen.delete('curveDrag');
+    seen.delete('curveNumber');
+  });
   // A value typed in the editor puts its note away.
   document.addEventListener('input', event => {
     if (event.target instanceof Element && event.target.matches('.curve-editor-num')) dismissEditor();
   }, true);
-  document.addEventListener('hvYearClick', () => { yearTapAt = performance.now(); });
   document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('pointerup', onTap);
   const pressEnd = () => { pressDown = false; pressOver = performance.now(); };

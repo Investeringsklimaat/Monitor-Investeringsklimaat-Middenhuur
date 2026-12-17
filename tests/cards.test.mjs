@@ -6,6 +6,7 @@ import { D, TYPES, settingsFor, drawn, near } from './helpers.mjs';
 const { irrCurve } = await import('../js/modules/api.js');
 const chart = await import('../js/modules/chart.js');
 const cards = await import('../js/modules/cards.js');
+const { createYearState } = await import('../js/modules/year-state.js');
 const { shownDiff } = await import('../js/modules/shown.js');
 
 // Draw a type's line and the norm as main.js does, then read the cards.
@@ -17,8 +18,10 @@ function drawType(type) {
   TYPES.forEach(t => { typeLines[t] = irrCurve(settingsFor(t), t).values; });
   drawn.length = 0;
   chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, values, capm);
+  const focus = createYearState();
+  focus.setYears(inputs.years);
   cards.initCards({ activeType: () => type, typeValues: () => typeLines,
-    defaults: () => ({ irr: values, capm }) });
+    defaults: () => ({ irr: values, capm }), focus });
   return { years: inputs.years, typeLines };
 }
 

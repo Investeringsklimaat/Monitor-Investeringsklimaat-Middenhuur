@@ -8,8 +8,14 @@
 // when the results are worked out again (modules/results.js, once per state of
 // the inputs) and handed to every part that shows them. There is nothing
 // behind the page.
+//
+// What the reader looks at is held once too: the page's choices (type, view,
+// parameter, group, page tab, Data year: modules/page-state.js) and the year
+// the page shows (the year focus, modules/year-state.js, made here). Each part
+// that offers a choice writes it there, and each part that shows by it is
+// told.
 
-import { initializeChart, render as renderChart, getView, setView,
+import { initializeChart, render as renderChart, setView, setYearListener,
          yearPositions, irrPointAt, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
 import { initYearGuide } from './modules/year-guide.js';
 import * as R from './modules/results.js';
@@ -22,16 +28,22 @@ import {
   updateTypeSummary,
 } from './modules/investor-type.js';
 import * as inputs from './modules/inputs.js';
-import { initInputGroups, openGroup, refreshMarks, showType,
+import * as pageState from './modules/page-state.js';
+import { createYearState } from './modules/year-state.js';
+import { initInputGroups, openGroup, refreshMarks,
          updateGroupSensitivities, setEditorPhone, onGroupOpen } from './modules/input-groups.js';
-import { initMarketGroup, marketEditor, shownParam, onParamChange, showReadout } from './modules/market-group.js';
+import { initMarketGroup, marketEditor, shownParam, showReadout } from './modules/market-group.js';
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
-import { initDemo, setLegendLookup } from './modules/demo.js';
-import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
+import { initDemo, setLegendLookup, yearTapped } from './modules/demo.js';
+import { initCards } from './modules/cards.js';
 
-initInvestorType({ onTypeChange: typeChanged });
+initInvestorType();
+
+// The year the page shows: held in the editor, under the pointer in the
+// chart, pinned, or the latest.
+const focus = createYearState();
 
 // The Data tab's result rows are the chart's own: each type's return and the
 // norm from the results as they stand, and the inputs they are worked out with.
@@ -62,6 +74,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // defaults as the dashed reference (hidden until an edit moves the line),
   // and on the average's tab the three types' lines for the dot cloud.
   const results = R.current();
+  focus.setYears(results.years);
   const chartContainer = document.getElementById('returnChart');
   if (chartContainer && results.years.length) {
     const first = chartFigures(results);
@@ -69,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // The four cards above the chart
-  initCards({ activeType, typeValues: () => R.typeValues(), defaults: type => R.reference(type) });
+  initCards({ activeType, typeValues: () => R.typeValues(), defaults: type => R.reference(type), focus });
 
   // The Market group with the curve editor, on the chart's years
   initMarketGroup({
@@ -77,7 +90,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // A year the pointer is on, dragged or focused in the editor is the year
     // the cards show, marked in the chart too
     onYear: year => {
-      holdYear(year);
+      if (year === null || year === undefined) focus.release();
+      else focus.hold(year);
       liftYear(year);
       if (yearGuide) yearGuide.hold(year);
     },
@@ -85,7 +99,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     onMode: setEditorPhone,
     flush: flushEdits,
   });
-  onParamChange(() => updateReadouts());
   joinEditorToChart();
   initializeCompareLink();
 
@@ -104,6 +117,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   initializeChartTypeToggle();
   initializeInvestorPresets();
+
+  // Another type: the chart, the cards and the readouts are the type's own at
+  // once. Another parameter in the editor: its readouts.
+  pageState.onChange('type', () => publish('now'));
+  pageState.onChange('parameter', () => updateReadouts());
 
   updateResetButtons();
   updateReadouts();
@@ -181,13 +199,6 @@ function chartFigures(results) {
   };
 }
 
-// Another type chosen: the Investor group highlights its column, and the
-// chart, the cards and the readouts are the type's own at once.
-function typeChanged() {
-  showType();
-  publish('now');
-}
-
 // The readout above the editor and the ones beside the inputs, for the tab in
 // force and the parameter the editor shows.
 function updateReadouts() {
@@ -231,18 +242,19 @@ function initializeChartTypeToggle() {
 
   if (!lineChartBtn || !boxplotBtn) return;
 
-  const show = (next, on, off, note) => {
-    if (getView() === next) return;
-    setView(next);
+  lineChartBtn.addEventListener('click', () => pageState.set('view', 'line'));
+  boxplotBtn.addEventListener('click', () => pageState.set('view', 'boxplot'));
+  pageState.onChange('view', view => {
+    const box = view === 'boxplot';
+    const [on, off] = box ? [boxplotBtn, lineChartBtn] : [lineChartBtn, boxplotBtn];
+    setView(view);
     on.classList.add('active');
     off.classList.remove('active');
     on.setAttribute('aria-pressed', 'true');
     off.setAttribute('aria-pressed', 'false');
-    setChartNote(note);
+    setChartNote(box ? 'Box note' : 'Cloud note');
     renderChart(chartFigures(R.current()));
-  };
-  lineChartBtn.addEventListener('click', () => show('line', lineChartBtn, boxplotBtn, 'Cloud note'));
-  boxplotBtn.addEventListener('click', () => show('boxplot', boxplotBtn, lineChartBtn, 'Box note'));
+  });
 }
 
 // The note under the chart says what the view draws: the dots or the boxes. The
@@ -258,13 +270,12 @@ function setChartNote(key) {
 function initializeCompareLink() {
   const link = document.getElementById('compare-types');
   if (!link) return;
-  link.addEventListener('click', async event => {
+  link.addEventListener('click', event => {
     event.preventDefault();
     // The types are compared in the year the cards show.
-    const { setTypesYear } = await import('./modules/data-page.js');
-    setTypesYear(shownYear());
-    const tab = document.querySelector('.tab-button[data-tab="data-sources"]');
-    if (tab) tab.click();
+    const year = Number(focus.shown());
+    if (Number.isFinite(year)) pageState.set('dataYear', year);
+    pageState.set('pageTab', 'data-sources');
     window.scrollTo(0, 0);
   });
 }
@@ -296,7 +307,8 @@ function initializeLanguageSwitcher() {
 // The curve editor under the chart: its years at the chart's own year
 // positions, read again after every drawing or change of size of the chart,
 // the year the page shows marked in both, and a guide from the point held in
-// the editor up to the top of the chart's plot area.
+// the editor up to the top of the chart's plot area. The chart tells the year
+// focus where the pointer is and what was pinned.
 let yearGuide = null;
 function joinEditorToChart() {
   const editor = marketEditor();
@@ -306,10 +318,25 @@ function joinEditorToChart() {
   // Market opened: on a phone the editor had no width while it was closed and
   // drew nothing, so it draws once now from what it holds
   onGroupOpen(name => { if (name === 'market') editor.refresh(); });
-  onShownYear(year => editor.setCurrentYear(year));
-  editor.setCurrentYear(shownYear());
+  let marked = focus.shown();
+  editor.setCurrentYear(marked);
+  focus.onChange(snap => {
+    if (snap.year === marked) return;
+    marked = snap.year;
+    editor.setCurrentYear(marked);
+  });
   yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
-  // On a phone a tap on the chart's year pins it and picks that year in the
-  // editor as well: its field shows, without the keyboard.
-  document.addEventListener('hvYearClick', event => editor.pickFromChart(event.detail.year));
+  setYearListener({
+    hover: year => focus.hover(year),
+    leave: () => focus.leave(),
+    click: year => focus.click(year),
+    unpin: () => focus.unpin(),
+    // A tap on the chart's year with the pointer pins it (click), needs no
+    // hint, and on a phone picks that year in the editor as well: its field
+    // shows, without the keyboard.
+    tap: year => {
+      yearTapped();
+      editor.pickFromChart(year);
+    },
+  });
 }

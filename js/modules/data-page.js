@@ -9,13 +9,14 @@ import { registryPayload, investorTypesPayload, comparisonRows, valueRows } from
 import { download } from './xlsx.js';
 import * as inputs from './inputs.js';
 import { onChartChange } from './chart.js';
+import * as pageState from './page-state.js';
 
 const t = key => i18n.t(key);
 const lang = () => i18n.getCurrentLanguage();
 const pick = obj => (obj && (obj[lang()] || obj.en)) || '';
 
 let REG = null, IC = null, root = null, tip = null;
-let icYear = null, topButton = null;
+let topButton = null;
 
 const SECTIONS = [
   ['dp-types', 'Investor types'],
@@ -36,8 +37,10 @@ const unitLabel = s => (s.unit === 'EUR' ? '€' : s.unit);
 
 function load() {
   REG = registryPayload();
-  IC = investorTypesPayload(icYear ?? REG.years[REG.years.length - 1]);
-  icYear = IC.year;
+  // The year the types are compared in is a page choice (page-state.js
+  // 'dataYear'); until one is made, the latest.
+  IC = investorTypesPayload(pageState.get('dataYear') ?? REG.years[REG.years.length - 1]);
+  pageState.set('dataYear', IC.year);
 }
 
 // Investor types side by side: only the inputs that differ between types (the
@@ -111,8 +114,7 @@ function renderInvestorTypes() {
 // Another year: what it changes is drawn again round the selector, which stays
 // the one the reader has the keyboard on.
 function showYear(year) {
-  icYear = year;
-  IC = investorTypesPayload(icYear);
+  IC = investorTypesPayload(year);
   const section = document.getElementById('dp-types');
   section.querySelector('.ic-norm').innerHTML = typesNorm();
   section.querySelector('.dp-table-wrap').innerHTML = typesTable();
@@ -259,7 +261,7 @@ function markScroll() {
 
 function saveWorkbook() {
   const l = lang();
-  const [name, rows] = comparisonRows(icYear, l);
+  const [name, rows] = comparisonRows(IC.year, l);
   const types = IC.types.length;
   const values = valueRows(l);
   download([
@@ -357,7 +359,7 @@ function bind() {
     if (link) { e.preventDefault(); scrollToSection(link.dataset.section); }
   });
   root.addEventListener('change', e => {
-    if (e.target.matches('.ic-year')) showYear(Number(e.target.value));
+    if (e.target.matches('.ic-year')) pageState.set('dataYear', Number(e.target.value));
   });
   root.addEventListener('mousemove', e => {
     const td = e.target.closest('td[data-series]');
@@ -390,14 +392,12 @@ function bind() {
   topButton.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
   document.body.appendChild(topButton);
   // Leaving the Data tab hides it
-  document.querySelectorAll('.tab-button')
-    .forEach(btn => btn.addEventListener('click', () => requestAnimationFrame(markSection)));
-}
-
-// The year the investor types are compared in, for the link from the main tab
-// that opens this one on the year its cards show. Taken when the tab is drawn.
-export function setTypesYear(year) {
-  if (Number.isFinite(Number(year))) icYear = Number(year);
+  pageState.onChange('pageTab', () => requestAnimationFrame(markSection));
+  // Another year chosen while the tab is open; a year chosen while it is
+  // hidden is taken when it is next drawn (load).
+  pageState.onChange('dataYear', year => {
+    if (IC && IC.year !== year && root.offsetParent) showYear(year);
+  });
 }
 
 export async function showDataPage() {

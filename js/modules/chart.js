@@ -799,9 +799,11 @@ function buildOption() {
 }
 
 // What the page is told about the year under the pointer: hover and leave for
-// a pointer that can hover, click for a click or a tap on a year, unpin for
-// Escape on the focused chart.
-let yearListener = { hover() {}, leave() {}, click() {}, unpin() {} };
+// a pointer that can hover, click for a click or a tap on a year, or Enter on
+// the focused chart, unpin for Escape there, and tap for a click or a tap on a
+// year with the pointer (the explanations need no hint for it, and on a phone
+// the editor's field moves to the year).
+let yearListener = { hover() {}, leave() {}, click() {}, unpin() {}, tap() {} };
 // A touch screen has no hover: a tap pins, and the crosshair it leaves behind
 // says nothing about where a pointer is.
 const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
@@ -841,9 +843,7 @@ function bindAxisPointer() {
     const year = years[Math.round(index)];
     if (year !== undefined) {
       yearListener.click(year);
-      // For the explanations: a tap that pinned a year needs no hint (demo.js),
-      // and on a phone the editor's field moves to the year, without the keyboard
-      document.dispatchEvent(new CustomEvent('hvYearClick', { detail: { year } }));
+      yearListener.tap(year);
       // A tap is a click here at its touchend and is done with: the mouse
       // events the browser would send for it afterwards would only move the
       // focus to the chart (it has a tabindex).

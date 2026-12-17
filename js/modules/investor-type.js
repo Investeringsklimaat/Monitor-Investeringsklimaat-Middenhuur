@@ -5,15 +5,12 @@
 import { setTypeSettings } from './api.js';
 import * as D from './dataset.js';
 import * as inputs from './inputs.js';
+import * as page from './page-state.js';
 import i18n, { INPUTS_TEXT } from '../i18n.js';
 import { formatNumber } from './utils.js';
 
-let onTypeChange = () => {};
-
-// What the page does when another type is chosen (page.onTypeChange(type)).
 // The average is worked out from each type's settings as they stand.
-export function initInvestorType(page = {}) {
-  if (page.onTypeChange) onTypeChange = page.onTypeChange;
+export function initInvestorType() {
   setTypeSettings(typeSettings);
 }
 
@@ -30,36 +27,30 @@ export function typeSettings(type) {
   return inputs.typeValues(type);
 }
 
-// The type in force. The page opens on the average (OPENING_TYPE, which is not
-// DEFAULT_INVESTOR_TYPE: that one is the settings every type falls back on).
-// One of the four tabs is always in force: clicking the one already open does
-// nothing, so there is no state in which no type is chosen.
-let activeInvestorType = D.OPENING_TYPE;
-
+// The type in force, a page choice (page-state.js 'type'). The page opens on
+// the average (OPENING_TYPE, which is not DEFAULT_INVESTOR_TYPE: that one is
+// the settings every type falls back on). One of the four tabs is always in
+// force: clicking the one already open changes nothing, so there is no state
+// in which no type is chosen.
 export function activeType() {
-  return activeInvestorType;
+  return page.get('type');
 }
 
 export function initializeInvestorPresets() {
   const buttons = document.querySelectorAll('.investor-preset-btn');
+  const mark = () => buttons.forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-preset') === activeType());
+  });
   buttons.forEach(button => {
     button.addEventListener('click', () => {
       const type = button.getAttribute('data-preset');
-      // A click on the type already in force changes nothing.
-      if (!type || type === activeInvestorType) return;
-
-      activeInvestorType = type;
-      buttons.forEach(btn => btn.classList.toggle('active', btn === button));
-      // The type's own settings come with it from the model inputs, as the
-      // reader left them or on its defaults.
-      updateTypeSummary();
-      onTypeChange(type);
+      if (type) page.set('type', type);
     });
   });
-
-  buttons.forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-preset') === activeInvestorType);
-  });
+  // The type's own settings come with it from the model inputs, as the
+  // reader left them or on its defaults.
+  page.onChange('type', () => { mark(); updateTypeSummary(); });
+  mark();
   updateTypeSummary();
 }
 
@@ -70,14 +61,15 @@ export function initializeInvestorPresets() {
 export function updateTypeSummary() {
   const summary = document.getElementById('type-summary');
   const note = document.getElementById('average-note');
-  const onAverage = activeInvestorType === D.AVERAGE_TYPE;
+  const type = activeType();
+  const onAverage = type === D.AVERAGE_TYPE;
   if (note) note.hidden = !onAverage;
   if (!summary) return;
   summary.hidden = onAverage;
   if (onAverage) return;
   const lang = i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl';
   const t = INPUTS_TEXT[lang];
-  const own = inputs.typeValues(activeInvestorType);
+  const own = inputs.typeValues(type);
   const pct = (v, d) => `${formatNumber(v * 100, d, lang)}%`;
   summary.textContent = [`LTV ${pct(own.ltv, 0)}`, `${t.spreadShort} ${pct(own.mortgage_spread, 2)}`,
     `${own.period} ${t.years}`].join(' · ');
