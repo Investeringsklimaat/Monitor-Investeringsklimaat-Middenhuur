@@ -13,7 +13,12 @@
 // Every control writes straight into the one state (js/modules/inputs.js) and
 // the page follows at once. A value away from its default is marked as an
 // edited year is in the editor, and has a small reset of its own. A group with
-// such a value carries a mark on its tab.
+// such a value carries a mark on its tab, and "Restore defaults", under the
+// groups, can be used while anything at all is away from its default.
+//
+// Everything here is drawn from the stores: the model inputs, the page's
+// choices (page-state.js) and the published data (dataset.js); the readouts
+// are handed over with the results (updateGroupSensitivities).
 //
 // Which group is open, and the type in force, are page choices
 // (page-state.js 'group' and 'type'): the group tabs choose the group, and the
@@ -33,7 +38,9 @@ import { termHtml } from './demo.js';
 const GROUPS = ['market', 'investor', 'model'];
 const HINT_KEYS = { market: 'Editor hint', investor: 'Inputs hint', model: 'Inputs hint' };
 
-let page = null;
+let started = false;
+let settingsConfig = {};  // the per-type references and their sources
+let taxRates = {};        // the rates in force per type (dataset.js)
 let builtFor = '';
 let sensitivities = { year: null, ltv: {}, period: {}, opCost: null };
 
@@ -41,13 +48,11 @@ const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
 const t = key => INPUTS_TEXT[lang()][key] ?? key;
 const fmt = (value, decimals) => formatNumber(value, decimals, lang());
 
-/**
- * page: activeType() (the tab in force), marketChanged() (whether the per-year
- * editor holds an edit), years() (the chart's years), settingsConfig (the
- * per-type references and their sources) and taxRates.
- */
-export function initInputGroups(options) {
-  page = options;
+/** The frame and its groups, once the published data is in. */
+export function initInputGroups() {
+  started = true;
+  settingsConfig = D.data().investorSettings || {};
+  taxRates = D.investorTaxRates();
   document.querySelectorAll('.ig-group-tab').forEach(tab => {
     tab.addEventListener('click', () => openGroup(tab.dataset.group));
     tab.addEventListener('keydown', event => {
@@ -62,6 +67,9 @@ export function initInputGroups(options) {
   document.addEventListener('languageChanged', () => { builtFor = ''; render(); showHint(); });
   inputs.onChange(() => { sync(); refreshMarks(); });
   pageState.onChange('type', showType);
+  // "Restore defaults": every model input back on its default, in one change
+  const restore = document.getElementById('reset-defaults');
+  if (restore) restore.addEventListener('click', () => inputs.resetAll({ source: 'reset', phase: 'done' }));
   render();
   showGroup(pageState.get('group'));
 }
@@ -131,9 +139,9 @@ function showHint() {
 }
 
 /** The marks on the group tabs. */
-export function refreshMarks() {
+function refreshMarks() {
   const changed = {
-    market: Boolean(page && page.marketChanged && page.marketChanged()),
+    market: inputs.yearChanged(),
     investor: inputs.investorChanged(),
     model: inputs.modelChanged(),
   };
@@ -144,7 +152,9 @@ export function refreshMarks() {
     tab.classList.toggle('ig-changed', on);
     tab.title = on ? t('changedTab') : '';
   });
-  if (page) syncTaxes();
+  const restore = document.getElementById('reset-defaults');
+  if (restore) restore.disabled = !inputs.anyChanged();
+  if (started) syncTaxes();
 }
 
 // Redrawn for the type in force when another is chosen.
@@ -253,12 +263,12 @@ function syncBox(box, force = false) {
 // Investor.
 
 function sourceOf(type, key) {
-  const entry = page.settingsConfig?.settings?.[type]?.[key];
+  const entry = settingsConfig.settings?.[type]?.[key];
   return entry && entry.source ? entry : null;
 }
 
 function dataYear() {
-  const rates = page.taxRates?.institutional || Object.values(page.taxRates || {})[0];
+  const rates = taxRates.institutional || Object.values(taxRates)[0];
   return rates?.reference_year;
 }
 
@@ -273,7 +283,7 @@ function rate(value) {
 }
 
 function taxCell(type, key) {
-  const rates = (page.taxRates || {})[type];
+  const rates = taxRates[type];
   if (!rates) return '—';
   if (key === 'box3') {
     const components = rates.box3_components;
@@ -304,13 +314,13 @@ export function transferTaxInUse(year) {
 }
 
 // The read-only taxes on the rates in use, the transfer tax following an edit
-// in the Market group (called by the page after every edit and reset).
+// in the Market group (after every change of the model inputs).
 function syncTaxes() {
   document.querySelectorAll('#ig-investor [data-tax]').forEach(cell => {
     const type = cell.dataset.type;
     const key = cell.dataset.tax;
     cell.textContent = taxCell(type, key);
-    const used = key === 'transfer_tax' ? transferTaxInUse((page.taxRates || {})[type]?.reference_year) : null;
+    const used = key === 'transfer_tax' ? transferTaxInUse(taxRates[type]?.reference_year) : null;
     cell.classList.toggle('edited', Boolean(used && used.edited));
   });
 }
@@ -318,7 +328,7 @@ function syncTaxes() {
 const TAX_ROWS = ['transfer_tax', 'corporate_tax', 'vat', 'box3'];
 
 function investorHtml() {
-  const active = page.activeType();
+  const active = pageState.get('type');
   const onAverage = active === D.AVERAGE_TYPE;
   const cls = type => {
     if (onAverage) return '';
@@ -339,7 +349,7 @@ function investorHtml() {
     return `<div class="ig-tr"><div class="ig-rh"><span class="ig-name"${term}>${esc(t(key))}</span>${sub}</div>${cells}</div>`;
   };
   // The taxes are the tax authority's: their source stands once, by the heading
-  const taxSources = page.settingsConfig?.taxes || {};
+  const taxSources = settingsConfig.taxes || {};
   const publishers = [...new Set(TAX_ROWS.map(key => taxSources[key]).filter(Boolean))].join(', ');
   const taxRow = key => `<div class="ig-tr ig-tax"><div class="ig-rh"><span class="ig-name">${esc(t(key))}</span></div>${D.AVERAGE_OF.map(type =>
     `<div class="ig-td${cls(type)}" data-col="${type}"><span class="ig-cell-type">${esc(t('short')[type])}</span><span class="ig-static" data-tax="${key}" data-type="${type}">${taxCell(type, key)}</span></div>`).join('')}</div>`;
@@ -387,10 +397,10 @@ function modelHtml() {
 // Drawing.
 
 function render() {
-  if (!page) return;
+  if (!started) return;
   const investor = document.getElementById('ig-investor');
   const model = document.getElementById('ig-model');
-  const key = `${lang()}|${page.activeType()}`;
+  const key = `${lang()}|${pageState.get('type')}`;
   if (investor && model && builtFor !== key) {
     investor.innerHTML = investorHtml();
     model.innerHTML = modelHtml();

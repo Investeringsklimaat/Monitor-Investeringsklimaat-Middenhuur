@@ -1,11 +1,15 @@
-// investor-type.js - The investor-type buttons: which type is active, the
-// settings each type brings with it, and the line under the buttons: the
-// type's settings in brief, or on the average's tab what the average is.
+// investor-type.js - The type bar: the investor-type buttons, which choose
+// the type in force (page-state.js 'type'), the settings each type brings
+// with it, the line under the buttons (the type's settings in brief, which
+// opens the Investor group, or on the average's tab what the average is), and
+// "Compare investor types", which opens the Data tab on the year the page
+// shows.
 
 import { setTypeSettings } from './api.js';
 import * as D from './dataset.js';
 import * as inputs from './inputs.js';
 import * as page from './page-state.js';
+import { openGroup } from './input-groups.js';
 import i18n, { INPUTS_TEXT } from '../i18n.js';
 import { formatNumber } from './utils.js';
 
@@ -36,7 +40,8 @@ export function activeType() {
   return page.get('type');
 }
 
-export function initializeInvestorPresets() {
+/** The type bar; focus is the page's year focus (year-state.js). */
+export function initializeInvestorPresets({ focus } = {}) {
   const buttons = document.querySelectorAll('.investor-preset-btn');
   const mark = () => buttons.forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-preset') === activeType());
@@ -50,6 +55,33 @@ export function initializeInvestorPresets() {
   // The type's own settings come with it from the model inputs, as the
   // reader left them or on its defaults.
   page.onChange('type', () => { mark(); updateTypeSummary(); });
+  // The line follows the type's own settings, in the page's language
+  inputs.onChange(updateTypeSummary);
+  document.addEventListener('languageChanged', updateTypeSummary);
+
+  // The settings line opens the Investor group under the chart and brings it
+  // into sight.
+  const summary = document.getElementById('type-summary');
+  if (summary) {
+    summary.addEventListener('click', event => {
+      event.preventDefault();
+      openGroup('investor', { scroll: true });
+    });
+  }
+
+  // "Compare investor types": the Data tab, comparing the types in the year
+  // the page shows.
+  const compare = document.getElementById('compare-types');
+  if (compare) {
+    compare.addEventListener('click', event => {
+      event.preventDefault();
+      const year = Number(focus ? focus.shown() : NaN);
+      if (Number.isFinite(year)) page.set('dataYear', year);
+      page.set('pageTab', 'data-sources');
+      window.scrollTo(0, 0);
+    });
+  }
+
   mark();
   updateTypeSummary();
 }

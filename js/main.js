@@ -22,17 +22,11 @@ import { initYearGuide } from './modules/year-guide.js';
 import * as R from './modules/results.js';
 import { readouts } from './modules/sensitivity.js';
 import { initializeTabNavigation } from './modules/tabs.js';
-import {
-  initInvestorType,
-  activeType,
-  initializeInvestorPresets,
-  updateTypeSummary,
-} from './modules/investor-type.js';
+import { initInvestorType, activeType, initializeInvestorPresets } from './modules/investor-type.js';
 import * as inputs from './modules/inputs.js';
 import * as pageState from './modules/page-state.js';
 import { createYearState } from './modules/year-state.js';
-import { initInputGroups, openGroup, refreshMarks,
-         updateGroupSensitivities, setEditorPhone, onGroupOpen } from './modules/input-groups.js';
+import { initInputGroups, updateGroupSensitivities, setEditorPhone, onGroupOpen } from './modules/input-groups.js';
 import { initMarketGroup, marketEditor, shownParam, showReadout } from './modules/market-group.js';
 import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
@@ -109,30 +103,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     flush: flushEdits,
   });
   joinEditorToChart();
-  initializeCompareLink();
 
   initializeTabNavigation();
 
-  // The Investor and Model groups beside the editor
-  initInputGroups({
-    activeType,
-    marketChanged: () => inputs.yearChanged(),
-    settingsConfig: D.data().investorSettings,
-    taxRates: D.investorTaxRates(),
-  });
+  // The Investor and Model groups beside the editor, and Restore defaults
+  initInputGroups();
   inputs.onChange(inputsChanged);
-  initializeInputLinks();
-  initializeRestore();
 
   initializeChartTypeToggle();
-  initializeInvestorPresets();
+  // The type bar
+  initializeInvestorPresets({ focus });
 
   // Another type: the chart, the cards and the readouts are the type's own at
   // once. Another parameter in the editor: its readouts.
   pageState.onChange('type', () => publish('now'));
   pageState.onChange('parameter', () => updateReadouts());
 
-  updateResetButtons();
   updateReadouts();
 });
 
@@ -148,7 +134,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 //   readouts, which take several more runs of the engine, once the hand has
 //   rested for READOUT_REST.
 // Whatever shows an input itself (the editor, the controls, the marks and
-// resets) follows every change at once.
+// resets, the type line) follows every change at once, by its own listener.
 
 const EDITOR_REST = 120;
 const READOUT_REST = 150;
@@ -158,7 +144,6 @@ let pendingFrame = null;
 let readoutTimer = null;
 
 function inputsChanged(change) {
-  updateResetButtons();
   if (change.phase === 'move') {
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => { moveTimer = null; publish('now'); }, EDITOR_REST);
@@ -191,8 +176,6 @@ function publish(readoutTiming) {
   if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
   renderChart(chartFigures(R.current()));
   updateCards();
-  updateTypeSummary();
-  updateResetButtons();
   clearTimeout(readoutTimer);
   if (readoutTiming === 'now') updateReadouts();
   else readoutTimer = setTimeout(updateReadouts, READOUT_REST);
@@ -216,33 +199,6 @@ function updateReadouts() {
   const readout = readouts(R.current(), activeType(), shownParam());
   showReadout(readout.editor);
   updateGroupSensitivities(readout);
-}
-
-// ---------------------------------------------------------------------------
-// The buttons and links around the inputs.
-
-// "Restore defaults", usable only when something is away from its default.
-function updateResetButtons() {
-  const button = document.getElementById('reset-defaults');
-  if (button) button.disabled = !inputs.anyChanged();
-  refreshMarks();
-}
-
-// "Restore defaults": every model input back on its default, in one change.
-function initializeRestore() {
-  const button = document.getElementById('reset-defaults');
-  if (button) button.addEventListener('click', () => inputs.resetAll({ source: 'reset', phase: 'done' }));
-}
-
-// The settings line under the type tabs opens the Investor group under the
-// chart and brings it into sight.
-function initializeInputLinks() {
-  const summary = document.getElementById('type-summary');
-  if (!summary) return;
-  summary.addEventListener('click', event => {
-    event.preventDefault();
-    openGroup('investor', { scroll: true });
-  });
 }
 
 // The line and box view buttons above the chart.
@@ -275,25 +231,6 @@ function setChartNote(key) {
   note.setAttribute('data-i18n', key);
   note.textContent = i18n.t(key);
 }
-
-// "Compare investor types" opens the Data tab, on the year the cards show.
-function initializeCompareLink() {
-  const link = document.getElementById('compare-types');
-  if (!link) return;
-  link.addEventListener('click', event => {
-    event.preventDefault();
-    // The types are compared in the year the cards show.
-    const year = Number(focus.shown());
-    if (Number.isFinite(year)) pageState.set('dataYear', year);
-    pageState.set('pageTab', 'data-sources');
-    window.scrollTo(0, 0);
-  });
-}
-
-// The settings line is written from the inputs, in the page's language.
-document.addEventListener('languageChanged', () => {
-  updateTypeSummary();
-});
 
 function initializeLanguageSwitcher() {
   const langButtons = document.querySelectorAll('.lang-btn');
