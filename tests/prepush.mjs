@@ -119,8 +119,13 @@ async function settle(page, ms = 350) {
 // Everything the checks read, in one pass over the page
 function readPage(page) {
   return page.evaluate(async () => {
-    const { yearPositions } = await import('./js/modules/chart.js');
-    const at = yearPositions();
+    // Where the chart's years stand, as the page works it out for the chart,
+    // the editor and the year guide (timeline-frame.js), in the window's pixels.
+    const { timelineState } = await import('./js/modules/chart.js');
+    const { createTimelineFrame } = await import('./js/modules/timeline-frame.js');
+    const frame = createTimelineFrame(document.getElementById('returnChart'));
+    frame.drawn(timelineState());
+    const at = frame.positions();
     const box = document.getElementById('vertical-sliders-container');
     const el = box && box.querySelector('.curve-editor-chart');
     const inst = el && window.echarts.getInstanceByDom(el);
