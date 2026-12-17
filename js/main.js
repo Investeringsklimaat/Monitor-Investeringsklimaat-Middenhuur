@@ -15,7 +15,7 @@
 // that offers a choice writes it there, and each part that shows by it is
 // told.
 
-import { initializeChart, render as renderChart, setView, setYearListener,
+import { initializeChart, render as renderChart, setView, setYearListener, setYearMarks,
          timelineState, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
 import { createTimelineFrame } from './modules/timeline-frame.js';
 import { initYearGuide } from './modules/year-guide.js';
@@ -38,7 +38,7 @@ import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
 import { initDemo, setLegendLookup, yearTapped } from './modules/demo.js';
-import { initCards } from './modules/cards.js';
+import { initCards, updateCards } from './modules/cards.js';
 
 initInvestorType();
 
@@ -87,8 +87,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   onPlotChange(() => timeline.drawn(timelineState()));
   timeline.drawn(timelineState());
 
-  // The four cards above the chart
-  initCards({ activeType, typeValues: () => R.typeValues(), defaults: type => R.reference(type), focus });
+  // The four cards above the chart, from the same results
+  initCards({ activeType, results: () => R.current(), reference: type => R.reference(type), focus });
+  // The chart marks the year the page shows, and the year pinned
+  setYearMarks(focus.shown(), focus.pinned());
+  focus.onChange(snap => setYearMarks(snap.year, snap.pinned));
 
   // The Market group with the curve editor, on the chart's years
   initMarketGroup({
@@ -187,6 +190,7 @@ function flushEdits() {
 function publish(readoutTiming) {
   if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
   renderChart(chartFigures(R.current()));
+  updateCards();
   updateTypeSummary();
   updateResetButtons();
   clearTimeout(readoutTimer);

@@ -1,28 +1,28 @@
 // The cards show the values the chart draws.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { D, TYPES, settingsFor, drawn, near } from './helpers.mjs';
+import { TYPES, drawn, near } from './helpers.mjs';
 
-const { irrCurve } = await import('../js/modules/api.js');
+const R = await import('../js/modules/results.js');
 const chart = await import('../js/modules/chart.js');
 const cards = await import('../js/modules/cards.js');
 const { createYearState } = await import('../js/modules/year-state.js');
 const { shownDiff } = await import('../js/modules/shown.js');
 
-// Draw a type's line and the norm as main.js does, then read the cards.
+// Draw a type's line and the norm from the results, as main.js does, then
+// read the cards.
 function drawType(type) {
-  const { inputs, values } = irrCurve(settingsFor(type), type);
-  const market = D.marketData();
-  const capm = inputs.years.map(y => market[y]?.required_return ?? null);
+  const results = R.current();
   const typeLines = {};
-  TYPES.forEach(t => { typeLines[t] = irrCurve(settingsFor(t), t).values; });
+  TYPES.forEach(t => { typeLines[t] = results.lines[t].values; });
   drawn.length = 0;
-  chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, values, capm);
+  chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, results.years,
+    results.lines[type].values, results.norm);
   const focus = createYearState();
-  focus.setYears(inputs.years);
-  cards.initCards({ activeType: () => type, typeValues: () => typeLines,
-    defaults: () => ({ irr: values, capm }), focus });
-  return { years: inputs.years, typeLines };
+  focus.setYears(results.years);
+  cards.initCards({ activeType: () => type, results: () => R.current(),
+    reference: t => R.reference(t), focus });
+  return { years: results.years, typeLines };
 }
 
 // The data of a series as handed to ECharts, by id.

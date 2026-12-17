@@ -1,18 +1,21 @@
 // cards.js - The four cards above the main chart, and the slim bar that stands
 // in for them once they are scrolled away.
 //
-// Every figure is read from the series the chart draws (chart.js getSeries),
-// for the one year the page's year focus says (year-state.js): the latest
-// year, the year under the pointer, the year pinned, or the year held in the
-// curve editor. The fourth
-// card's three types are the lines the Data tab and the average's dot cloud
-// are drawn from; on a type's own tab that type's row is the chart's line.
+// Every figure is read from the results (results.js), the ones the chart is
+// drawn from, for the one year the page's year focus says (year-state.js):
+// the latest year, the year under the pointer, the year pinned, or the year
+// held in the curve editor. The fourth card's three types are the lines the
+// Data tab and the average's dot cloud are drawn from; on a type's own tab
+// that type's row is the chart's line. All four change in the same frame as
+// the chart: the page hands them the results when it hands them to the chart
+// (updateCards).
 
 import i18n, { CARDS_TEXT } from '../i18n.js';
-import { getSeries, boxStatsAt, onChartChange, setYearMarks, normStanding, focusChart } from './chart.js';
+import { normStanding, focusChart } from './chart.js';
 import * as pageState from './page-state.js';
 import { round2, shownDiff, shownDiffers } from './shown.js';
 import { termNodes } from './demo.js';
+import { pinChip, plainChip } from './year-chip.js';
 
 const TYPES = ['institutional', 'private', 'foreign'];
 
@@ -21,8 +24,6 @@ let root = null;
 let bar = null;
 let els = {};
 let state = null;
-let typeCache = null;     // { institutional: [...], ... } for the figures drawn
-let typeTimer = null;
 
 const lang = () => (i18n.getCurrentLanguage() === 'nl' ? 'nl' : 'en');
 const text = () => CARDS_TEXT[lang()];
@@ -44,10 +45,10 @@ const pp = v => (Number.isFinite(v) ? `${num(v, true)} ${text().pp}` : '—');
 /**
  * page: {
  *   activeType(): the type in force ('average' or one of TYPES),
- *   typeValues(): each type's line on the settings and edits in force,
- *   defaults(type): { irr: [...], capm: [...] } at the defaults, no edits,
+ *   results(): the results in force (results.js current()),
+ *   reference(type): { irr: [...], capm: [...] } at the defaults, no edits,
  *   focus: the page's year focus (year-state.js), which the cards show and
- *     the pin's × lets go of,
+ *     the slim bar's × lets go of,
  * }
  */
 export function initCards(options) {
@@ -58,31 +59,32 @@ export function initCards(options) {
   build();
 
   state.onChange(render);
-  onChartChange(() => {
-    render();
-    refreshTypesSoon();
-  });
   document.addEventListener('languageChanged', () => { build(); render(); });
   watchScroll();
-  refreshTypes();
+  render();
   return state;
 }
 
-// The four cards' figures for a year, from the chart's own series.
+/** New results: the cards show them. */
+export function updateCards() {
+  render();
+}
+
+// The four cards' figures for a year, from the results the chart is drawn from.
 export function figuresFor(year) {
-  const s = getSeries();
-  const i = s.years.findIndex(y => String(y) === String(year));
-  const irr = i >= 0 ? s.irr[i] : null;
-  const capm = i >= 0 ? s.capm[i] : null;
-  const ok = v => Number.isFinite(v) && v !== null;
+  const r = page.results();
   const type = page.activeType();
+  const line = r.lines[type].values;
+  const i = r.years.findIndex(y => String(y) === String(year));
+  const irr = i >= 0 ? line[i] : null;
+  const capm = i >= 0 ? r.norm[i] : null;
+  const ok = v => Number.isFinite(v) && v !== null;
   const types = {};
-  const lines = typeCache || page.typeValues();
   TYPES.forEach(t => {
-    const line = t === type ? s.irr : lines && lines[t];
-    types[t] = i >= 0 && line && ok(line[i]) ? line[i] : null;
+    const own = r.lines[t].values;
+    types[t] = i >= 0 && ok(own[i]) ? own[i] : null;
   });
-  const def = page.defaults(type) || {};
+  const def = page.reference(type) || {};
   const at = arr => (i >= 0 && arr && ok(arr[i]) ? arr[i] : null);
   return {
     year, index: i,
@@ -108,18 +110,6 @@ export function typeBars(capm, values) {
     widths: values.map(v => (Number.isFinite(v) && v > 0 ? (v / scale) * 100 : 0)),
     tick: norm === null ? null : (norm / scale) * 100,
   };
-}
-
-// ---------- the type rows: worked out once the figures stop moving ----------
-
-function refreshTypes() {
-  typeCache = page.typeValues();
-  render();
-}
-
-function refreshTypesSoon() {
-  clearTimeout(typeTimer);
-  typeTimer = setTimeout(refreshTypes, 80);
 }
 
 // ---------- drawing ----------
@@ -235,49 +225,21 @@ function build() {
   els.barDiff = item(t.short.diff, 'hv-slim-diff');
   els.barTypes = {};
   TYPES.forEach(type => { els.barTypes[type] = item(t.typeShort[type], 'hv-slim-type'); });
-
-  els.box = document.getElementById('box-readout');
-  els.pin = document.getElementById('chart-pin');
-}
-
-// A pinned year as a dark chip with its ×, which unpins it.
-function pinChip(year, muted) {
-  const t = text();
-  const chip = el('button', `hv-year-chip pinned${muted ? ' muted' : ''}`);
-  chip.type = 'button';
-  chip.setAttribute('aria-label', t.unpin);
-  chip.title = t.unpin;
-  chip.append(el('span', 'hv-year-num', String(year)), el('span', 'hv-year-x', '\u00d7'));
-  // A click from the keyboard (Enter or Space, detail 0) takes the chip
-  // away with the focus on it: the focus goes back to the chart.
-  chip.addEventListener('click', event => {
-    state.unpin();
-    if (event.detail === 0) focusChart();
-  });
-  return chip;
 }
 
 // The slim bar's year: the year shown; a pinned year carries its ×.
 function yearIndicator(target, snap) {
   target.innerHTML = '';
+  const unpin = { onUnpin: event => {
+    state.unpin();
+    if (event.detail === 0) focusChart();
+  } };
   if (snap.pinned !== null && String(snap.pinned) === String(snap.year)) {
-    target.append(pinChip(snap.year, false));
+    target.append(pinChip(snap.year, unpin));
   } else {
-    target.append(el('span', 'hv-year-chip', String(snap.year ?? '')));
-    if (snap.pinned !== null) target.append(pinChip(snap.pinned, true));
+    target.append(plainChip(snap.year));
+    if (snap.pinned !== null) target.append(pinChip(snap.pinned, { ...unpin, muted: true }));
   }
-}
-
-// The chart's title row: the pinned year with its ×, nothing while none is.
-function renderPin(snap) {
-  const pin = els.pin;
-  if (!pin) return;
-  const pinned = snap.pinned === null ? '' : String(snap.pinned);
-  if (pin.dataset.year === pinned && pin.dataset.lang === lang()) return;
-  pin.dataset.year = pinned;
-  pin.dataset.lang = lang();
-  pin.innerHTML = '';
-  if (pinned) pin.append(pinChip(pinned, false));
 }
 
 // A small grey change against the default: the difference of the two figures
@@ -300,7 +262,6 @@ function render() {
   const t = text();
 
   els.years.forEach(node => { node.textContent = String(snap.year ?? ''); });
-  renderPin(snap);
   els.irr.textContent = pct(f.irr);
   els.capm.textContent = pct(f.capm);
   // The unit in smaller type, so the badge fits beside the figure ("%-punt")
@@ -336,17 +297,12 @@ function render() {
   els.barCapm.textContent = pct(f.capm);
   els.barDiff.textContent = pp(f.diff);
   TYPES.forEach(type => { els.barTypes[type].textContent = pct(f.types[type]); });
-
-  // The chart: the shown year in bold, the pinned year as a line; and in the
-  // box view a light readout of the year's box.
-  setYearMarks(snap.year, snap.pinned);
-  renderBoxReadout(f);
 }
 
 function renderStanding(f) {
   const t = text();
-  const s = getSeries();
-  const st = normStanding(s.years, s.irr, s.capm, f.index);
+  const r = page.results();
+  const st = normStanding(r.years, r.lines[page.activeType()].values, r.norm, f.index);
   els.normBadge.textContent = st.kind ? t.norm[st.kind] : '';
   els.normBadge.hidden = !st.kind;
   let run = '';
@@ -355,60 +311,6 @@ function renderStanding(f) {
     else if (st.first) run = t.normFirst[st.kind];
   }
   els.normRun.textContent = run;
-}
-
-// The box readout for year index i, as it is shown.
-function boxReadoutText(i, year) {
-  const b = boxStatsAt(i);
-  const t = text();
-  return b && Number.isFinite(b.med)
-    ? `${year} · ${t.box.min} ${num(b.min)} · Q1 ${num(b.q1)} · ${t.box.med} ${num(b.med)} · Q3 ${num(b.q3)} · ${t.box.max} ${num(b.max)}`
-    : `${year}`;
-}
-
-// The readout's room in the title row is that of its widest year, in the
-// language and with the figures in force (css/cards.css reads it as
-// --readout-room): hovering another year changes nothing in the row, and the
-// legend beside it (js/modules/chart.js) stands as close as the real readout
-// lets it. Measured again only when those texts change, and not while the
-// row has no width (a hidden tab), which would measure nothing, nor on a
-// phone, where the readout wraps in a row of its own and takes no room beside
-// the legend.
-let roomFor = '';
-function holdReadoutRoom(box, s) {
-  const texts = s.years.map((year, i) => boxReadoutText(i, year));
-  const key = texts.join('\n');
-  if (key === roomFor || !box.getClientRects().length) return;
-  if (getComputedStyle(box).whiteSpace !== 'nowrap') return;
-  const shown = box.textContent;
-  const range = document.createRange();
-  let widest = 0;
-  for (const line of texts) {
-    box.textContent = line;
-    range.selectNodeContents(box);
-    widest = Math.max(widest, range.getBoundingClientRect().width);
-  }
-  box.textContent = shown;
-  if (!(widest > 0)) return;
-  roomFor = key;
-  box.style.setProperty('--readout-room', `${Math.ceil(widest) + 1}px`);
-}
-
-function renderBoxReadout(f) {
-  const box = els.box;
-  if (!box) return;
-  const s = getSeries();
-  // The room is the box view's alone: in the line view the readout takes none
-  box.classList.toggle('holds-room', s.view === 'boxplot');
-  if (s.view !== 'boxplot' || f.index < 0) {
-    box.textContent = '';
-    box.hidden = true;
-    if (s.view === 'boxplot') holdReadoutRoom(box, s);
-    return;
-  }
-  box.hidden = false;
-  holdReadoutRoom(box, s);
-  box.textContent = boxReadoutText(f.index, f.year);
 }
 
 // ---------- the slim bar ----------
@@ -439,9 +341,6 @@ function watchScroll() {
   window.addEventListener('resize', () => {
     measureBar();
     update();
-    // A phone's width measures no room for the box readout: from a wider one it is
-    const s = getSeries();
-    if (els.box && s.view === 'boxplot') holdReadoutRoom(els.box, s);
   });
   pageState.onChange('pageTab', () => requestAnimationFrame(update));
   measureBar();

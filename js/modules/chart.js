@@ -7,11 +7,12 @@
 // cloud is drawn around the three types' lines rather than around the one line
 // in force, which setCloudBases below is the whole of.
 
-import i18n from '../i18n.js';
+import i18n, { CARDS_TEXT } from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
 import { watchSize, formatNumber } from './utils.js';
 import { shownStanding, shownDiffers } from './shown.js';
 import { timelineLayout, yLabel, Y_LABEL_SIZE } from './timeline-frame.js';
+import { pinChip } from './year-chip.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -896,11 +897,6 @@ export function focusChart() {
   if (chart) chart.getDom().focus();
 }
 
-// What the chart draws, for the cards: they read the same series.
-export function getSeries() {
-  return { years: [...years], irr: [...irrValues], capm: [...capmValues], view };
-}
-
 // The legend item at a point of the chart, in its pixels, and the term it
 // names (the IRR or the CAPM norm), for the explanations (demo.js): the legend
 // is drawn on the canvas, so no element of the page stands for an item.
@@ -941,6 +937,7 @@ export function onChartChange(fn) {
 }
 function changed() {
   if (editorYear !== null) applyEditorYear();
+  renderHead();
   changeListeners.forEach(fn => fn());
   if (figIndex >= 0) drawFigures();
   plotMoved();
@@ -957,7 +954,9 @@ function plotMoved() {
   plotListeners.forEach(fn => fn());
 }
 
-// The year the cards show (bold under the axis) and the year pinned (a line).
+// The year the page shows (bold under the axis, and its box in figures in the
+// head row) and the year pinned (a line, and its chip in the head row), from
+// the page's year focus (js/main.js).
 export function setYearMarks(shown, pinned) {
   shownYear = shown;
   pinnedYear = pinned;
@@ -966,6 +965,93 @@ export function setYearMarks(shown, pinned) {
     xAxis: { axisLabel: { formatter: xLabelFormatter } },
     series: [pinSeries()]
   });
+  renderHead();
+}
+
+// ---------------------------------------------------------------------------
+// The head row over the chart (index.html .chart-head): beside the title, the
+// year pinned with its ×, which lets it go, and in the box view the shown
+// year's box in figures.
+
+const headText = () => CARDS_TEXT[i18n.getCurrentLanguage() === 'nl' ? 'nl' : 'en'];
+const headNum = v => formatNumber(v, 2, i18n.getCurrentLanguage());
+
+function renderHead() {
+  renderPin();
+  renderBoxReadout();
+}
+
+// The pinned year with its ×, nothing while none is. A click from the
+// keyboard (detail 0) takes the chip away with the focus on it: the focus
+// goes back to the chart.
+function renderPin() {
+  const pin = document.getElementById('chart-pin');
+  if (!pin) return;
+  const pinned = pinnedYear === null ? '' : String(pinnedYear);
+  const lang = i18n.getCurrentLanguage();
+  if (pin.dataset.year === pinned && pin.dataset.lang === lang) return;
+  pin.dataset.year = pinned;
+  pin.dataset.lang = lang;
+  pin.innerHTML = '';
+  if (pinned) {
+    pin.append(pinChip(pinned, { onUnpin: event => {
+      yearListener.unpin();
+      if (event.detail === 0) focusChart();
+    } }));
+  }
+}
+
+// The box readout for year index i, as it is shown.
+function boxReadoutText(i, year) {
+  const b = boxStatsAt(i);
+  const t = headText();
+  return b && Number.isFinite(b.med)
+    ? `${year} · ${t.box.min} ${headNum(b.min)} · Q1 ${headNum(b.q1)} · ${t.box.med} ${headNum(b.med)} · Q3 ${headNum(b.q3)} · ${t.box.max} ${headNum(b.max)}`
+    : `${year}`;
+}
+
+// The readout's room in the title row is that of its widest year, in the
+// language and with the figures in force (css/cards.css reads it as
+// --readout-room): hovering another year changes nothing in the row, and the
+// legend beside it stands as close as the real readout lets it. Measured
+// again only when those texts change, and not while the row has no width (a
+// hidden tab), which would measure nothing, nor on a phone, where the readout
+// wraps in a row of its own and takes no room beside the legend.
+let roomFor = '';
+function holdReadoutRoom(box) {
+  const texts = years.map((year, i) => boxReadoutText(i, year));
+  const key = texts.join('\n');
+  if (key === roomFor || !box.getClientRects().length) return;
+  if (getComputedStyle(box).whiteSpace !== 'nowrap') return;
+  const shown = box.textContent;
+  const range = document.createRange();
+  let widest = 0;
+  for (const line of texts) {
+    box.textContent = line;
+    range.selectNodeContents(box);
+    widest = Math.max(widest, range.getBoundingClientRect().width);
+  }
+  box.textContent = shown;
+  if (!(widest > 0)) return;
+  roomFor = key;
+  box.style.setProperty('--readout-room', `${Math.ceil(widest) + 1}px`);
+}
+
+function renderBoxReadout() {
+  const box = document.getElementById('box-readout');
+  if (!box) return;
+  const index = years.findIndex(y => String(y) === String(shownYear));
+  // The room is the box view's alone: in the line view the readout takes none
+  box.classList.toggle('holds-room', view === 'boxplot');
+  if (view !== 'boxplot' || index < 0) {
+    box.textContent = '';
+    box.hidden = true;
+    if (view === 'boxplot') holdReadoutRoom(box);
+    return;
+  }
+  box.hidden = false;
+  holdReadoutRoom(box);
+  box.textContent = boxReadoutText(index, shownYear);
 }
 
 // What the chart has drawn, for the timeline frame (timeline-frame.js) to
@@ -1003,6 +1089,8 @@ function handleResize() {
     xAxis: { axisLabel: { interval: xInterval() } },
     series: [periodSeries()]
   });
+  // A phone's width measures no room for the box readout: from a wider one it is
+  if (view === 'boxplot') { const box = document.getElementById('box-readout'); if (box) holdReadoutRoom(box); }
   if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();
@@ -1145,6 +1233,7 @@ document.addEventListener('languageChanged', () => {
   highlightedYear = null;
   chart.setOption(buildOption(), true);
   renderedView = view;
+  renderHead();
   placeTop();
   plotMoved();
 });

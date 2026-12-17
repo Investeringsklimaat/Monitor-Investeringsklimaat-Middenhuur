@@ -35,6 +35,7 @@
         "./js/modules/timeline-frame.js": "./js/modules/timeline-frame.js?v=b5d8537ed6",
         "./js/modules/utils.js": "./js/modules/utils.js?v=b5d8537ed6",
         "./js/modules/xlsx.js": "./js/modules/xlsx.js?v=b5d8537ed6",
+        "./js/modules/year-chip.js": "./js/modules/year-chip.js?v=b5d8537ed6",
         "./js/modules/year-guide.js": "./js/modules/year-guide.js?v=b5d8537ed6",
         "./js/modules/year-state.js": "./js/modules/year-state.js?v=b5d8537ed6"
       }
@@ -122,9 +123,9 @@
                     <span class="chart-view" role="group" aria-label="Chart view"><button type="button" class="view-btn active" data-chart-type="line" id="line-chart-btn" aria-pressed="true" data-i18n="Line Chart">Lijn</button><span class="view-sep" aria-hidden="true">|</span><button type="button" class="view-btn" data-chart-type="boxplot" id="boxplot-btn" aria-pressed="false" data-i18n="Box Plot">Boxplot</button></span>
                 </div>
                 <!-- The pinned year, with its ×; nothing while no year is pinned
-                     (js/modules/cards.js) -->
+                     (js/modules/chart.js) -->
                 <span class="chart-pin" id="chart-pin"></span>
-                <!-- In the box view: the shown year's box in figures (js/modules/cards.js) -->
+                <!-- In the box view: the shown year's box in figures (js/modules/chart.js) -->
                 <span class="box-readout" id="box-readout" hidden></span>
             </div>
             <!-- ECharts renders into a div, not a canvas. What the dots or the

@@ -109,7 +109,7 @@
 .hv-main .chart-head > * { pointer-events: auto; }
 .hv-main .chart-head > .box-readout { pointer-events: none; }
 /* In the box view the readout has a room of one width whatever the year's
-   figures: that of its widest year, measured by js/modules/cards.js
+   figures: that of its widest year, measured by js/modules/chart.js
    (--readout-room). The row wraps it onto a line of its own, or not, by that
    room and not by its text, and the chart keeps the legend clear of it (it
    reads this max-width, js/modules/chart.js). Hovering another year moves
