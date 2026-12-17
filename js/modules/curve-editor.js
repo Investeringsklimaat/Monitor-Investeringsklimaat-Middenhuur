@@ -142,6 +142,7 @@ export class CurveEditor {
     // (align() may leave phone mode and pick no year, which applies pending
     // text) can write it over the new values.
     this.dropPick();
+    this.drag = null;
     this.years = [...years];
     this.values = [...values];
     this.published = [...published];
@@ -154,6 +155,26 @@ export class CurveEditor {
     this.draw(true);
     // The field starts again from the new data's value for its year
     this.updatePick(true);
+  }
+
+  // A drag still going on is thrown away: the series goes back to the values
+  // it had when the point was pressed, written as a finished edit, and the
+  // pointer's further moves and release change nothing. Called before the
+  // editor is given another series (a second pointer that picks another
+  // parameter while the first one drags). Gives whether there was a drag.
+  cancelDrag() {
+    if (!this.drag) return false;
+    const { before, moved } = this.drag;
+    this.drag = null;
+    this.frozenRange = null;
+    this.hovered = null;
+    this.holdYear(null);
+    if (moved) {
+      this.values = [...before];
+      this.draw();
+      this.changed(true);
+    }
+    return true;
   }
 
   getValues() {
@@ -181,6 +202,7 @@ export class CurveEditor {
   // reset): typed text that was not applied belongs to the values before.
   setValues(values, published = this.published) {
     this.dropPick();
+    this.drag = null;
     this.values = [...values];
     this.published = [...published];
     this.frozenRange = null;
@@ -809,7 +831,7 @@ export class CurveEditor {
       this.frozenRange = this.range();
       const by = e.event || {};
       this.drag = { last: i, moved: false, start: [e.offsetX, e.offsetY],
-        byMouse: !(by.zrByTouch || by.touches) };
+        byMouse: !(by.zrByTouch || by.touches), before: [...this.values] };
       this.holdYear(this.years[i]);
     });
 

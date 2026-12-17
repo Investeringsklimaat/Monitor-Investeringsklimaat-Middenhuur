@@ -83,6 +83,8 @@ function showValues() {
 
 function showParam(next) {
   if (next === param) return;
+  // A drag of the series shown is put back before another series is shown
+  editor.cancelDrag();
   param = next;
   const series = inputs.yearSeries(param, years);
   editor.setData(series.years, series.values, param, series.published);
