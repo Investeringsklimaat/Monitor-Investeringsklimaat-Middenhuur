@@ -225,10 +225,19 @@ export const DEMO_TEXT = {
   },
 };
 
+// The language the reader chose before, from this browser's storage: 'nl' or
+// 'en'. Dutch when nothing usable is stored, when the stored value is anything
+// else, or when the browser refuses storage altogether (reading it then
+// throws): the page always opens in a language it has.
+export function storedLanguage(storage = globalThis.localStorage) {
+  let stored = null;
+  try { stored = storage ? storage.getItem('language') : null; } catch (e) { stored = null; }
+  return stored === 'en' || stored === 'nl' ? stored : 'nl';
+}
+
 class I18n {
   constructor() {
-    // Dutch unless the reader chose English before
-    this.currentLanguage = localStorage.getItem('language') || 'nl';
+    this.currentLanguage = storedLanguage();
   }
 
   t(key) {
@@ -238,7 +247,9 @@ class I18n {
   setLanguage(lang) {
     if (translations[lang]) {
       this.currentLanguage = lang;
-      localStorage.setItem('language', lang);
+      // Kept for the next visit where the browser allows it; the switch works
+      // either way
+      try { localStorage.setItem('language', lang); } catch (e) { /* not kept */ }
       this.updateDOM();
     }
   }
