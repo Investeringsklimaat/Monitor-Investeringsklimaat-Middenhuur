@@ -143,7 +143,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     settingsConfig: investorSettingsConfig,
     taxRates: investorTaxRates,
   });
-  inputs.onChange(scheduleRecalculation);
+  // An edit from the curve editor is recalculated by its own path below
+  inputs.onChange(change => { if (change.source !== 'editor') scheduleRecalculation(); });
   initializeInputLinks();
 
   initializeChartTypeToggle();
@@ -154,11 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 // A type's settings as the page opens on them.
-function settingsFor(type) {
-  const s = D.investorDcfSettings(type);
-  return { ltv: s.ltv, opCost: 0.23, period: s.period, rentSpread: 0.01,
-    longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
-}
+const settingsFor = inputs.defaultSettings;
 
 /**
  * The lines the page opens on.

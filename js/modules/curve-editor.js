@@ -27,6 +27,7 @@ import i18n from '../i18n.js';
 import { MONO } from './theme.js';
 import { readNumber, watchSize, formatNumber } from './utils.js';
 import { keepAboveKeyboard, reveal } from './keyboard-room.js';
+import { PARAMS } from './dataset.js';
 import {
   FONT_MAX, localPositions, spacingOf, isPhone, fieldFit, labelStep, keeps, editorPlot,
 } from './editor-fit.js';
@@ -48,19 +49,20 @@ const LINE = '#7a7a7a';
 // css/curve-editor.css)
 const TINT = '#dde5f0';
 
-// Range, a drag's rounding and display per parameter, in the units the data
-// holds (CPB inflation as a decimal, the rest as shown). scale turns a value
-// into what the editor shows and takes: CPB inflation in percent, the sale
-// price in thousands of euros ("490" is 490,000), so that its figure is as
-// short as the others' and every year keeps its field from a tablet's width
-// up. Only the editor counts in thousands: the Data tab, Excel and the
-// sensitivity keep whole euros. A typed value is not rounded.
+// A drag's rounding and display per parameter, in the units the data holds
+// (CPB inflation as a decimal, the rest as shown); the range a value may take
+// is the data's own (dataset.js PARAMS). scale turns a value into what the
+// editor shows and takes: CPB inflation in percent, the sale price in
+// thousands of euros ("490" is 490,000), so that its figure is as short as the
+// others' and every year keeps its field from a tablet's width up. Only the
+// editor counts in thousands: the Data tab, Excel and the sensitivity keep
+// whole euros. A typed value is not rounded.
 const SPECS = {
-  mortgage_rate: { min: 0, max: 15, round: 0.01, decimals: 2, unit: '%', scale: 1 },
-  monthly_rent: { min: 300, max: 4000, round: 1, decimals: 0, unit: '€', scale: 1 },
-  cpb_inflation: { min: -0.02, max: 0.15, round: 0.001, decimals: 1, unit: '%', scale: 100 },
-  property_price: { min: 50000, max: 1500000, round: 500, decimals: 0, unit: '€', scale: 0.001 },
-  transfer_tax: { min: 0, max: 20, round: 0.1, decimals: 1, unit: '%', scale: 1 },
+  mortgage_rate: { round: 0.01, decimals: 2, unit: '%', scale: 1 },
+  monthly_rent: { round: 1, decimals: 0, unit: '€', scale: 1 },
+  cpb_inflation: { round: 0.001, decimals: 1, unit: '%', scale: 100 },
+  property_price: { round: 500, decimals: 0, unit: '€', scale: 0.001 },
+  transfer_tax: { round: 0.1, decimals: 1, unit: '%', scale: 1 },
 };
 const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scale: 1 };
 
@@ -119,7 +121,10 @@ export class CurveEditor {
   }
 
   spec() {
-    return SPECS[this.paramType] || FALLBACK;
+    const own = SPECS[this.paramType];
+    if (!own || !PARAMS[this.paramType]) return FALLBACK;
+    const [min, max] = PARAMS[this.paramType].limits;
+    return { ...own, min, max };
   }
 
   original() {

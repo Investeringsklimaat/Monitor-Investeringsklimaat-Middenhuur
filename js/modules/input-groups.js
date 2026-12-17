@@ -24,7 +24,6 @@ import * as inputs from './inputs.js';
 import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
 import { settingSensitivity } from './sensitivity.js';
-import { heldEdits } from './api.js';
 import { termHtml } from './demo.js';
 
 const GROUPS = ['market', 'investor', 'model'];
@@ -287,10 +286,10 @@ function taxCell(type, key) {
 // whether it is an edit.
 export function transferTaxInUse(year) {
   if (!year) return null;
-  const held = ((heldEdits().transfer_tax || {}).modified || {})[String(year)];
-  if (held !== undefined && Number.isFinite(Number(held))) return { value: Number(held), edited: true };
-  const published = D.transferTaxValues()[Number(year)];
-  return Number.isFinite(published) ? { value: published, edited: false } : null;
+  const at = inputs.address.year('transfer_tax', year);
+  const value = inputs.value(at);
+  if (!Number.isFinite(value)) return null;
+  return { value, edited: inputs.changedAt(at) };
 }
 
 // The read-only taxes on the rates in use, the transfer tax following an edit
