@@ -12,7 +12,7 @@
 //   touch screen   no hover, or a coarse pointer: a hint that says "click"
 //                  says "tap" there
 
-export const PHONE_MAX = 700;
+const PHONE_MAX = 700;
 const PHONE_QUERY = `(max-width: ${PHONE_MAX}px)`;
 
 function matches(query) {

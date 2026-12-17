@@ -60,9 +60,6 @@ const SHARED_KEYS = [...RETURN_KEYS, ...NORM_KEYS];
 const SERIES_KEYS = ['rfSeries'];
 const SETTABLE = [...SHARED_KEYS, ...SERIES_KEYS];
 
-// The per-year series, as dataset.js knows them.
-export const YEAR_PARAMS = Object.keys(D.PARAMS);
-
 // The one table of the shared settings' defaults. A type's own defaults are
 // the data's (dataset.js investorDcfSettings).
 export const SHARED_DEFAULTS = Object.freeze({
@@ -433,11 +430,6 @@ export function heldEdits() {
   return D.cleanEdits(out);
 }
 
-/** The series that hold an edit, by name. */
-export function editedParams() {
-  return Object.keys(yearEdits).sort();
-}
-
 /**
  * One series over the given years: the published values (0 where the data has
  * none) and the values in force.
@@ -461,20 +453,3 @@ export function setYears(param, years, values, meta = {}) {
   return change(years.map((year, i) => [address.year(param, year), values[i]]), meta);
 }
 
-/**
- * A series' edits replaced by exactly the years given: every other year of it
- * goes back to published, and a value outside its limits is no edit.
- */
-export function replaceYears(param, years, values, meta = {}) {
-  if (!D.PARAMS[param]) throw new Error(`Not a per-year series: ${param}`);
-  const given = {};
-  years.forEach((year, i) => {
-    if (i >= values.length) return;
-    const y = parseInt(year, 10);
-    if (Number.isFinite(y)) given[String(y)] = D.withinLimits(param, values[i]) ? Number(values[i]) : null;
-  });
-  const entries = Object.keys(yearEdits[param] || {}).filter(year => !(year in given))
-    .map(year => [address.year(param, year), null]);
-  for (const [year, v] of Object.entries(given)) entries.push([address.year(param, year), v]);
-  return change(entries, meta);
-}

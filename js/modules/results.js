@@ -34,7 +34,7 @@ export function typeLine(type, settings, edits, ask = null) {
  * The plain mean of the three types' lines, year by year. A year one of them
  * cannot be priced in has no average.
  */
-export function meanLine(legs) {
+function meanLine(legs) {
   return legs[0].map((_, i) => {
     const each = legs.map(leg => leg[i]);
     if (!each.every(Number.isFinite)) return null;
@@ -46,7 +46,7 @@ export function meanLine(legs) {
  * The average of the three types: each on its own loan share, holding period
  * and rate spread (own(type)) and the shared settings given.
  */
-export function averageLine(settings, edits, own, ask = null) {
+function averageLine(settings, edits, own, ask = null) {
   const legs = D.AVERAGE_OF.map(type => {
     const o = own(type);
     return typeLine(type, { ...settings, ltv: o.ltv, period: o.period,

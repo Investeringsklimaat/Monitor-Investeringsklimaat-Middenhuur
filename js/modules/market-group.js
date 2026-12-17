@@ -7,7 +7,10 @@
 // every change made in it is written back there at once, with its phase (one
 // step of a drag still going on, or a finished edit). When the series changes
 // anywhere else (Restore defaults, the reset here) the editor is given the
-// values again. The editor holds nothing of the series that the inputs do not.
+// values again. The editor keeps a copy of the series (its values and the
+// published ones) to draw and to drag: every change made in it goes to the
+// inputs at once, and every change made elsewhere comes back to it, so the
+// copy is never the only place a value is held.
 //
 // Which series is shown is a page choice (page-state.js 'parameter'): the
 // tabs here choose it, and the group shows whatever is chosen.

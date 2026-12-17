@@ -228,8 +228,9 @@ test('the sale price is shown and typed in thousands of euros', () => {
     editor.applyTyped(5, typedHalf, () => {});
     assert.equal(editor.getValues()[5], 495500, `${language}: typed ${typedHalf}`);
     assert.equal(editor.shown(5), typedHalf, `${language}: an edited value with its decimals`);
-    // And back the way it came: the edit as the engine gets it, in euros
-    assert.deepEqual(editor.edits(), { years: [2010, 2015], values: [495000, 495500] });
+    // And back the way it came: only those two years edited, in euros
+    assert.deepEqual(editor.years.filter((_, i) => editor.edited(i)), [2010, 2015]);
+    assert.deepEqual([0, 5].map(i => editor.getValues()[i]), [495000, 495500]);
     // The editor's range is the price's, in thousands: 2,000 is the most
     editor.applyTyped(6, '2000', () => {});
     assert.equal(editor.getValues()[6], 1500000);

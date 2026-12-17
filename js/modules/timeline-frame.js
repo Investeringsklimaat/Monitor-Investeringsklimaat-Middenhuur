@@ -20,7 +20,7 @@ import { formatNumber } from './utils.js';
 export const PLOT_LEFT_MIN = 36;
 export const Y_LABEL_GAP = 8;
 export const Y_LABEL_SIZE = 11;
-export const GRID_RIGHT = 62;
+const GRID_RIGHT = 62;
 
 // The y axis's figures, in the page's language: whole percentages, as the axis
 // steps by 2.

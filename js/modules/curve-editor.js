@@ -181,23 +181,6 @@ export class CurveEditor {
     return [...this.values];
   }
 
-  // The years the reader actually moved, and nothing else. What the editor
-  // holds for the other years is the data as it was when the editor read it,
-  // and sending that back would make it an edit the reader never made.
-  edits() {
-    const published = this.original();
-    const years = [];
-    const values = [];
-    this.years.forEach((year, i) => {
-      const was = published[i];
-      if (!Number.isFinite(this.values[i])) return;
-      if (Number.isFinite(was) && Math.abs(this.values[i] - was) < 1e-9) return;
-      years.push(year);
-      values.push(this.values[i]);
-    });
-    return { years, values };
-  }
-
   // New values for the series shown, changed somewhere else than here (a
   // reset): typed text that was not applied belongs to the values before.
   setValues(values, published = this.published) {
@@ -319,7 +302,7 @@ export class CurveEditor {
     return { lo, hi };
   }
 
-  // Any departure from the published value, as in edits()
+  // Any departure from the published value
   edited(i) {
     const o = this.original()[i];
     return Math.abs(this.values[i] - o) > 1e-9;

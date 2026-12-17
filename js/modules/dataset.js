@@ -126,8 +126,8 @@ const yearSeries = name => {
   return out;
 };
 
-export const monthlyRentValues = () => yearSeries('monthly_rent');
-export const cpbInflationValues = () => yearSeries('cpb_inflation');
+const monthlyRentValues = () => yearSeries('monthly_rent');
+const cpbInflationValues = () => yearSeries('cpb_inflation');
 export const transferTaxValues = () => yearSeries('transfer_tax');
 
 const COLUMNS = ['mortgage_rates_all_10Y_fixed', 'mortgage_rates_new_10Y_fixed',
@@ -238,7 +238,7 @@ const DROP_IF_MISSING = ['Mortgage_Rate', 'Avg_Property_Price', 'Avg_Rent_Growth
  * The rows the engine reads: the ten-year averages added and the years without
  * the data it needs dropped.
  */
-export function inputFrame(rows) {
+function inputFrame(rows) {
   const sorted = [...rows].sort((a, b) => a.Year - b.Year).map(row => ({ ...row }));
   const column = name => sorted.map(row => (row[name] === undefined ? null : row[name]));
 
@@ -333,7 +333,7 @@ export function publishedSeries(param) {
 }
 
 /** The table with the per-year edits written into it. */
-export function editedFrame(edits) {
+function editedFrame(edits) {
   const rows = frame();
   const clean = cleanEdits(edits);
   for (const [param, entry] of Object.entries(clean)) {
@@ -375,7 +375,7 @@ export function mortgageRateShift(edits) {
 }
 
 /** CPB inflation by year, with the inflation edits in it. */
-export function cpbValues(edits) {
+function cpbValues(edits) {
   const out = cpbInflationValues();
   const clean = cleanEdits(edits);
   for (const [year, value] of Object.entries((clean.cpb_inflation || {}).modified || {})) {
@@ -419,7 +419,7 @@ export function investorDcfSettings(type) {
   return { ...DEFAULT_DCF_SETTINGS, ...(INVESTOR_DCF_SETTINGS[type || ''] || {}) };
 }
 
-export function taxRegimes() {
+function taxRegimes() {
   return (data().taxes || {}).regimes || {};
 }
 
@@ -577,20 +577,6 @@ export function bumpInput(inputs, param, year, { points = 0, share = 0 } = {}) {
   // The inflation is held as a decimal, the rates in percent.
   if (points) values[key] += inflation ? points / 100 : points;
   if (share) values[key] += Math.abs(values[key]) * share;
-}
-
-/**
- * {purchase year: the rate that purchase pays on its loan, in %}, for the norm
- * that follows the loan.
- */
-export function loanRateByYear(rows, mortgageSpread) {
-  const out = {};
-  for (const row of rows) {
-    const base = row.mortgage_rates_all_10Y_fixed;
-    if (base === null || base === undefined || !Number.isFinite(base)) continue;
-    out[Math.trunc(row.Year)] = (Number(base) / 100 + mortgageSpread) * 100;
-  }
-  return out;
 }
 
 /**

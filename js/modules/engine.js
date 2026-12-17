@@ -13,7 +13,7 @@
 // purchase). Nothing on this page sets one; the code that reads them is kept so
 // the arithmetic stays the one calculation.
 
-export const EVENT_FIELDS = ['rent_growth', 'rent_level', 'op_cost', 'value_growth', 'loan_rate',
+const EVENT_FIELDS = ['rent_growth', 'rent_level', 'op_cost', 'value_growth', 'loan_rate',
   'one_off', 'transfer_tax', 'inflation', 'corporate_tax', 'box3'];
 
 // ---------------------------------------------------------------------------
@@ -45,14 +45,13 @@ export function box3EffectiveRate(components, year, ltvRatio) {
 // Events.
 
 /** The calendar year an event starts in, for an investment bought in entryYear. */
-export function eventStart(event, entryYear) {
+function eventStart(event, entryYear) {
   return event.clock === 'plan' ? Number(entryYear) + Number(event.at) - 1 : Number(event.at);
 }
 
 // How an event changes the value it acts on: 'delta' adds to it, 'set' puts a
 // value in its place, 'cap' is an upper bound. A cap with relative_to
 // 'inflation' is measured from that year's inflation.
-export const EVENT_MODES = ['delta', 'set', 'cap'];
 
 function eventUntil(event) {
   return event.until === undefined || event.until === null || event.until === ''
@@ -79,11 +78,6 @@ function applyEvents(value, events, field, cashflowYear, entryYear, basis = 0) {
     else out += amount;
   }
   return out;
-}
-
-/** Only the events that belong to the shared assumptions. */
-export function marketEvents(events) {
-  return (events || []).filter(e => e.scope === 'market');
 }
 
 // ---------------------------------------------------------------------------
@@ -264,7 +258,7 @@ export function references(inputs, p, year = p.year) {
  *
  * Returns every line of the cash flow, and the IRR.
  */
-export function simulate(inputs, p, plan = {}, options = {}) {
+function simulate(inputs, p, plan = {}, options = {}) {
   const year = Number(p.year);
   const row = inputs.rows[String(year)] || inputs.rows[year];
   if (!row) return null;
@@ -441,10 +435,4 @@ export function curve(inputs, p, plan = {}) {
     const run = simulate(inputs, { ...p, year }, plan);
     return run && Number.isFinite(run.irr) ? run.irr : null;
   });
-}
-
-/** The CAPM norm for an entry year: the market of the year the money went in. */
-export function requiredReturn(inputs, year) {
-  const m = (inputs.market || {})[String(year)] || (inputs.market || {})[year];
-  return m ? m.required_return : null;
 }
