@@ -1,9 +1,10 @@
 // The third card's badge and run line, and the dashed reference's rule.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { D, TYPES, settingsFor, drawn } from './helpers.mjs';
+import { D, TYPES, drawn } from './helpers.mjs';
 
-const { irrCurve } = await import('../js/modules/api.js');
+const inputs = await import('../js/modules/inputs.js');
+const R = await import('../js/modules/results.js');
 const chart = await import('../js/modules/chart.js');
 const { normStanding } = chart;
 
@@ -67,25 +68,31 @@ const legendHasRef = () => {
   return false;
 };
 
-function defaultLine(type) {
-  return irrCurve(settingsFor(type), type).values;
+// A tab's line on the page as it opens, or with the operating costs at 30%.
+function lineOf(type, opCost = null) {
+  inputs.resetAll();
+  if (opCost !== null) inputs.set('opCost', opCost);
+  const line = R.current().lines[type];
+  inputs.resetAll();
+  return line;
 }
+const defaultLine = type => lineOf(type).values;
 
 for (const type of ['average', ...TYPES]) {
   test(`reference IRR on the ${type} tab: none at defaults, its own default line after an edit`, () => {
-    const { inputs, values } = irrCurve(settingsFor(type), type);
+    const { inputs: frame, values } = lineOf(type);
     const market = D.marketData();
-    const norm = inputs.years.map(y => market[y]?.required_return ?? null);
+    const norm = frame.years.map(y => market[y]?.required_return ?? null);
     const reference = defaultLine(type);
     drawn.length = 0;
-    chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, { irr: values, norm, reference });
+    chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, frame.years, { irr: values, norm, reference });
     assert.ok(lastOption(), 'drawn');
     assert.equal(chart.referenceDeparts(values, reference), false, 'no reference at the defaults');
     assert.equal(refSeries().lineStyle.opacity, 0, 'the dashed line is hidden');
     assert.equal(legendHasRef(), false, 'no legend row');
 
     // One edit: higher operating costs.
-    const edited = irrCurve({ ...settingsFor(type), opCost: 0.30 }, type).values;
+    const edited = lineOf(type, 0.30).values;
     chart.render({ irr: edited, norm, reference });
     assert.equal(chart.referenceDeparts(edited, reference), true, 'the edit moved the line');
     assert.deepEqual(refSeries().data, reference, 'the reference is this tab\'s default line');

@@ -1,13 +1,15 @@
 // The 2026 defaults are unchanged (compared to 3 decimals).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { D, settingsFor, near } from './helpers.mjs';
+import { D, near } from './helpers.mjs';
 
-const { irrCurve } = await import('../js/modules/api.js');
+const inputs = await import('../js/modules/inputs.js');
+const R = await import('../js/modules/results.js');
 
 const at2026 = type => {
-  const { inputs, values } = irrCurve(settingsFor(type), type);
-  return values[inputs.years.indexOf(2026)];
+  inputs.resetAll();
+  const { inputs: frame, values } = R.current().lines[type];
+  return values[frame.years.indexOf(2026)];
 };
 
 test('2026 IRR per type at the defaults', () => {

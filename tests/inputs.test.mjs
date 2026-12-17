@@ -6,12 +6,10 @@ import assert from 'node:assert/strict';
 import { D } from './helpers.mjs';
 
 const inputs = await import('../js/modules/inputs.js');
-const api = await import('../js/modules/api.js');
-api.setTypeSettings(type => inputs.typeValues(type));
+const R = await import('../js/modules/results.js');
 
-const irr = type => api.irrCurve(inputs.engineSettings(type), type).values.at(-1);
-const capm = async () => (await api.calculateRequiredReturn(inputs.get('beta'),
-  inputs.get('liqPremium'), inputs.get('rfFollowsMortgage'))).required_return_values.at(-1);
+const irr = type => R.current().lines[type].values.at(-1);
+const capm = async () => R.current().norm.at(-1);
 
 test('beta moves the norm and not the return', async () => {
   inputs.resetAll();
@@ -84,7 +82,7 @@ test('the defaults give the published figures', async () => {
 test('the dashed reference appears after an edit that moves the line and goes on restore', async () => {
   const { referenceDeparts } = await import('../js/modules/chart.js');
   inputs.resetAll();
-  const line = () => api.irrCurve(inputs.engineSettings('institutional'), 'institutional').values;
+  const line = () => R.current().lines.institutional.values;
   const reference = line();
   assert.equal(referenceDeparts(line(), reference), false);
   inputs.setType('institutional', 'ltv', 0.6);

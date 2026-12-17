@@ -123,12 +123,5 @@ await D.load();
 
 export const TYPES = ['institutional', 'private', 'foreign'];
 
-// The settings a type's tab opens with.
-export function settingsFor(type) {
-  const own = D.investorDcfSettings(type);
-  return { ltv: own.ltv, opCost: 0.23, period: own.period, rentSpread: 0.01,
-    longtermInflation: 0.022, mortgageSpread: own.mortgage_spread, useCpbExit: true };
-}
-
 export const near = (assert, a, b, tol, what) =>
   assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);

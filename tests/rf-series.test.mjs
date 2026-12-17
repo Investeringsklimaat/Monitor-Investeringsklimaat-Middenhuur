@@ -2,9 +2,9 @@
 // government bond yield), the norm each gives, and the choice in the one state.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { D, settingsFor, near } from './helpers.mjs';
+import { D, near } from './helpers.mjs';
 
-const api = await import('../js/modules/api.js');
+const R = await import('../js/modules/results.js');
 const inputs = await import('../js/modules/inputs.js');
 const reg = await import('../js/modules/data-registry.js');
 const { shownStanding } = await import('../js/modules/shown.js');
@@ -42,34 +42,43 @@ test('CAPM norm: published unchanged, bond as the bond yield gives it', () => {
 });
 
 test('IRR does not move with the series', () => {
+  inputs.resetAll();
+  inputs.set('rfSeries', 'bond');
   const at = type => {
-    const { inputs: i, values } = api.irrCurve(settingsFor(type), type);
+    const { inputs: i, values } = R.current().lines[type];
     return values[i.years.indexOf(2026)];
   };
   near(assert, at('average'), 2.783, 0.0005, 'average');
   near(assert, at('institutional'), 4.248, 0.0005, 'institutional');
   near(assert, at('private'), 0.271, 0.0005, 'private');
   near(assert, at('foreign'), 3.831, 0.0005, 'corporate');
+  inputs.resetAll();
 });
 
 test('average tab with the bond yield: 2012-2014 above the norm, 2023-2026 below', () => {
-  const { inputs: i, values } = api.irrCurve(settingsFor('average'), 'average');
+  inputs.resetAll();
+  inputs.set('rfSeries', 'bond');
+  const { inputs: i, values } = R.current().lines.average;
   const bond = normOf('bond');
+  near(assert, R.current().norm[i.years.indexOf(2012)], bond[2012], 1e-12, 'the page draws the bond norm');
+  inputs.resetAll();
   const standing = year => shownStanding(values[i.years.indexOf(year)], bond[year]);
   for (const year of [2012, 2013, 2014]) assert.equal(standing(year), 'above', String(year));
   for (const year of [2023, 2024, 2025, 2026]) assert.equal(standing(year), 'below', String(year));
 });
 
-test('the mortgage-rate shift moves the bond series by the same amount', async () => {
+test('the mortgage-rate shift moves the bond series by the same amount', () => {
+  inputs.resetAll();
   const published = D.publishedSeries('mortgage_rate');
-  await api.applyParameterChanges('mortgage_rate', [2020], [Number(published['2020']) + 1],
-    0.4, 0.23, 15);
-  const followed = await api.calculateRequiredReturn(0.63, 0.25, true, 'bond');
-  const still = await api.calculateRequiredReturn(0.63, 0.25, false, 'bond');
-  const index = year => followed.years.indexOf(year);
-  near(assert, followed.required_return_values[index(2020)], normOf('bond')[2020] + 1, 1e-9);
-  near(assert, still.required_return_values[index(2020)], normOf('bond')[2020], 1e-9);
-  api.clearEdits();
+  inputs.setYears('mortgage_rate', [2020], [Number(published['2020']) + 1]);
+  inputs.set('rfSeries', 'bond');
+  const at = results => results.norm[results.years.indexOf(2020)];
+  const followed = R.current();
+  near(assert, at(followed), normOf('bond')[2020] + 1, 1e-9);
+  near(assert, followed.riskFree[2020], D.riskFreeRates('bond')[2020] + 1, 1e-9, 'the rate in use');
+  inputs.set('rfFollowsMortgage', false);
+  near(assert, at(R.current()), normOf('bond')[2020], 1e-9);
+  inputs.resetAll();
 });
 
 test('the choice is one shared input: not the Model group, back to published on reset', () => {
@@ -102,9 +111,9 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
     near(assert, bondRow.values[String(year)], value, 0.005, `bond ${year}`);
   }
 
-  const now = { edits: {}, shared: { ...inputs.SHARED_DEFAULTS, rfSeries: 'bond' },
-    types: {}, changed: true };
-  reg.setLiveResults({ inputs: () => now });
+  inputs.resetAll();
+  inputs.set('rfSeries', 'bond');
+  reg.setLiveResults(() => R.current());
   const p = reg.registryPayload();
   assert.equal(p.rfSeries, 'bond');
   assert.equal(p.series[at].id, 'rf');
@@ -116,4 +125,5 @@ test('Data tab: the risk-free rate and the bond yield rows as before, the one in
   const rf = types.rows.find(r => r.id === 'rf');
   assert.equal(rf.cells.institutional.value, 2.2);
   reg.setLiveResults(null);
+  inputs.resetAll();
 });

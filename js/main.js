@@ -22,7 +22,7 @@ import { initYearGuide } from './modules/year-guide.js';
 import * as R from './modules/results.js';
 import { readouts } from './modules/sensitivity.js';
 import { initializeTabNavigation } from './modules/tabs.js';
-import { initInvestorType, activeType, initializeInvestorPresets } from './modules/investor-type.js';
+import { activeType, initializeInvestorPresets } from './modules/investor-type.js';
 import * as inputs from './modules/inputs.js';
 import * as pageState from './modules/page-state.js';
 import { createYearState } from './modules/year-state.js';
@@ -34,24 +34,14 @@ import i18n from './i18n.js';
 import { initDemo, setChartHooks, yearTapped } from './modules/demo.js';
 import { initCards, updateCards } from './modules/cards.js';
 
-initInvestorType();
-
 // The year the page shows: held in the editor, under the pointer in the
 // chart, pinned, or the latest.
 const focus = createYearState();
 
 // The Data tab's result rows are the chart's own: each type's return and the
-// norm from the results as they stand, and the inputs they are worked out with.
-setLiveResults({
-  returns: type => R.lineByYear(type),
-  inputs: () => ({
-    edits: inputs.heldEdits(),
-    shared: inputs.sharedValues(),
-    types: Object.fromEntries(D.AVERAGE_OF.map(type => [type, inputs.typeValues(type)])),
-    changed: inputs.anyChanged(),
-  }),
-  norm: () => R.normOf(),
-});
+// norm from the results as they stand, and its input rows the inputs those
+// results were worked out with.
+setLiveResults(() => R.current());
 
 document.addEventListener('DOMContentLoaded', async () => {
   i18n.updateDOM();

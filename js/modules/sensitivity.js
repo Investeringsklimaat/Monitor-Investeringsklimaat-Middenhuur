@@ -8,12 +8,12 @@
 // (mortgage rate, inflation, transfer tax) is raised by one percentage point,
 // a rent or a price by 1%; the loan share and the operating costs
 // by one percentage point and the holding period by a year. The engine is run
-// again on the raised input; nothing asked here is kept or drawn.
+// again on the raised input, on the inputs of the results the readout stands
+// beside (results.js lineOn); nothing asked here is kept or drawn.
 
 import i18n, { SENSITIVITY_TEXT } from '../i18n.js';
-import { irrCurve } from './api.js';
 import { bumpInput, AVERAGE_OF } from './dataset.js';
-import { engineSettings } from './inputs.js';
+import * as R from './results.js';
 import { esc, formatSigned } from './utils.js';
 
 // How each per-year parameter is raised: by points or by a share of itself.
@@ -35,23 +35,27 @@ export const SETTING_STEPS = {
 const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
 
 /**
- * The move of the return in a year, in percentage points, for one per-year
- * parameter raised in that year. Null where either return is missing.
+ * The move of type's return in a year, in percentage points, for one per-year
+ * parameter raised in that year, on the inputs of the results given (results.js
+ * current(), the results as they stand, by default). Null where either return
+ * is missing.
  */
-export function editorSensitivity(param, year, now, type, base = irrCurve(now, type)) {
+export function editorSensitivity(param, year, type, results = R.current()) {
   const step = EDITOR_STEPS[param];
   if (!step) return null;
+  const base = results.lines[type];
   const i = base.inputs.years.indexOf(year);
   if (i < 0) return null;
-  const raised = irrCurve(now, type, inputs => bumpInput(inputs, param, year, step)).values;
+  const raised = R.lineOn(results, type, null, inputs => bumpInput(inputs, param, year, step)).values;
   return difference(base.values[i], raised[i]);
 }
 
 /** The same for one of the settings: 'ltv', 'opCost' or 'period'. */
-export function settingSensitivity(setting, year, now, type, base = irrCurve(now, type)) {
+export function settingSensitivity(setting, year, type, results = R.current()) {
+  const base = results.lines[type];
   const i = base.inputs.years.indexOf(year);
   if (i < 0) return null;
-  const raised = irrCurve({ ...now, ...SETTING_STEPS[setting](now) }, type).values;
+  const raised = R.lineOn(results, type, SETTING_STEPS[setting](results.settings[type])).values;
   return difference(base.values[i], raised[i]);
 }
 
@@ -60,10 +64,10 @@ function difference(from, to) {
 }
 
 // ---------------------------------------------------------------------------
-// The readouts the page shows, for the results as they stand (results.js
+// The readouts the page shows, for the results handed over (results.js
 // current()): each in the latest year, the line in force taken from the
-// results rather than worked out again. Worked out once per state of the
-// inputs, tab and parameter.
+// results rather than worked out again, the raised one on the same inputs.
+// Worked out once per state of the inputs, tab and parameter.
 
 let groupMemo = null;
 let editorMemo = null;
@@ -81,17 +85,16 @@ export function readouts(results, type, param) {
     const ltv = {};
     const period = {};
     AVERAGE_OF.forEach(t => {
-      const now = engineSettings(t);
-      ltv[t] = settingSensitivity('ltv', year, now, t, results.lines[t]);
-      period[t] = settingSensitivity('period', year, now, t, results.lines[t]);
+      ltv[t] = settingSensitivity('ltv', year, t, results);
+      period[t] = settingSensitivity('period', year, t, results);
     });
-    const opCost = settingSensitivity('opCost', year, engineSettings(type), type, results.lines[type]);
+    const opCost = settingSensitivity('opCost', year, type, results);
     groupMemo = { key: groupKey, ltv, period, opCost };
   }
   const editorKey = `${groupKey}|${param}`;
   if (!editorMemo || editorMemo.key !== editorKey) {
     editorMemo = { key: editorKey, entry: param ? { param, year,
-      value: editorSensitivity(param, year, engineSettings(type), type, results.lines[type]) } : null };
+      value: editorSensitivity(param, year, type, results) } : null };
   }
   return { year, editor: editorMemo.entry, ltv: groupMemo.ltv, period: groupMemo.period,
     opCost: groupMemo.opCost };

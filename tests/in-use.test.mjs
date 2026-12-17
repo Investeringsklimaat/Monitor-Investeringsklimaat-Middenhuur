@@ -3,43 +3,39 @@
 // the default, one rounding rule, and the foot of the chart's y axis.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { D, TYPES, settingsFor, drawn } from './helpers.mjs';
+import { D, drawn } from './helpers.mjs';
 
-const api = await import('../js/modules/api.js');
+const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
+
 const inputs = await import('../js/modules/inputs.js');
+const R = await import('../js/modules/results.js');
 const reg = await import('../js/modules/data-registry.js');
 const groups = await import('../js/modules/input-groups.js');
 const chart = await import('../js/modules/chart.js');
 const { round2, shownDiff, shownDiffers } = await import('../js/modules/shown.js');
 const { formatNumber } = await import('../js/modules/utils.js');
 
-const now = (over = {}) => ({
-  edits: api.heldEdits(),
-  shared: { ...inputs.SHARED_DEFAULTS, ...over },
-  types: Object.fromEntries(TYPES.map(t => [t, inputs.typeDefaults(t)])),
-  changed: true,
-});
-
 // An edit as the editor makes it: one year of one parameter.
-async function edit(param, year, value) {
-  const s = settingsFor('institutional');
-  await api.applyParameterChanges(param, [year], [value], s.ltv, s.opCost, s.period,
-    s.rentSpread, s.longtermInflation, s.mortgageSpread, true, 'institutional');
+function edit(param, year, value) {
+  inputs.setYears(param, [year], [value], { source: 'editor', phase: 'done' });
 }
 
-test('N1: the Investor group gives the transfer tax in use, following an edit', async () => {
-  api.clearEdits();
+// The Data tab handed the results as they stand, as main.js hands them.
+const live = () => reg.setLiveResults(() => R.current());
+
+test('N1: the Investor group gives the transfer tax in use, following an edit', () => {
+  inputs.resetAll();
   assert.deepEqual(groups.transferTaxInUse(2026), { value: 8, edited: false });
-  await edit('transfer_tax', 2026, 12);
+  edit('transfer_tax', 2026, 12);
   assert.deepEqual(groups.transferTaxInUse(2026), { value: 12, edited: true });
-  api.clearEdits();
+  inputs.resetAll();
 });
 
-test('N2: Values per year and the first sheet give the value in use, marked', async () => {
-  api.clearEdits();
-  await edit('mortgage_rate', 2026, 4);
-  await edit('cpb_inflation', 2026, 0.03);
-  reg.setLiveResults({ inputs: () => now() });
+test('N2: Values per year gives the value in use, marked', () => {
+  inputs.resetAll();
+  edit('mortgage_rate', 2026, 4);
+  edit('cpb_inflation', 2026, 0.03);
+  live();
   const p = reg.registryPayload();
   const s = id => p.series.find(x => x.id === id);
   assert.equal(s('mortgage_rate').values['2026'], 4);
@@ -52,20 +48,19 @@ test('N2: Values per year and the first sheet give the value in use, marked', as
   assert.ok(Math.abs(s('rf').values['2026'] - (rf + 4 - published)) < 1e-9);
   assert.equal(s('rf').edited['2026'], true);
   // nothing changed: nothing marked
-  api.clearEdits();
-  reg.setLiveResults({ inputs: () => ({ ...now(), changed: false }) });
+  inputs.resetAll();
   assert.ok(reg.registryPayload().series.every(x => !Object.keys(x.edited).length));
   reg.setLiveResults(null);
 });
 
 test('N3: a changed model setting is listed as an input, the effects on the settings in force', () => {
-  api.clearEdits();
-  reg.setLiveResults({ inputs: () => ({ ...now(), changed: false }) });
+  inputs.resetAll();
+  live();
   const before = reg.investorTypesPayload(2026);
   const ltvBefore = before.rows.find(r => r.id === 'ltv').cells.private.effect;
   assert.equal(before.rows.some(r => r.edited), false, 'nothing at the defaults');
-  reg.setLiveResults({ inputs: () => now({ useCpbExit: false, rfFollowsMortgage: false,
-    rfSeries: 'bond', opCost: 0.22 }) });
+  inputs.change({ 'shared:useCpbExit': false, 'shared:rfFollowsMortgage': false,
+    'shared:rfSeries': 'bond', 'shared:opCost': 0.22 });
   const p = reg.investorTypesPayload(2026);
   const row = id => p.rows.find(r => r.id === id);
   ['use_cpb_exit', 'rent_growth_used', 'value_growth_used', 'rf_follows', 'rf_series', 'op_cost', 'rf']
@@ -79,13 +74,34 @@ test('N3: a changed model setting is listed as an input, the effects on the sett
   assert.ok(Number.isFinite(effect));
   assert.notEqual(effect, ltvBefore);
   reg.setLiveResults(null);
+  inputs.resetAll();
+});
+
+test('N3b: the input rows are those of the results they stand beside', () => {
+  inputs.resetAll();
+  edit('mortgage_rate', 2026, 4);
+  const shown = R.current();
+  reg.setLiveResults(() => shown);
+  // the inputs move on; the results handed over have not been worked out again
+  inputs.set('rfFollowsMortgage', false);
+  inputs.set('beta', 0.8);
+  const row = id => reg.investorTypesPayload(2026).rows.find(r => r.id === id);
+  assert.equal(row('beta').cells.institutional.value, 0.63, 'beta of the results shown');
+  near(row('rf').cells.institutional.value, shown.riskFree[2026], 'the rate the shown norm took');
+  assert.equal(row('rf').edited, true);
+  assert.equal(row('irr').cells.institutional.value, R.lineByYear('institutional', shown)[2026]);
+  reg.setLiveResults(null);
+  inputs.resetAll();
 });
 
 test('N4: the change against the default is the one of the figures as shown', () => {
   // operating costs 22%: the average 2026 goes from 2.78 to 2.84
-  const avg = settings => api.irrCurve(settings, 'average').values.at(-1);
-  const was = avg(settingsFor('institutional'));
-  const nowIrr = avg({ ...settingsFor('institutional'), opCost: 0.22 });
+  inputs.resetAll();
+  const avg = () => R.current().lines.average.values.at(-1);
+  const was = avg();
+  inputs.set('opCost', 0.22);
+  const nowIrr = avg();
+  inputs.resetAll();
   const capm = D.marketData()[2026].required_return;
   assert.equal(round2(was), 2.78);
   assert.equal(round2(nowIrr), 2.84);
@@ -115,7 +131,8 @@ test('V1: the y axis goes below 0 to the next even figure where a line or a dot 
   assert.equal(chart.axisFloor([1, -0.3]), -2);
   assert.equal(chart.axisFloor([-2.5, NaN, null]), -4);
   // the private type at its defaults: its dots in 2026 run below 0
-  const { inputs: frame, values } = api.irrCurve(settingsFor('private'), 'private');
+  inputs.resetAll();
+  const { inputs: frame, values } = R.current().lines.private;
   const capm = frame.years.map(y => D.marketData()[y].required_return);
   drawn.length = 0;
   chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, frame.years, { irr: values, norm: capm });

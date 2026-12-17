@@ -8,8 +8,8 @@
 // differs from the first type, what that one input does to that type's return.
 
 import * as D from './dataset.js';
-import { SHARED_DEFAULTS } from './inputs.js';
-import { typeLine } from './results.js';
+import { defaultInputs } from './inputs.js';
+import { typeLine, lineByYear, normOf } from './results.js';
 
 // A status says what kind of published figure a value is. A value with no
 // public source carries no status and no source line.
@@ -74,8 +74,8 @@ const RF_ROWS = { rf: 'published', bond_10y: 'bond' };
 
 // Which risk-free series is in force, as the reader has chosen it.
 function rfSeries() {
-  const now = live && live.inputs ? live.inputs() : null;
-  const chosen = now && now.shared ? now.shared.rfSeries : null;
+  const now = liveInputs();
+  const chosen = now ? now.shared.rfSeries : null;
   return D.RF_SERIES.includes(chosen) ? chosen : D.DEFAULT_RF_SERIES;
 }
 
@@ -86,13 +86,14 @@ const EDITED_ROWS = { property_price: 1, monthly_rent: 1, mortgage_rate: 1, cpb_
 
 // {year: value in use} for a row the reader has changed, in the row's unit, or
 // null where nothing of it is changed: an edit in the Market group; the
-// risk-free rate in force moved with an edited mortgage rate while it follows
-// it; beta and the liquidity premium of the Model group, which the norm takes
-// in every year.
+// risk-free rate the norm took, where it moved away from the series chosen
+// (with an edited mortgage rate, while it follows it); beta and the liquidity
+// premium of the Model group, which the norm takes in every year. All of them
+// as the results in force were worked out with them.
 function liveSeriesValues(spec, values, years, chosen) {
-  const now = live && live.inputs ? live.inputs() : null;
-  if (!now) return null;
-  const { edits = {}, shared = {} } = now;
+  const results = liveResults();
+  if (!results) return null;
+  const { edits, shared } = results.inputs;
   const out = {};
   const put = (year, value) => {
     if (!isNum(value)) return;
@@ -103,12 +104,10 @@ function liveSeriesValues(spec, values, years, chosen) {
   if (EDITED_ROWS[spec.id]) {
     const held = (edits[spec.id] || {}).modified || {};
     for (const [year, value] of Object.entries(held)) put(Number(year), Number(value) * EDITED_ROWS[spec.id]);
-  } else if (RF_ROWS[spec.id] && RF_ROWS[spec.id] === chosen && shared.rfFollowsMortgage) {
-    // On the rate the norm takes, as requiredReturns() moves it
+  } else if (RF_ROWS[spec.id] && RF_ROWS[spec.id] === chosen) {
     const rates = D.riskFreeRates(chosen);
-    const shift = D.mortgageRateShift(edits);
-    for (const [year, points] of Object.entries(shift)) {
-      if (isNum(values[year]) && isNum(rates[year])) put(Number(year), Number(rates[year]) + Number(points));
+    for (const [year, rf] of Object.entries(results.riskFree)) {
+      if (isNum(values[year]) && isNum(rates[year]) && rf !== rates[year]) put(Number(year), rf);
     }
   } else if (spec.id === 'beta' || spec.id === 'liq') {
     const value = shared[spec.id === 'beta' ? 'beta' : 'liqPremium'];
@@ -178,7 +177,7 @@ const MARKET_SERIES = ['property_price', 'monthly_rent', 'mortgage_rate', 'cpb_i
 
 // The purchase price as a share of the average price: the engine's own rule
 // (engine.js references), no setting the reader can change. The settings with
-// a default are the model inputs' (inputs.js SHARED_DEFAULTS).
+// a default are the model inputs' (inputs.js defaultInputs).
 const PRICE_SHARE = 0.8;
 
 const publishers = () => D.data().publicSources || {};
@@ -203,28 +202,20 @@ function taxPublisher(key) {
   return typeof named === 'string' ? named : (publishers().taxes || {})[key] || null;
 }
 
-// A type's own inputs: its loan share, rate spread and holding period as the
-// reader has them (the defaults without a page), and its tax regime.
-function typeInputs(type, now = null) {
-  const s = D.investorDcfSettings(type);
-  const own = (now && now.types && now.types[type]) || {};
-  const pick = key => (isNum(own[key]) ? Number(own[key]) : s[key]);
-  return { ltv: pick('ltv'), mortgage_spread: pick('mortgage_spread'), period: pick('period'),
-    op_cost: s.op_cost ?? SHARED_DEFAULTS.opCost, regime: D.taxRegime(type) };
+// A type's own inputs, from inputs as results.js keeps them ({ edits, shared,
+// types }, the ones in use or inputs.js defaultInputs()): its loan share, rate
+// spread and holding period, the operating costs, and its tax regime.
+function typeInputs(type, inputs) {
+  const own = inputs.types[type];
+  return { ltv: own.ltv, mortgage_spread: own.mortgage_spread, period: own.period,
+    op_cost: inputs.shared.opCost, regime: D.taxRegime(type) };
 }
 
-// The settings every type shares, as the reader has them (the defaults without
-// a page), and the per-year edits in force.
-function sharedInputs(now = null) {
-  const shared = (now && now.shared) || {};
-  const pick = (key, fallback) => (shared[key] === undefined || shared[key] === null ? fallback : shared[key]);
-  return {
-    opCost: Number(pick('opCost', SHARED_DEFAULTS.opCost)),
-    rentSpread: Number(pick('rentSpread', SHARED_DEFAULTS.rentSpread)),
-    longtermInflation: Number(pick('longtermInflation', SHARED_DEFAULTS.longtermInflation)),
-    useCpbExit: Boolean(pick('useCpbExit', SHARED_DEFAULTS.useCpbExit)),
-    edits: (now && now.edits) || {},
-  };
+// The settings every type shares, and the per-year edits, from the same.
+function sharedInputs(inputs) {
+  const { shared } = inputs;
+  return { opCost: shared.opCost, rentSpread: shared.rentSpread,
+    longtermInflation: shared.longtermInflation, useCpbExit: shared.useCpbExit, edits: inputs.edits };
 }
 
 /**
@@ -233,7 +224,7 @@ function sharedInputs(now = null) {
  * the cells are the ones of the page as it stands. Worked out on the results'
  * own path (results.js typeLine), with the tax regime of the inputs given.
  */
-function irrByYear(inputs, settings = sharedInputs()) {
+function irrByYear(inputs, settings) {
   const { inputs: frame, values } = typeLine(null, {
     ltv: inputs.ltv, opCost: settings.opCost, period: inputs.period,
     rentSpread: settings.rentSpread, longtermInflation: settings.longtermInflation,
@@ -271,18 +262,19 @@ const same = (a, b) => {
 
 let cache = null;
 
-// What the chart stands at, handed over by the page: returns(type) gives
-// {year: return} on the settings and the edits in force, norm() gives
-// {year: norm} as drawn, inputs() the reader's edits and settings
-// ({ edits, shared, types, changed }). The result rows below are read from it,
-// so they follow the chart, and the inputs beside them are the ones those
-// results were worked out with; without it all is the published data at each
-// type's defaults.
+// What the chart stands at, handed over by the page: source() gives the
+// results in force (results.js current()), with the inputs they were worked
+// out with. The result rows below are read from them, so they follow the
+// chart, and the input rows beside them are those inputs; without a source
+// all is the published data at each type's defaults.
 let live = null;
 
 export function setLiveResults(source) {
   live = source || null;
 }
+
+const liveResults = () => (live ? live() : null);
+const liveInputs = () => { const results = liveResults(); return results ? results.inputs : null; };
 
 /** The comparison for one purchase year. */
 export function investorTypesPayload(year) {
@@ -290,8 +282,9 @@ export function investorTypesPayload(year) {
   const years = reg.years;
   const shown = years.includes(year) ? year : years[years.length - 1];
   const key = String(shown);
+  const defaults = defaultInputs();
   const inputs = {};
-  for (const type of TYPES) inputs[type] = typeInputs(type);
+  for (const type of TYPES) inputs[type] = typeInputs(type, defaults);
   const base = inputs[BASE_TYPE];
   const rows = [];
 
@@ -347,10 +340,10 @@ export function investorTypesPayload(year) {
     per(() => cell(pct(PRICE_SHARE))));
   add('dcf', 'rent_spread',
     { en: 'Rent growth above inflation', nl: 'Huurgroei boven inflatie' }, '%', 1,
-    per(() => cell(pct(SHARED_DEFAULTS.rentSpread))));
+    per(() => cell(pct(defaults.shared.rentSpread))));
   add('dcf', 'longterm_inflation',
     { en: 'Inflation after the last CPB year', nl: 'Inflatie na het laatste CPB-jaar' }, '%', 1,
-    per(() => cell(pct(SHARED_DEFAULTS.longtermInflation))));
+    per(() => cell(pct(defaults.shared.longtermInflation))));
 
   // 3. Taxes in force in the year
   const transfer = byId.transfer_tax ? (byId.transfer_tax.values[key] ?? null)
@@ -390,8 +383,9 @@ export function investorTypesPayload(year) {
   // The model settings away from their default, each listed as an input:
   // the switches as on or off, and with CPB-based growth off the growth
   // figures the calculation then takes for the year.
-  const now = live && live.inputs ? live.inputs() : null;
-  const settings = sharedInputs(now);
+  const results = liveResults();
+  const now = results ? results.inputs : null;
+  const settings = sharedInputs(now || defaults);
   addSwitchRows(add, now, shown, settings);
   // each beside the input it concerns
   const after = { rf_follows: 'rf', rf_series: 'rf', use_cpb_exit: 'longterm_inflation',
@@ -406,7 +400,7 @@ export function investorTypesPayload(year) {
 
   // The inputs as the reader has them: the ones the results below are worked
   // out with. A value away from its default is marked edited.
-  applyLive(rows, shown);
+  applyLive(rows, shown, results);
   if (now && rfSeries() !== D.DEFAULT_RF_SERIES) {
     const rf = rows.find(r => r.id === 'rf');
     if (rf) { TYPES.forEach(type => { rf.cells[type].edited = true; }); rf.edited = true; }
@@ -431,7 +425,7 @@ export function investorTypesPayload(year) {
   // to the type's return, on the settings, edits and type inputs in force.
   // Four full passes per differing setting, kept while nothing changes.
   const used = {};
-  for (const type of TYPES) used[type] = typeInputs(type, now);
+  for (const type of TYPES) used[type] = typeInputs(type, now || defaults);
   const usedBase = used[BASE_TYPE];
   const stateKey = JSON.stringify([settings, TYPES.map(type => used[type])]);
   if (!cache || cache.key !== stateKey) cache = { key: stateKey, base: {}, reset: {} };
@@ -460,10 +454,10 @@ export function investorTypesPayload(year) {
   // 4. Result: what the chart draws for the year, as it has it: rounded here as
   // well as where it is shown, a figure can end a hundredth off the chart's.
   const standing = Object.fromEntries(TYPES.map(type =>
-    [type, (live && live.returns ? live.returns(type) : null) || cache.base[type]]));
+    [type, results ? lineByYear(type, results) : cache.base[type]]));
   add('result', 'irr', { en: 'IRR', nl: 'IRR' }, '%', 2, per(t => cell(standing[t][shown])));
   const published = D.marketData(rfSeries())[shown];
-  const drawn = live && live.norm ? (live.norm() || {})[shown] : undefined;
+  const drawn = results ? normOf(results)[shown] : undefined;
   const norm = Number.isFinite(drawn) ? drawn : (published ? published.required_return : null);
   add('result', 'norm', { en: 'CAPM norm', nl: 'CAPM-norm' }, '%', 2, per(() => cell(norm)));
   for (const row of rows.slice(-2)) {
@@ -471,18 +465,19 @@ export function investorTypesPayload(year) {
     row.differs = !values.every(v => same(v, values[0]));
     row.edited = false;
   }
-  const changed = Boolean(live && live.inputs && (live.inputs() || {}).changed);
+  const changed = Boolean(now && now.changed);
 
   return { year: shown, years,
     types: TYPES.map(type => ({ id: type, label: D.TYPE_LABELS[type] })),
     base: BASE_TYPE, groups: GROUPS, rows, changed };
 }
 
-// The value each input row has with the reader's edits and settings, in the
-// row's own unit, or undefined where the row is not one the reader can change.
-function liveValue(id, type, now, year, published) {
-  const { edits = {}, shared = {}, types = {} } = now;
-  const own = types[type] || {};
+// The value each input row has in the results given (results.js current()):
+// the reader's edits and settings they were worked out with, in the row's own
+// unit, or undefined where the row is not one the reader can change.
+function liveValue(id, type, results, year, published) {
+  const { edits, shared, types } = results.inputs;
+  const own = types[type];
   const held = param => ((edits[param] || {}).modified || {})[String(year)];
   const pct = v => (v === null || v === undefined ? undefined : round10(Number(v) * 100));
   switch (id) {
@@ -492,14 +487,11 @@ function liveValue(id, type, now, year, published) {
     case 'cpb_inflation': return pct(held('cpb_inflation'));
     case 'purchase_tax': return held('transfer_tax');
     case 'rf': {
-      if (!isNum(published)) return undefined;
-      // The series chosen, moved by the reader's change to the mortgage rate
-      // while the risk-free rate follows it
-      const series = D.RF_SERIES.includes(shared.rfSeries) ? shared.rfSeries : D.DEFAULT_RF_SERIES;
-      const base = series === D.DEFAULT_RF_SERIES ? Number(published)
-        : (D.riskFreeRates(series)[year] ?? Number(published));
-      const shift = shared.rfFollowsMortgage ? (D.mortgageRateShift(edits)[year] || 0) : 0;
-      const value = round10(base + shift);
+      // The rate the norm took: the series chosen, moved by the reader's
+      // change to the mortgage rate while the risk-free rate follows it
+      const rf = results.riskFree[year];
+      if (!isNum(published) || !isNum(rf)) return undefined;
+      const value = round10(rf);
       return same(value, published) ? undefined : value;
     }
     case 'beta': return shared.beta;
@@ -519,14 +511,13 @@ function liveValue(id, type, now, year, published) {
   }
 }
 
-function applyLive(rows, year) {
-  const now = live && live.inputs ? live.inputs() : null;
+function applyLive(rows, year, results) {
   for (const row of rows) {
     row.edited = TYPES.some(type => row.cells[type].edited);
-    if (!now) continue;
+    if (!results) continue;
     for (const type of TYPES) {
       const c = row.cells[type];
-      const value = liveValue(row.id, type, now, year, c.value);
+      const value = liveValue(row.id, type, results, year, c.value);
       if (value === undefined || value === null || !isNum(value)) continue;
       if (same(value, c.value)) continue;
       c.value = Number(value);

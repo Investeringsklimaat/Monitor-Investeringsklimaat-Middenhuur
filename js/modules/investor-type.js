@@ -5,7 +5,6 @@
 // "Compare investor types", which opens the Data tab on the year the page
 // shows.
 
-import { setTypeSettings } from './api.js';
 import * as D from './dataset.js';
 import * as inputs from './inputs.js';
 import * as page from './page-state.js';
@@ -13,23 +12,11 @@ import { openGroup } from './input-groups.js';
 import i18n, { INPUTS_TEXT } from '../i18n.js';
 import { formatNumber } from './utils.js';
 
-// The average is worked out from each type's settings as they stand.
-export function initInvestorType() {
-  setTypeSettings(typeSettings);
-}
-
-// Investor-type buttons select a TAX REGIME (data/taxes.json) together with that
-// type's own LTV, mortgage spread and period — the only DCF settings that
+// Investor-type buttons select a tax regime (data/taxes.json) together with
+// that type's own LTV, mortgage spread and period, the only DCF settings that
 // differ by type. Those are held per type in the one state (modules/inputs.js),
 // so a type that is left keeps them and has them again when the reader comes
 // back to it; everything else is shared.
-
-// A type's own three settings as they stand now (decimals, as the data gives
-// the defaults). The average has the defaults; its line is the mean of the
-// three types, each on its own.
-export function typeSettings(type) {
-  return inputs.typeValues(type);
-}
 
 // The type in force, a page choice (page-state.js 'type'). The page opens on
 // the average (OPENING_TYPE, which is not DEFAULT_INVESTOR_TYPE: that one is
@@ -90,7 +77,7 @@ export function initializeInvestorPresets({ focus } = {}) {
 // moves on a switch. On a type's tab: its loan share, mortgage spread and
 // holding period as they stand, a link to where they are set (the Investor
 // group under the chart). On the average's tab: what the average is.
-export function updateTypeSummary() {
+function updateTypeSummary() {
   const summary = document.getElementById('type-summary');
   const note = document.getElementById('average-note');
   const type = activeType();

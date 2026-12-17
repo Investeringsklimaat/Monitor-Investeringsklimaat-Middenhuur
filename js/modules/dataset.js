@@ -594,6 +594,20 @@ export function loanRateByYear(rows, mortgageSpread) {
 }
 
 /**
+ * {year: the risk-free rate the norm takes, in %}: the series chosen
+ * (riskFreeRates above), each year moved by rfShift ({year: points}, see
+ * requiredReturns below) where given. The one rule for it: the norm is worked
+ * out on it, and the Data tab shows it as the rate in use.
+ */
+export function riskFreeInUse(rfSeries = DEFAULT_RF_SERIES, rfShift = null) {
+  const rates = riskFreeRates(rfSeries);
+  const shift = rfShift || {};
+  const out = {};
+  for (const year of Object.keys(rates)) out[year] = rates[year] + Number(shift[year] || 0);
+  return out;
+}
+
+/**
  * The CAPM norm per year: the risk-free rate, beta on the equity risk premium
  * and the liquidity premium.
  *
@@ -612,12 +626,11 @@ export function loanRateByYear(rows, mortgageSpread) {
 export function requiredReturns(beta, liqPremium, leverage = null, rfShift = null,
   rfSeries = DEFAULT_RF_SERIES) {
   const market = data().market || [];
-  const shift = rfShift || {};
-  const rates = riskFreeRates(rfSeries);
+  const inUse = riskFreeInUse(rfSeries, rfShift);
   const out = [];
   for (const row of market) {
     const year = Math.trunc(Number(row.Year));
-    const rf = rates[year] + Number(shift[year] || 0);
+    const rf = inUse[year];
     let value = rf + Number(beta) * Number(row.ERP) + Number(liqPremium);
     if (leverage) {
       const [ltv, rates] = leverage;

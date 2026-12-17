@@ -1,12 +1,15 @@
 // Sensitivity in percentage points, and the units the readouts show.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { settingsFor, near } from './helpers.mjs';
+import { near } from './helpers.mjs';
 
+const inputs = await import('../js/modules/inputs.js');
 const sensitivity = await import('../js/modules/sensitivity.js');
 const { editorSensitivity, settingSensitivity, sensitivityText, EDITOR_STEPS } = sensitivity;
 
-const mortgage = type => editorSensitivity('mortgage_rate', 2026, settingsFor(type), type);
+// The readouts on the page as it opens
+inputs.resetAll();
+const mortgage = type => editorSensitivity('mortgage_rate', 2026, type);
 
 test('2026 mortgage rate +1.00 percentage point, per type', () => {
   near(assert, mortgage('institutional'), -0.49, 0.005, 'institutional');
@@ -19,16 +22,15 @@ test('2026 mortgage rate +1.00 percentage point, per type', () => {
 });
 
 test('the other inputs give a number with the expected sign', () => {
-  const s = settingsFor('institutional');
   for (const param of ['cpb_inflation', 'transfer_tax', 'monthly_rent', 'property_price']) {
-    assert.ok(Number.isFinite(editorSensitivity(param, 2026, s, 'institutional')), param);
+    assert.ok(Number.isFinite(editorSensitivity(param, 2026, 'institutional')), param);
   }
-  assert.ok(editorSensitivity('monthly_rent', 2026, s, 'institutional') > 0, 'rent up, return up');
-  assert.ok(editorSensitivity('transfer_tax', 2026, s, 'institutional') < 0, 'tax up, return down');
+  assert.ok(editorSensitivity('monthly_rent', 2026, 'institutional') > 0, 'rent up, return up');
+  assert.ok(editorSensitivity('transfer_tax', 2026, 'institutional') < 0, 'tax up, return down');
   for (const setting of ['ltv', 'opCost', 'period']) {
-    assert.ok(Number.isFinite(settingSensitivity(setting, 2026, settingsFor('private'), 'private')), setting);
+    assert.ok(Number.isFinite(settingSensitivity(setting, 2026, 'private')), setting);
   }
-  assert.ok(settingSensitivity('opCost', 2026, settingsFor('private'), 'private') < 0, 'costs up, return down');
+  assert.ok(settingSensitivity('opCost', 2026, 'private') < 0, 'costs up, return down');
 });
 
 test('readouts name the year, the unit and the step, in NL and EN', () => {

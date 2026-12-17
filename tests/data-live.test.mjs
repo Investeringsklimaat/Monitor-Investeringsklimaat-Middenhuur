@@ -6,26 +6,24 @@ import { TYPES } from './helpers.mjs';
 
 const reg = await import('../js/modules/data-registry.js');
 const inputs = await import('../js/modules/inputs.js');
+const R = await import('../js/modules/results.js');
 
-const defaults = () => ({
-  edits: {}, shared: { ...inputs.SHARED_DEFAULTS },
-  types: Object.fromEntries(TYPES.map(t => [t, inputs.typeDefaults(t)])), changed: false,
-});
+const live = () => reg.setLiveResults(() => R.current());
 
 test('no edits: no value marked', () => {
-  reg.setLiveResults({ inputs: defaults });
+  inputs.resetAll();
+  live();
   const p = reg.investorTypesPayload(2026);
   assert.equal(p.rows.some(r => r.edited), false);
   reg.setLiveResults(null);
 });
 
 test('an edited price and loan share are listed as used, and marked', () => {
-  const now = defaults();
-  now.edits = { property_price: { modified: { 2026: 450000 } } };
-  now.types.private = { ...now.types.private, ltv: 0.5 };
-  now.shared.beta = 0.7;
-  now.changed = true;
-  reg.setLiveResults({ inputs: () => now });
+  inputs.resetAll();
+  inputs.setYears('property_price', [2026], [450000]);
+  inputs.setType('private', 'ltv', 0.5);
+  inputs.set('beta', 0.7);
+  live();
   const p = reg.investorTypesPayload(2026);
   const row = id => p.rows.find(r => r.id === id);
   TYPES.forEach(t => {
@@ -43,7 +41,8 @@ test('an edited price and loan share are listed as used, and marked', () => {
   assert.ok(Number.isFinite(effect), 'an effect under the edited value');
   reg.setLiveResults(null);
   const before = reg.investorTypesPayload(2026).rows.find(r => r.id === 'ltv').cells.private.effect;
-  reg.setLiveResults({ inputs: () => now });
+  live();
   assert.notEqual(effect, before, 'not the effect at 75%');
   reg.setLiveResults(null);
+  inputs.resetAll();
 });

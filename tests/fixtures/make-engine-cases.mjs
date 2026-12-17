@@ -14,13 +14,13 @@
 // Without an output file the JSON goes to the standard output.
 //
 // Every case is set up the way the page sets it up: a per-year edit through
-// api.js applyParameterChanges, one year at a time as the editor sends it; a
-// setting through inputs.js set or setType, which round it to the step the page
-// shows. The results are asked of the functions the page asks: irrCurve for
-// each tab's line on inputs.engineSettings of that tab, calculateRequiredReturn
-// for the norm as main.js draws it after a recalculation, shownDiff for the
-// difference card, editorSensitivity and settingSensitivity for the readouts of
-// the latest year. The Data tab is drawn by data-page.js itself into a
+// inputs.js setYears, the whole series as the editor sends it with the one
+// year changed; a setting through inputs.js set or setType, which round it to
+// the step the page shows. The results are the page's own: results.js
+// current() for each tab's line and the norm as main.js draws them, shownDiff
+// for the difference card, editorSensitivity and settingSensitivity on those
+// results for the readouts of the latest year. The Data tab is handed the same
+// results as main.js hands it and is drawn by data-page.js itself into a
 // stand-in element. Nothing is recalculated here by a formula of its own.
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -156,51 +156,20 @@ export async function computeCases(root) {
   const D = await mod('js/modules/dataset.js');
   D.setLoader(path => readFile(new URL(path, base), 'utf8').then(JSON.parse), 'data/');
   await D.load();
-  const api = await mod('js/modules/api.js');
   const inputs = await mod('js/modules/inputs.js');
+  const R = await mod('js/modules/results.js');
   const engine = await mod('js/modules/engine.js');
   const { shownDiff } = await mod('js/modules/shown.js');
   const S = await mod('js/modules/sensitivity.js');
-  const { initInvestorType, typeSettings } = await mod('js/modules/investor-type.js');
   const registry = await mod('js/modules/data-registry.js');
   const dataPage = await mod('js/modules/data-page.js');
   const i18n = (await mod('js/i18n.js')).default;
 
-  // The average reads each type's own settings from inputs.js, as on the page.
-  initInvestorType({});
-
-  // What main.js hands the Data tab: each type's line on the settings and the
-  // edits in force, the inputs they are worked out with, and the norm as
-  // drawn (the norm of the last recalculation, by the position of the year).
-  let drawnNorm = null;
-  registry.setLiveResults({
-    returns: type => {
-      const own = typeSettings(type);
-      const { inputs: frame, values } = api.irrCurve({ ...inputs.engineSettings(ACTIVE),
-        ltv: own.ltv, period: own.period, mortgageSpread: own.mortgage_spread }, type);
-      const out = {};
-      frame.years.forEach((year, i) => { if (Number.isFinite(values[i])) out[year] = values[i]; });
-      return out;
-    },
-    inputs: () => ({
-      edits: api.heldEdits(),
-      shared: inputs.sharedValues(),
-      types: Object.fromEntries(D.AVERAGE_OF.map(type => [type, inputs.typeValues(type)])),
-      changed: api.editedParams().length > 0 || inputs.anyChanged(),
-    }),
-    norm: () => {
-      const out = {};
-      drawnNorm.years.forEach((year, i) => {
-        const value = drawnNorm.values[i];
-        if (Number.isFinite(value) && value !== 0) out[year] = value;
-      });
-      return out;
-    },
-  });
+  // What main.js hands the Data tab: the results as they stand.
+  registry.setLiveResults(() => R.current());
 
   // A case set up as the reader sets it up, from a fresh page.
   async function setUp(name, c) {
-    api.clearEdits();
     inputs.resetAll();
     for (const [type, key, value] of c.types || []) {
       if (!inputs.setType(type, key, value)) throw new Error(`${name}: ${type} ${key} not changed`);
@@ -209,11 +178,11 @@ export async function computeCases(root) {
       if (!inputs.set(key, value)) throw new Error(`${name}: ${key} not changed`);
     }
     for (const [param, year, value] of c.edits || []) {
-      const s = inputs.engineSettings(ACTIVE);
-      const out = await api.applyParameterChanges(param, [year], [value], s.ltv, s.opCost,
-        s.period, s.rentSpread, s.longtermInflation, s.mortgageSpread, s.useCpbExit, ACTIVE);
-      if (out.error) throw new Error(`${name}: ${out.error}`);
-      if ((api.heldEdits()[param] || {}).modified?.[String(year)] !== value) {
+      // The whole series, as the editor sends it, with the one year changed
+      const series = inputs.yearSeries(param, YEARS);
+      const values = series.values.map((v, i) => (YEARS[i] === year ? value : v));
+      inputs.setYears(param, YEARS, values, { source: 'editor', phase: 'done' });
+      if ((inputs.heldEdits()[param] || {}).modified?.[String(year)] !== value) {
         throw new Error(`${name}: ${param} ${year} not held as an edit`);
       }
     }
@@ -224,37 +193,32 @@ export async function computeCases(root) {
   for (const [name, c] of Object.entries(CASES)) {
     await setUp(name, c);
 
-    // Each tab's line, on its own settings as they stand.
-    const curves = {};
+    // Each tab's line, on its own settings as they stand, and the norm.
+    const results = R.current();
     const irr = {};
     for (const type of ALL_TYPES) {
-      curves[type] = api.irrCurve(inputs.engineSettings(type), type);
-      irr[type] = byYear(curves[type].inputs.years, curves[type].values, `${name} IRR ${type}`);
+      const line = results.lines[type];
+      irr[type] = byYear(line.inputs.years, line.values, `${name} IRR ${type}`);
     }
-    const norm = await api.calculateRequiredReturn(inputs.get('beta'), inputs.get('liqPremium'),
-      inputs.get('rfFollowsMortgage'), inputs.get('rfSeries'));
-    const normByYear = byYear(norm.years, norm.required_return_values, `${name} norm`);
+    const normByYear = byYear(results.years, results.norm, `${name} norm`);
     const difference = Object.fromEntries(ALL_TYPES.map(type =>
       [type, YEARS.map((_, i) => num(shownDiff(irr[type][i], normByYear[i])))]));
 
     // The readouts are for the latest year the chart has.
-    const year = Math.max(...curves[ACTIVE].inputs.years);
+    const year = Math.max(...results.lines[ACTIVE].inputs.years);
     const editor = {};
     for (const param of Object.keys(S.EDITOR_STEPS)) {
-      editor[param] = ALL_TYPES.map(type => num(S.editorSensitivity(param, year,
-        inputs.engineSettings(type), type, curves[type])));
+      editor[param] = ALL_TYPES.map(type => num(S.editorSensitivity(param, year, type, results)));
     }
     const setting = {};
     for (const key of Object.keys(S.SETTING_STEPS)) {
-      setting[key] = ALL_TYPES.map(type => num(S.settingSensitivity(key, year,
-        inputs.engineSettings(type), type, curves[type])));
+      setting[key] = ALL_TYPES.map(type => num(S.settingSensitivity(key, year, type, results)));
     }
     cases[name] = { irr, norm: normByYear, difference, sensitivity: { year, editor, setting } };
 
     if (!DATA_CASES.includes(name)) continue;
 
-    // The Data tab and the workbook, as the page has them for this case.
-    drawnNorm = { years: curves[ACTIVE].inputs.years, values: norm.required_return_values };
+    // The Data tab, as the page has it for this case.
     const reg = registry.registryPayload();
     const ic = registry.investorTypesPayload(reg.years[reg.years.length - 1]);
     const entry = {
@@ -293,7 +257,6 @@ export async function computeCases(root) {
     i18n.setLanguage('nl');
     data[name] = entry;
   }
-  api.clearEdits();
   inputs.resetAll();
 
   const irr = Object.fromEntries(Object.entries(CASH_FLOWS).map(([name, c]) =>
@@ -311,8 +274,8 @@ const HEADER = {
   about: [
     'Every value is the raw double the page gives, unrounded; null where there is no value.',
     'settings.cases: each case from a fresh page; edits as [parameter, year, value], types as [type, setting, value], shared as the Model group and the risk-free series.',
-    'cases.<case>.irr.<type>, .norm, .difference.<type>: per year 2010 to 2026 (settings.years). irr is api.js irrCurve on inputs.engineSettings of that tab; norm is api.js calculateRequiredReturn as main.js draws it; difference is shown.js shownDiff.',
-    'cases.<case>.sensitivity: sensitivity.js editorSensitivity and settingSensitivity in the year given, per type in the order of settings.types.',
+    'cases.<case>.irr.<type>, .norm, .difference.<type>: per year 2010 to 2026 (settings.years). irr and norm are results.js current() as main.js draws them; difference is shown.js shownDiff.',
+    'cases.<case>.sensitivity: sensitivity.js editorSensitivity and settingSensitivity on those results in the year given, per type in the order of settings.types.',
     'data.<case>: registry and types are data-registry.js registryPayload and investorTypesPayload; drawn is the Data tab as data-page.js writes it, per table row the text of each cell, " (edited)" where the page marks a cell edited.',
     'irr: engine.js irr() on each cash flow, with the rate a hand calculation gives (hand); NaN is the string "NaN".',
   ],

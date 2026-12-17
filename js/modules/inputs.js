@@ -93,6 +93,15 @@ export function typeDefaults(type) {
   return { ltv: own.ltv, mortgage_spread: own.mortgage_spread, period: own.period };
 }
 
+/**
+ * Every input at its default, in the form results.js keeps the inputs a result
+ * was worked out with: { edits, shared, types, changed }.
+ */
+export function defaultInputs() {
+  return { edits: {}, shared: { ...SHARED_DEFAULTS },
+    types: Object.fromEntries(D.AVERAGE_OF.map(type => [type, typeDefaults(type)])), changed: false };
+}
+
 /** The settings a type's tab opens on: its own defaults and the shared ones. */
 export function defaultSettings(type) {
   const own = typeDefaults(type);

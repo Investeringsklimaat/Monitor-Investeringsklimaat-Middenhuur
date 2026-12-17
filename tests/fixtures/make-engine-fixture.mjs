@@ -15,13 +15,14 @@
 //
 // Without an output file the JSON goes to the standard output.
 //
-// It asks the same functions the page asks: irrCurve for a type's line and for
-// the average (api.js forms the average as the plain mean of the three type
-// lines, each at its own loan share, holding period and rate spread),
-// calculateRequiredReturn for the norm as main.js draws it, marketData for the
-// norm the first drawing and the cards' defaults use, shownDiff for the
-// difference card, and editorSensitivity and settingSensitivity for the
-// readouts. Nothing is recalculated here by a formula of its own.
+// It asks the same functions the page asks: results.js current() for each
+// type's line, for the average (the plain mean of the three type lines, each
+// at its own loan share, holding period and rate spread) and for the norm as
+// main.js draws it, marketData for the norm the cards' defaults use, shownDiff
+// for the difference card, and editorSensitivity and settingSensitivity on
+// those results for the readouts. Nothing is recalculated here by a formula of
+// its own. (Commit 530393d, which wrote the fixture, asked the same of the
+// adapter api.js of its day.)
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -66,15 +67,15 @@ export async function computeResults(root) {
   const D = await mod('js/modules/dataset.js');
   D.setLoader(path => readFile(new URL(path, base), 'utf8').then(JSON.parse), 'data/');
   await D.load();
-  const api = await mod('js/modules/api.js');
+  const inputs = await mod('js/modules/inputs.js');
+  const R = await mod('js/modules/results.js');
   const { shownDiff } = await mod('js/modules/shown.js');
   const S = await mod('js/modules/sensitivity.js');
-  api.clearEdits();
-  api.setTypeSettings(null);
+  inputs.resetAll();
 
-  // A type's settings as its tab opens on them (main.js settingsFor). The
-  // average's tab opens on the average type's own figures; api.js then gives
-  // each of the three its own loan share, period and spread.
+  // A type's settings as its tab opens on them. The average's tab opens on the
+  // average type's own figures; each of the three types then keeps its own
+  // loan share, period and spread.
   const settingsFor = type => {
     const own = D.investorDcfSettings(type);
     return { ltv: own.ltv, opCost: SHARED.opCost, period: own.period,
@@ -83,13 +84,24 @@ export async function computeResults(root) {
   };
   const settings = Object.fromEntries(ALL_TYPES.map(t => [t, settingsFor(t)]));
 
-  // The returns. The risk-free series is no input to them: irrCurve takes no
-  // series, so the line is one and the same with the bond switch off and on.
-  const curves = {};
+  // The returns, on the page as it opens: those settings, nothing edited. The
+  // risk-free series is no input to them, so the line is one and the same
+  // with the bond switch off and on.
+  const results = R.current();
+  const same = (a, b) => Object.keys({ ...a, ...b }).every(key => Object.is(a[key], b[key]));
+  for (const type of ALL_TYPES) {
+    if (!same(results.settings[type], settings[type])) {
+      throw new Error(`${type}: the page opens on other settings than these`);
+    }
+  }
+  if (!same({ beta: inputs.get('beta'), liqPremium: inputs.get('liqPremium'),
+    rfFollowsMortgage: inputs.get('rfFollowsMortgage') }, NORM)) {
+    throw new Error('the page opens on another norm than this');
+  }
   const irr = {};
   for (const type of ALL_TYPES) {
-    curves[type] = api.irrCurve(settings[type], type);
-    irr[type] = byYear(curves[type].inputs.years, curves[type].values, `IRR ${type}`);
+    const line = results.lines[type];
+    irr[type] = byYear(line.inputs.years, line.values, `IRR ${type}`);
   }
 
   // The norm, per series: as main.js draws it after a recalculation, and as
@@ -97,29 +109,30 @@ export async function computeResults(root) {
   const norm = {};
   const difference = {};
   for (const series of SERIES) {
-    const page = await api.calculateRequiredReturn(NORM.beta, NORM.liqPremium,
-      NORM.rfFollowsMortgage, series);
+    inputs.set('rfSeries', series);
+    const page = R.current();
     const market = D.marketData(series);
     norm[series] = {
-      page: byYear(page.years, page.required_return_values, `norm ${series}`),
+      page: byYear(page.years, page.norm, `norm ${series}`),
       marketData: YEARS.map(year => num(market[year]?.required_return)),
     };
     // The difference card: the IRR less the norm, of the figures as shown.
     difference[series] = Object.fromEntries(ALL_TYPES.map(type =>
       [type, YEARS.map((_, i) => num(shownDiff(irr[type][i], norm[series].page[i])))]));
   }
+  inputs.resetAll();
 
   // The sensitivities, for every year and type. Like the returns they take no
   // risk-free series, so they are the same with the bond switch off and on.
   const editor = {};
   for (const param of Object.keys(S.EDITOR_STEPS)) {
     editor[param] = Object.fromEntries(ALL_TYPES.map(type => [type, YEARS.map(year =>
-      num(S.editorSensitivity(param, year, settings[type], type, curves[type])))]));
+      num(S.editorSensitivity(param, year, type, results)))]));
   }
   const setting = {};
   for (const name of Object.keys(S.SETTING_STEPS)) {
     setting[name] = Object.fromEntries(ALL_TYPES.map(type => [type, YEARS.map(year =>
-      num(S.settingSensitivity(name, year, settings[type], type, curves[type])))]));
+      num(S.settingSensitivity(name, year, type, results)))]));
   }
 
   return {
