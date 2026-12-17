@@ -31,7 +31,6 @@ function phoneEditor(width = 375) {
   const editor = new CurveEditor(
     container,
     (values, finished) => edits.push({ values, finished }),
-    () => PUBLISHED,
     year => {
       held.push(year);
       if (year === null || year === undefined) state.release();
@@ -41,7 +40,7 @@ function phoneEditor(width = 375) {
   const band = (width - 20 - 36 - 62) / YEARS.length;
   const xs = YEARS.map((_, i) => 46 + band * (i + 0.5));
   editor.alignTo(() => ({ xs, top: 0 }));
-  editor.setData(YEARS, PUBLISHED, 'mortgage_rate');
+  editor.setData(YEARS, PUBLISHED, 'mortgage_rate', PUBLISHED);
   // A tap on a year in the editor: zrender's click at that year's x
   const tapEditor = year => editor.chart.getZr().fire('click', { offsetX: xs[at(year)] - 10, offsetY: 40 });
   // A tap on a year in the chart, as main.js and chart.js pass it on: the
@@ -137,7 +136,7 @@ test('text left in the field is not written over new data while the editor is hi
   editor.pickInput.blur();
   container.box.width = 0;
   const next = PUBLISHED.map((v, i) => (i === at(2021) ? 4.1 : v));
-  editor.setData(YEARS, next, 'mortgage_rate');
+  editor.setData(YEARS, next, 'mortgage_rate', PUBLISHED);
   assert.equal(editor.getValues()[at(2021)], 4.1, 'the new data stands');
   assert.equal(edits.length, 0, 'and no edit was sent');
 });

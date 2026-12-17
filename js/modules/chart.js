@@ -1076,14 +1076,18 @@ export function destroyChart() {
 }
 
 // A new chart. referenceData is the dashed reference (the line of the tab
-// in force at its defaults); without it the initial IRR line is used.
-export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null) {
+// in force at its defaults); without it the initial IRR line is used. cloud,
+// when given, is the lines the dot cloud is drawn around (render below).
+export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null,
+  cloud = null) {
   if (!chartContainer) return null;
 
   years = [...yearsData];
   irrValues = [...irrData];
   capmValues = [...(requiredReturnData || [])];
   originalIRRData = [...(referenceData && referenceData.length ? referenceData : irrData)];
+  if (cloud) cloudBases = cloud.map(line => [...line]);
+  cloudBasesInUse = Boolean(cloud);
   layers = null;
 
   // The container may still hold a disposed instance after a reset.
@@ -1158,6 +1162,30 @@ export function setCloudBases(values, inUse = true) {
   }
   if (!chart) return;
   chart.setOption(buildOption(), rebuild);
+  renderedView = view;
+  changed();
+}
+
+/**
+ * The results to draw, in one drawing: the line in force (irr), the norm, the
+ * dashed reference for that line, and the lines the dot cloud is drawn around
+ * (cloud: the three types' lines on the average's tab; null on a type's tab,
+ * where the cloud belongs to the line in force). The same figures give the
+ * same drawing however often they are handed over: they are merged, and only
+ * a new view or another number of cloud lines replaces the series.
+ */
+export function render({ irr, norm, reference = null, cloud = null }) {
+  const linesBefore = cloudLines().length;
+  irrValues = [...irr];
+  if (norm) capmValues = [...norm];
+  if (reference && reference.length) originalIRRData = [...reference];
+  if (cloud) cloudBases = cloud.map(line => [...line]);
+  cloudBasesInUse = Boolean(cloud);
+  const countChanged = cloudLines().length !== linesBefore;
+  if (countChanged) layers = null;
+  highlightedYear = null;
+  if (!chart) return;
+  chart.setOption(buildOption(), renderedView !== view || countChanged);
   renderedView = view;
   changed();
 }

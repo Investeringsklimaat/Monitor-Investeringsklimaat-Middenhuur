@@ -8,19 +8,12 @@ import * as inputs from './inputs.js';
 import i18n, { INPUTS_TEXT } from '../i18n.js';
 import { formatNumber } from './utils.js';
 
-let updateIRRData = null;
-let updateRequiredReturnData = null;
-let updateSensitivity = async () => {};
-let applyTypeView = () => {};
+let onTypeChange = () => {};
 
-// The recalculations a click on a type starts (the chart, the norm and the
-// sensitivity readout), and what the page puts in or out of view for the type
-// chosen (the average has no loan share, spread or period of its own).
-export function initInvestorType(page) {
-  ({ updateIRRData, updateRequiredReturnData } = page);
-  if (page.updateSensitivity) updateSensitivity = page.updateSensitivity;
-  if (page.applyTypeView) applyTypeView = page.applyTypeView;
-  // The average is worked out from each type's settings as they stand.
+// What the page does when another type is chosen (page.onTypeChange(type)).
+// The average is worked out from each type's settings as they stand.
+export function initInvestorType(page = {}) {
+  if (page.onTypeChange) onTypeChange = page.onTypeChange;
   setTypeSettings(typeSettings);
 }
 
@@ -50,32 +43,23 @@ export function activeType() {
 export function initializeInvestorPresets() {
   const buttons = document.querySelectorAll('.investor-preset-btn');
   buttons.forEach(button => {
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
       const type = button.getAttribute('data-preset');
       // A click on the type already in force changes nothing.
       if (!type || type === activeInvestorType) return;
 
       activeInvestorType = type;
       buttons.forEach(btn => btn.classList.toggle('active', btn === button));
-
-      // The type's own settings come with it from the state, as the reader
-      // left them or on its defaults.
-      applyTypeView(type);
+      // The type's own settings come with it from the model inputs, as the
+      // reader left them or on its defaults.
       updateTypeSummary();
-
-      await updateIRRData();
-      await updateRequiredReturnData();
-      // The readout above the editor is a return, so it is the type's own
-      await updateSensitivity();
+      onTypeChange(type);
     });
   });
 
-  // The page is already rendered with the active type applied, so this only
-  // has to catch the buttons and the line under them up — no recalculation.
   buttons.forEach(btn => {
     btn.classList.toggle('active', btn.getAttribute('data-preset') === activeInvestorType);
   });
-  applyTypeView(activeInvestorType);
   updateTypeSummary();
 }
 

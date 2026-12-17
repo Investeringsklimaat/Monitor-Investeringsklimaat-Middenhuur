@@ -22,8 +22,9 @@
 // dataset.js PARAMS for the per-year series), bumps the version, and is
 // announced once to whoever listens, with where it came from (source) and how
 // far it has got (phase: 'move' for one step of a drag still going on, 'done'
-// for a finished edit). The page decides from that when to recalculate
-// (js/main.js); nothing here calculates.
+// for a finished edit, none for a change that may be followed by more within
+// the same frame, such as a slider's). The page decides from that when to
+// recalculate (js/main.js); nothing here calculates.
 //
 // Every value is held in the unit the engine calculates with: a share, not a
 // percentage, for the settings; the data's own unit for a per-year value.
@@ -217,7 +218,7 @@ function announce(addrs, meta = {}) {
     addrs,
     version,
     source: meta.source || null,
-    phase: meta.phase || 'done',
+    phase: meta.phase || null,
     // The per-year series among them
     params: [...new Set(addrs.map(parse).filter(at => at && at.kind === 'year').map(at => at.param))],
     // As before: the key and type of a single setting; null for anything else

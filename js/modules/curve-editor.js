@@ -77,18 +77,20 @@ function unscaled(v, s) {
 const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 26 : 16;
 
 export class CurveEditor {
-  // onYear, when given, hears of the year a drag, a focused field or the
-  // phone's picked year holds, and of null when the drag ends or the field is
-  // left. onMode hears whether the editor works as on a phone, each time that
-  // changes.
-  constructor(container, onValueChange, getOriginal, onYear = null, onMode = null) {
+  // onValueChange(values, finished) hears of every change the reader makes
+  // (see changed()). onYear, when given, hears of the year a drag, a focused
+  // field or the phone's picked year holds, and of null when the drag ends or
+  // the field is left. onMode hears whether the editor works as on a phone,
+  // each time that changes.
+  constructor(container, onValueChange, onYear = null, onMode = null) {
     this.container = container;
     this.onValueChange = onValueChange;
-    this.getOriginal = getOriginal;
     this.onYear = onYear;
     this.onMode = onMode;
     this.years = [];
     this.values = [];
+    // The series as published: the line an edit is measured against
+    this.published = [];
     this.paramType = '';
     this.chart = null;
     this.drag = null;
@@ -128,11 +130,12 @@ export class CurveEditor {
   }
 
   original() {
-    const values = this.getOriginal ? this.getOriginal() : null;
-    return Array.isArray(values) && values.length === this.values.length ? values : [...this.values];
+    return this.published.length === this.values.length ? this.published : [...this.values];
   }
 
-  setData(years, values, paramType) {
+  // A series to show: its years, the values in force and the values as
+  // published, which an edit is measured against.
+  setData(years, values, paramType, published = values) {
     // Text typed in the phone's field belongs to the data it was typed for.
     // It is dropped before the values change, so that nothing on the way
     // (align() may leave phone mode and pick no year, which applies pending
@@ -140,6 +143,7 @@ export class CurveEditor {
     this.dropPick();
     this.years = [...years];
     this.values = [...values];
+    this.published = [...published];
     this.paramType = paramType;
     this.frozenRange = null;
     if (this.picked >= this.years.length) this.picked = -1;
@@ -172,10 +176,15 @@ export class CurveEditor {
     return { years, values };
   }
 
-  resetValues(originalValues) {
-    this.values = [...originalValues];
+  // New values for the series shown, changed somewhere else than here (a
+  // reset): typed text that was not applied belongs to the values before.
+  setValues(values, published = this.published) {
+    this.dropPick();
+    this.values = [...values];
+    this.published = [...published];
     this.frozenRange = null;
     this.draw();
+    this.updatePick(true);
   }
 
   // The year the page shows: a larger hollow point, its value cell marked.

@@ -137,21 +137,3 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
 
   return irrPayload(frame.years, curve);
 }
-
-/**
- * Everything back to the published data and the type's own defaults.
- *
- * The norm comes back with the published beta and liquidity premium, which is
- * the norm the page opens on. The edits are gone, so the risk-free rate is the
- * published one whether or not it is set to follow the mortgage rate, and the
- * series is the published one again.
- */
-export async function resetToDefaults(investorType = null) {
-  clearEdits();
-  const { inputs: frame, values } = irrCurve(inputs.defaultSettings(investorType), investorType);
-  const norm = D.requiredReturns(inputs.SHARED_DEFAULTS.beta, inputs.SHARED_DEFAULTS.liqPremium, null);
-  return {
-    ...irrPayload(frame.years, values),
-    required_return_values: norm.map(row => (Number.isFinite(row.value) ? row.value : 0)),
-  };
-}

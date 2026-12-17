@@ -140,9 +140,9 @@ function editorAt(width, param, values, language = 'en') {
   const container = new FakeElement('div');
   container.box = { left: boxLeft, width: width - 2 * boxLeft };
   const edits = [];
-  const editor = new CurveEditor(container, (v, finished) => edits.push({ v, finished }), () => values);
+  const editor = new CurveEditor(container, (v, finished) => edits.push({ v, finished }));
   editor.alignTo(() => ({ xs, top: 0 }));
-  editor.setData(YEARS.map(Number), values, param);
+  editor.setData(YEARS.map(Number), values, param, values);
   return { editor, xs, band, boxLeft, edits, cells: editor.inputs.map(input => input.parentElement) };
 }
 

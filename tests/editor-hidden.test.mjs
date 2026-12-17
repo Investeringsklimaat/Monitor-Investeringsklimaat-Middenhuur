@@ -63,7 +63,7 @@ function build(width) {
   const hide = () => { container.box = { left: 10, width: 0 }; };
   show();
   const modes = [];
-  const editor = new CurveEditor(container, () => {}, () => PUBLISHED, null, phone => modes.push(phone));
+  const editor = new CurveEditor(container, () => {}, null, phone => modes.push(phone));
   // The chart is not in the group: its years stay where they are while the
   // editor is hidden
   const positions = () => {
@@ -71,7 +71,7 @@ function build(width) {
     return { xs: YEARS.map((_, i) => 46 + band * (i + 0.5)), top: 0 };
   };
   editor.alignTo(positions);
-  editor.setData(YEARS, PUBLISHED, 'mortgage_rate');
+  editor.setData(YEARS, PUBLISHED, 'mortgage_rate', PUBLISHED);
   // Every option the editor's own chart is given
   const drawn = [];
   const setOption = editor.chart.setOption;
@@ -94,8 +94,8 @@ test('hidden at 375 px, the editor measures and draws nothing, whatever asks it 
   editor.draw(true);
   emit('languageChanged');
   editor.setCurrentYear(2015);
-  editor.resetValues(PUBLISHED.map(v => v + 1));
-  editor.setData(YEARS, PUBLISHED.map(v => v + 1), 'mortgage_rate');
+  editor.setValues(PUBLISHED.map(v => v + 1));
+  editor.setData(YEARS, PUBLISHED.map(v => v + 1), 'mortgage_rate', PUBLISHED);
 
   assert.equal(drawn.length, count, 'nothing drawn while hidden');
   assert.deepEqual(editor.xs, xs, 'its years kept');
@@ -112,7 +112,7 @@ test('shown again at the same width, the size watcher has it draw once, from the
   sizeChanged();
   editor.align();
   editor.setCurrentYear(2015);
-  editor.setData(YEARS, PUBLISHED.map(v => v + 1), 'mortgage_rate');
+  editor.setData(YEARS, PUBLISHED.map(v => v + 1), 'mortgage_rate', PUBLISHED);
   const count = drawn.length;
 
   show();
