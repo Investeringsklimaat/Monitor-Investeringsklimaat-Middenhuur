@@ -11,9 +11,8 @@
 // risk-free series the norm is drawn with (rfSeries, 'published' or 'bond').
 //
 // Every value is held in the unit the engine calculates with (a share, not a
-// percentage). SPECS says how each is shown, its limits and its step, which are
-// the ones the old DCF panel had. Every change is announced at once to whoever
-// listens (onChange): there is no draft.
+// percentage). SPECS says how each is shown, its limits and its step. Every
+// change is announced at once to whoever listens (onChange): there is no draft.
 
 import * as D from './dataset.js';
 
@@ -39,11 +38,11 @@ export const SPECS = {
 };
 
 export const TYPE_KEYS = ['ltv', 'mortgage_spread', 'period'];
-export const RETURN_KEYS = ['opCost', 'rentSpread', 'longtermInflation', 'useCpbExit'];
-export const NORM_KEYS = ['beta', 'liqPremium', 'rfFollowsMortgage'];
-export const SHARED_KEYS = [...RETURN_KEYS, ...NORM_KEYS];
-// Shared too, but not in the Model group: its reset leaves them be.
-export const SERIES_KEYS = ['rfSeries'];
+const RETURN_KEYS = ['opCost', 'rentSpread', 'longtermInflation', 'useCpbExit'];
+const NORM_KEYS = ['beta', 'liqPremium', 'rfFollowsMortgage'];
+const SHARED_KEYS = [...RETURN_KEYS, ...NORM_KEYS];
+// Shared too, but set on the Data tab, not in the Model group.
+const SERIES_KEYS = ['rfSeries'];
 const SETTABLE = [...SHARED_KEYS, ...SERIES_KEYS];
 
 export const SHARED_DEFAULTS = Object.freeze({
@@ -56,7 +55,7 @@ const near = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
 
 // A value as the shown unit rounds it, back in the engine's unit, inside its
 // limits. A switch is a plain true or false.
-export function normalise(key, value) {
+function normalise(key, value) {
   const spec = SPECS[key];
   if (!spec) return value;
   if (spec.kind === 'switch') return Boolean(value);
@@ -132,10 +131,6 @@ export function setType(type, key, value) {
   return true;
 }
 
-export function defaultOf(key, type = null) {
-  return type ? typeDefaults(type)[key] : SHARED_DEFAULTS[key];
-}
-
 /** Whether a value is away from its default. */
 export function isChanged(key, type = null) {
   if (type) return D.AVERAGE_OF.includes(type) && !near(typeValues(type)[key], typeDefaults(type)[key]);
@@ -144,7 +139,7 @@ export function isChanged(key, type = null) {
     ? value !== SHARED_DEFAULTS[key] : !near(value, SHARED_DEFAULTS[key]);
 }
 
-export function typeChanged(type) {
+function typeChanged(type) {
   return TYPE_KEYS.some(key => isChanged(key, type));
 }
 

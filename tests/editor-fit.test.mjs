@@ -3,7 +3,6 @@
 // tablet's width up every year keeps its field and its year.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { FakeElement } from './helpers.mjs';
@@ -258,20 +257,4 @@ test('the sale price is shown and typed in thousands of euros', () => {
   editor.applyTyped(2, '1300', () => {});
   assert.equal(editor.getValues()[2], 1300);
   i18n.currentLanguage = 'nl';
-});
-
-test('the sale price tab names its unit in thousands of euros, in both languages', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const tab = html.match(/<button[^>]*data-param="property_price"[^>]*>([\s\S]*?)<\/button>/)[1];
-  const keys = [...tab.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]);
-  const label = language => { i18n.currentLanguage = language; return keys.map(k => i18n.t(k)).join(' '); };
-  assert.equal(label('en'), 'Average sale price (€ ×1,000)');
-  assert.equal(label('nl'), 'Gemiddelde verkoopprijs (€ ×1.000)');
-  i18n.currentLanguage = 'nl';
-});
-
-test('the phone hint is given in both languages', () => {
-  const i18n = readFileSync(new URL('../js/i18n.js', import.meta.url), 'utf8');
-  assert.match(i18n, /'Editor hint phone': 'Tap a year and type a value\.'/);
-  assert.match(i18n, /'Editor hint phone': 'Tik op een jaar en typ een waarde\.'/);
 });

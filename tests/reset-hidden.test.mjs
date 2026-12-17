@@ -148,8 +148,8 @@ test('a reset whose parameter reading failed goes back to the published series h
   assert.equal(state.hasParameterState('mortgage_rate'), true);
 });
 
-// A reading without returns or years leaves the ones held, as setIRRData does,
-// and never puts null in their place.
+// A reading without returns or years leaves the ones held, as updateIRRData
+// does, and never puts null in their place.
 test('a reset with empty returns keeps the returns held', async () => {
   const state = new StateManager();
   const defaults = await api.resetToDefaults(null);
@@ -158,6 +158,5 @@ test('a reset with empty returns keeps the returns held', async () => {
   state.resetTo({ years: [], irr_values: [], required_return_values: defaults.required_return_values },
     'mortgage_rate', await api.getParameterData('mortgage_rate'));
   assert.deepEqual(state.irrData, defaults.irr_values);
-  assert.deepEqual(state.globalIRRData, defaults.irr_values);
   assert.deepEqual(state.yearsData, defaults.years);
 });

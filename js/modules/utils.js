@@ -1,29 +1,9 @@
-// utils.js - Utility functions
+// utils.js - Escaping, reading and writing numbers, and watching an element's size.
 
 import { roundTo } from './shown.js';
 
 // Text made safe to put into HTML: & < > " escaped, null and undefined as ''.
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-// Show loading indicator
-export function showLoading() {
-  document.body.classList.add('loading');
-}
-
-// Hide loading indicator
-export function hideLoading() {
-  document.body.classList.remove('loading');
-}
-
-// Show calculating indicator
-export function showCalculating() {
-  document.body.classList.add('calculating');
-}
-
-// Hide calculating indicator
-export function hideCalculating() {
-  document.body.classList.remove('calculating');
-}
 
 // A number as the reader typed it, or NaN where there is none.
 //
@@ -83,7 +63,7 @@ export function watchSize(element, run) {
 
 export const MINUS = '−';
 
-export function localeOf(language) {
+function localeOf(language) {
   return language === 'en' ? 'en-GB' : 'nl-NL';
 }
 

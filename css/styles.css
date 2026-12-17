@@ -1,4 +1,5 @@
-/* Base styling */
+/* styles.css - Base rules: the body, the page tabs, a tab's fade-in. */
+
 body {
     font-family: sans-serif;
     line-height: 1.4;
@@ -9,7 +10,6 @@ body {
     background-color: #f8f9fa;
 }
 
-/* Tab Navigation */
 .tab-navigation {
     display: flex;
     gap: 10px;
@@ -40,7 +40,6 @@ body {
     color: white;
 }
 
-/* Tab Content */
 .tab-content {
     animation: fadeIn 0.3s ease-in;
 }
@@ -61,7 +60,6 @@ h2 {
     display: none;
 }
 
-/* Container styling */
 .chart-container {
     background-color: #fff;
     border-radius: 4px;
@@ -75,14 +73,12 @@ h2 {
     padding: 5px;
 }
 
-/* TVP Sensitivity */
 .tvp-sensitivity {
     margin-left: 10px;
     font-size: 0.7rem;
     color: #4263eb;
 }
 
-/* Time-variant parameters section */
 .time-variants {
     padding: 0;
     margin: 15px 0;
@@ -99,11 +95,7 @@ h2 {
     min-width: 200px;
 }
 
-/* Loading state */
-
-body.calculating {
-    cursor: progress;
-}.sensitivity-item {
+.sensitivity-item {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -148,7 +140,6 @@ body.calculating {
     color: #dc2626;
 }
 
-/* Vertical slider styling */
 .vertical-sliders-container {
     display: flex;
     height: 180px;
@@ -159,7 +150,6 @@ body.calculating {
     overflow-x: auto;
 }
 
-/* Firefox-specific rules */
 @-moz-document url-prefix() {
     .vertical-slider {
         height: 150px;
@@ -167,11 +157,9 @@ body.calculating {
     }
 }
 
-/* Microsoft Edge and Chrome */
 @supports (-ms-ime-align:auto) {
 }
 
-/* For Safari */
 @media not all and (min-resolution:.001dpcm) {
     @supports (-webkit-appearance:none) {
     }

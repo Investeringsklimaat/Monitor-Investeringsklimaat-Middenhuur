@@ -1,5 +1,5 @@
 // curve-editor.js - Per-year values of one parameter as a line you edit on the
-// chart, in place of the row of vertical sliders.
+// chart.
 //
 // An input control, kept quiet next to the IRR chart: a thin grey line for the
 // data as published, small handles for the values the model uses, and only the
@@ -22,10 +22,6 @@
 // neither measures nor draws, and only notes that it owes a drawing; when it
 // has a width again (refresh(), called when Market is opened, and its own size
 // watcher) it draws once, from the state it holds by then.
-//
-// Same interface as the VerticalSliders it replaces (setData, getValues,
-// resetValues), so every edit goes through the existing time-variant path
-// (/apply_parameter_changes) and the results are the ones the sliders gave.
 
 import i18n from '../i18n.js';
 import { MONO } from './theme.js';
@@ -51,8 +47,8 @@ const LINE = '#7a7a7a';
 // css/curve-editor.css)
 const TINT = '#dde5f0';
 
-// Range, a drag's rounding and display per parameter, in the units the server
-// sends (CPB inflation as a decimal, the rest as shown). scale turns a value
+// Range, a drag's rounding and display per parameter, in the units the data
+// holds (CPB inflation as a decimal, the rest as shown). scale turns a value
 // into what the editor shows and takes: CPB inflation in percent, the sale
 // price in thousands of euros ("490" is 490,000), so that its figure is as
 // short as the others' and every year keeps its field from a tablet's width
@@ -67,7 +63,7 @@ const SPECS = {
 };
 const FALLBACK = { min: -1e9, max: 1e9, round: 0.01, decimals: 2, unit: '', scale: 1 };
 
-// A value as the editor shows it, back in the server's units. The sale price
+// A value as the editor shows it, back in the data's units. The sale price
 // comes back in whole euros: a figure in thousands with decimals ("50.035")
 // would otherwise carry the noise of the division into the Data tab and Excel.
 function unscaled(v, s) {
@@ -155,8 +151,7 @@ export class CurveEditor {
 
   // The years the reader actually moved, and nothing else. What the editor
   // holds for the other years is the data as it was when the editor read it,
-  // and sending that back would pin it: a data choice made in the meantime
-  // would be overwritten by a series the reader never touched.
+  // and sending that back would make it an edit the reader never made.
   edits() {
     const published = this.original();
     const years = [];
@@ -711,7 +706,7 @@ export class CurveEditor {
 
   // ---------- editing ----------
 
-  // Pixel → [year index, value in the server's units], or null outside the plot
+  // Pixel → [year index, value in the data's units], or null outside the plot
   fromPixel(x, y) {
     if (!this.xs || !this.chart.containPixel('grid', [x, y])) return null;
     const [, v] = this.chart.convertFromPixel('grid', [x, y]);

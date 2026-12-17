@@ -1,10 +1,10 @@
 // shown.js - Figures as the page shows them: two decimals.
 //
 // The page shows the IRR and the CAPM norm with two decimals. Where it shows
-// their difference beside them (the third card, the slim bar, the chart's
-// tooltip), the difference is the one of the two figures as shown, so a reader
-// who subtracts them gets the same answer: 2.783 and 6.456 show as 2.78 and
-// 6.46, and their difference as −3.68, not −3.67. Whether a year is above,
+// their difference beside them (the third card, the slim bar), the difference
+// is the one of the two figures as shown, so a reader who subtracts them gets
+// the same answer: 2.783 and 6.456 show as 2.78 and 6.46, and their
+// difference as −3.68, not −3.67. Whether a year is above,
 // below or at the norm is read from the same figures, so the badge, the "since"
 // line and the periods behind the chart never contradict them.
 //

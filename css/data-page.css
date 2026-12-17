@@ -94,7 +94,7 @@
   .ic-norm { flex-basis: 100%; min-width: 0; }
   .ic-legend { display: inline-block; white-space: normal; }
 }
-/* every row of the types table differs now: no row tint, only the differing values */
+/* every row of the types table differs: no row tint, only the differing values */
 .ic-table tr.ic-diff th.dp-name, .ic-table tr.ic-diff td.dp-unit { background: #fff; box-shadow: none; }
 @media (max-width: 700px) {
   .dp-table th.dp-name { min-width: 130px; max-width: 150px; font-size: 11px; }

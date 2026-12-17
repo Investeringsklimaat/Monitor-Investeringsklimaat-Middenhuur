@@ -34,7 +34,7 @@
 }
 /* Row 2: the parameters, each with its unit. The room between two tabs is
    kept to what lets the whole row stand without scrolling from about 900 px
-   wide, as it did before the sale price's unit grew to "(€ ×1,000)". */
+   wide. */
 .tv-tabs {
     display: flex; overflow-x: auto; scrollbar-width: none;
     border-bottom: 1px solid #e0e0e0;

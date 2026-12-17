@@ -1,6 +1,6 @@
 // input-groups.js - The frame under the chart where everything that can be
 // changed sits, in three groups shown as tabs: Market (the per-year editor,
-// js/modules/curve-editor.js, left as it is), Investor and Model.
+// js/modules/curve-editor.js), Investor and Model.
 //
 // Investor is a small table: loan share, mortgage spread and holding period
 // for each of the three investor types, then the taxes in force (read only).
@@ -96,10 +96,6 @@ export function openGroup(name, { scroll = false } = {}) {
     const frame = document.getElementById('inputs-frame');
     if (frame) frame.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
-}
-
-export function openGroupName() {
-  return openName;
 }
 
 // Whether the curve editor works as on a phone (a tap on a year, one field):

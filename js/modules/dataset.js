@@ -1,9 +1,7 @@
 // dataset.js - The published data, prepared for the engine, in the browser.
 //
-// The Monitor used to prepare its numbers on a server and hand the browser the
-// frame to calculate from. This file does that preparation here instead, from
-// the JSON files under data/, so the site is a set of static files and nothing
-// else. The arithmetic that follows it is engine.js, unchanged.
+// The frame the engine (engine.js) calculates from, prepared from the JSON
+// files under data/.
 //
 // Three steps, in the order they are taken:
 //
@@ -13,8 +11,8 @@
 //                  the years without the data it needs dropped
 //
 // The ten-year averages are summed the way a running sum with a compensation
-// term sums them, which is how the server's pandas computed them, so the last
-// bits of every average are the ones the published figures were drawn with.
+// term sums them, as pandas' rolling mean does, so the last bits of every
+// average are the ones the published figures were drawn with.
 
 const FILES = {
   mortgageAll: 'mortgage_rates_all.json',
@@ -33,7 +31,7 @@ const FILES = {
 };
 
 // Where the files are read from, and how. The page reads them over the network;
-// the parity test reads them from disk, with its own loader.
+// the tests read them from disk, with their own loader.
 let base = 'data/';
 let loader = path => fetch(path).then(r => {
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
@@ -396,8 +394,7 @@ export const VISIBLE_TYPES = ['institutional', 'private', 'foreign'];
 // The average of the three types, as a type of its own: it has no tax regime
 // and no settings of its own, and its return is the mean of the three. Its tab
 // comes first and is the one the page opens on. DEFAULT_INVESTOR_TYPE above is
-// untouched by that: it is still the settings every type falls back on and the
-// dashed reference an edited line is read against.
+// the settings every type falls back on.
 export const AVERAGE_TYPE = 'average';
 export const AVERAGE_OF = ['institutional', 'private', 'foreign'];
 export const OPENING_TYPE = AVERAGE_TYPE;
@@ -491,10 +488,10 @@ const ENGINE_COLUMNS = {
 // ---------------------------------------------------------------------------
 // The risk-free rate: two series to choose from.
 //
-// 'published' is the rate of mkt.json, the one the Monitor has always drawn its
-// norm with. 'bond' is the Dutch ten-year government bond yield of
-// nl_bond_10y.json: each year's January value, the last year its latest month
-// (monthlyToYearly), rounded to two decimals as the published rate is written.
+// 'published' is the rate of mkt.json, the default. 'bond' is the Dutch
+// ten-year government bond yield of nl_bond_10y.json: each year's January value,
+// the last year its latest month (monthlyToYearly), rounded to two decimals as
+// the published rate is written.
 // In the years where the published rate is the bond yield itself the two agree.
 
 export const RF_SERIES = ['published', 'bond'];
@@ -540,20 +537,15 @@ export function marketData(series = DEFAULT_RF_SERIES) {
 }
 
 /**
- * Every number the engine needs, for the data as the reader has it.
- *
- * The same frame the Monitor's server published at /engine/inputs, built here:
- * the rows per entry year, the inflation beside them, the market data, and the
- * tax regime of the type in force.
+ * Every number the engine needs, for the data as the reader has it: the rows
+ * per entry year, the inflation beside them, the market data, and the tax
+ * regime of the type in force.
  */
 export function engineInputs(type, edits, rows = null) {
   const prepared = inputFrame(rows || editedFrame(edits));
   const regime = taxRegime(type) || {};
   const out = { years: [], rows: {}, cpb: {}, market: marketData(),
-    regime: { corporate_tax: regime.corporate_tax || {}, box3_components: regime.box3_components || {} },
-    investor_type: type || null,
-    settings: investorDcfSettings(type),
-    edited_params: Object.keys(cleanEdits(edits)).sort() };
+    regime: { corporate_tax: regime.corporate_tax || {}, box3_components: regime.box3_components || {} } };
   for (const row of prepared) {
     const year = Math.trunc(row.Year);
     out.years.push(year);

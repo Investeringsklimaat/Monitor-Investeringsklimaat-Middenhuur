@@ -1,14 +1,14 @@
-// year-guide.js - A thin line from the point held in
-// the curve editor (pointer on it, its field focused, or dragged) straight up to
-// the top of the chart's plot area, always the full height, with the year at
-// the border between the two. It passes the IRR point of that year, which the
-// chart lifts (liftYear in chart.js), and follows the editor point as it moves.
+// year-guide.js - A thin line from the point held in the curve editor (pointer
+// on it, its field focused, or dragged) straight up to the top of the chart's
+// plot area, always the full height, with the year at the border between the
+// two. It passes the IRR point of that year, which the chart lifts (liftYear in
+// chart.js), and follows the editor point as it moves.
 //
 // With the explanations on or off alike. Only a picture over the page: it takes
-// no pointer and changes no figure. On a
-// touch screen it shows during a drag only. Never on a phone, where the
-// editor's points cannot be dragged. Its x is the chart's own for the year,
-// which the editor's point has too (yearPositions in chart.js).
+// no pointer and changes no figure. On a touch screen it shows during a drag
+// only; never on a phone, where the editor's points cannot be dragged. Its x is
+// the chart's own for the year, which the editor's point has too (yearPositions
+// in chart.js).
 
 const ALIGNED = 2;   // px: further apart, the two years do not line up
 
@@ -42,8 +42,8 @@ export function initYearGuide({ editor, irrPointAt, yearPositions }) {
       hide();
     } else {
       // The guide is placed inside the frame's border, which is measured from
-      // its outer edge: without the border's width the line stood a pixel
-      // and a half beside the year.
+      // its outer edge: without the border's width the line would stand a
+      // pixel and a half beside the year.
       const outer = frame.getBoundingClientRect();
       const box = { left: outer.left + frame.clientLeft, top: outer.top + frame.clientTop };
       const x = from.x - box.left;

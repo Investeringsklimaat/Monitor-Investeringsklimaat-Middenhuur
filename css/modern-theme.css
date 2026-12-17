@@ -1,14 +1,12 @@
-/* Modern Theme - JetBrains Style */
+/* modern-theme.css - The font, the buttons and the chart's frame. */
 
 /* JetBrains Mono, served from vendor/jetbrains-mono */
-@import url('../vendor/jetbrains-mono/jetbrains-mono.css?v=fde0035dbd');
+@import url('../vendor/jetbrains-mono/jetbrains-mono.css?v=1618421ed0');
 
-/* Global Font Override */
 * {
     font-family: 'JetBrains Mono', monospace !important;
 }
 
-/* Language Switcher & Top Navigation */
 .top-navigation {
     display: flex;
     align-items: center;
@@ -57,7 +55,6 @@ body {
     color: #1a1a1a;
 }
 
-/* Tab Navigation - Sharp edges, modern style */
 .tab-navigation {
     border-radius: 0;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
@@ -88,8 +85,6 @@ body {
     border-bottom: 2px solid #000;
 }
 
-/* Investor-type preset buttons (in tab bar, replacing forecast tab) */
-
 .investor-preset-btn {
     border-radius: 0;
     border: 1px solid #bbb;
@@ -114,8 +109,6 @@ body {
     font-weight: 600;
 }
 
-/* Active tax regime, one line under the investor-type buttons. flex-basis 100%
-   drops it onto its own row instead of competing with the buttons for width. */
 .tab-navigation {
     flex-wrap: wrap;
 }
@@ -138,15 +131,13 @@ body {
     gap: 12px; flex-wrap: wrap; margin-bottom: 2px;
 }
 .chart-head h4 { margin: 0; font-size: 13px; font-weight: 700; }
-/* the one line under the main chart that says what the dots are: under the
-   card, so the card keeps its fixed height and the chart its size */
+/* What the dots or the boxes are; placed over the plot in css/cards.css */
 .chart-note { margin: -14px 2px 18px; font-size: 10.5px; line-height: 1.4; color: #8a8a8a; }
 /* The one footer under both tabs, in the same small grey type as the notes */
 .hv-footer { margin: 4px 2px 18px; font-size: 10.5px; line-height: 1.5; color: #8a8a8a; }
 .hv-footer p { margin: 0; }
 .hv-footer a { color: inherit; }
 
-/* The main IRR chart is an ECharts div. */
 .chart-container #returnChart {
     width: 100%;
     min-height: 580px;
@@ -160,7 +151,7 @@ body {
     width: 100% !important;
     height: 100% !important;
     max-width: none !important;
-}/* Sensitivity Items */
+}
 .sensitivity-item {
     border-bottom: 1px solid #f0f0f0;
 }
@@ -176,7 +167,6 @@ body {
     font-weight: 600;
 }
 
-/* Checkbox styling */
 input[type="checkbox"] {
     width: 16px;
     height: 16px;
@@ -204,7 +194,6 @@ input[type="checkbox"]:checked::after {
     font-weight: 600;
 }
 
-/* TVP Sensitivity */
 .tvp-sensitivity {
     font-size: 12px;
     font-weight: 400;
@@ -214,7 +203,7 @@ input[type="checkbox"]:checked::after {
 #tvp-sensitivity-value {
     font-weight: 600;
     color: #333;
-}/* Headers */
+}
 h1, h2, h3, h4, h5, h6 {
     font-family: 'JetBrains Mono', monospace !important;
     font-weight: 600;

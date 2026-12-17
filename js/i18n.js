@@ -1,4 +1,4 @@
-// i18n.js - Internationalization system
+// i18n.js - The page's texts in English and Dutch, and the switch between them.
 
 const translations = {
   en: {
@@ -25,104 +25,54 @@ const translations = {
     'Restore defaults': 'Restore defaults',
     'Private': 'Private',
     'Institutional': 'Institutional',
-    'Social': 'Social',
     'Corporate': 'Corporate',
-    'New construction': 'New construction',
-    'VAT on purchase': 'VAT on purchase',
     'Mortgage rate': 'Mortgage rate',
     'Average monthly rent': 'Average monthly rent',
     'Basic inflation': 'Inflation',
-    'CPI growth': 'CPI growth',
     'Property price': 'Average sale price',
     // The sale price's unit in the editor, which counts it in thousands of euros
     'Unit thousand euros': '(€ ×1,000)',
     // Under the editor's head while the sale price is the parameter
     'Price note': '* The model buys at 80% of this price.',
-    'Property price growth (YoY)': 'Property price growth (YoY)',
-    'Property price growth (10Y)': 'Property price growth (10Y)',
-    'Return': 'Return',
     'Year': 'Year',
-    
-    // Additional common terms
+    // The chart
     'CAPM Norm': 'CAPM Norm',
-    'Transfer Tax': 'Transfer Tax',
     'Transfer tax': 'Transfer tax',
     'IRR Analysis': 'IRR Analysis',
     'Chart keys': 'IRR chart. Left and Right choose a year, Enter pins it, Escape unpins.',
     'Cloud note': "The blue line is the Monitor's estimate from current data and the model; returns of individual investors vary around it. The dots illustrate this variation and are not actual data.",
-    'Demo mode': 'Explanations',
     'Reset This Parameter': 'Reset this parameter',
-    // Chart legend / tooltip labels (kept English internally, displayed via i18n)
+    // The chart's legend and its periods
     'Expected IRR': 'Expected IRR',
     'Reference IRR': 'Reference IRR',
-    'IRR with customized DCF': 'IRR with customized DCF',
-    'CAPM norm with customized DCF': 'CAPM norm with customized DCF',
-    'Plan': 'Plan',
     'IRR Distribution': 'IRR Distribution',
-    'Median': 'Median',
     'IRR above CAPM norm': 'IRR above CAPM norm',
     'IRR below CAPM norm': 'IRR below CAPM norm',
-    // Page chrome
-    'Property Investment Analysis': 'Property Investment Analysis',
+    // The view buttons
     'Line Chart': 'Line',
     'Box Plot': 'Box plot',
-    // Tooltip / hint strings
-    'Sensitivity:': 'Sensitivity:',
-    'for 1% increase': 'for 1% increase',
-    'for +1 year': 'for +1 year',
+    // The Model and Investor groups
     'Rent growth = CPB + spread': 'Rent growth = CPB + spread',
     'For years beyond 2026': 'For years beyond 2026',
     // Data tab
     'Data': 'Data',
-    'Data version': 'Data version',
-    'Download Excel': 'Download Excel',
-    'Versions': 'Versions',
-    'Show all': 'Show all',
     'Values per year': 'Values per year',
-    'Changes': 'Changes',
-    'changes': 'changes',
-    'and': 'and',
-    'more years': 'more years',
-    'added': 'added',
-    'No effect on the IRR': 'No effect on the IRR',
     'Series': 'Series',
     'Unit': 'Unit',
     'Source': 'Source',
-    'Date': 'Date',
-    'Version': 'Version',
-    'Old': 'Old',
-    'New': 'New',
-    'Note': 'Note',
-    'Last change': 'Last change',
-    'New value': 'New value',
-    'Save': 'Save',
-    'Cancel': 'Cancel',
     'actual': 'actual',
     'forecast': 'forecast',
     'estimate': 'estimate',
-    'assumption': 'assumption',
-    'changed in the selected version': 'changed in the selected version',
-    'Choices': 'Data source selection',
-    'Data source selection': 'Data source selection',
     'Investor types': 'Investor types',
     'Back to top': 'Back to top',
     'CAPM norm': 'CAPM norm',
-    'Changed in': 'Changed in',
-    'Only rows that differ': 'Only rows that differ',
-    'Input': 'Input',
     'vs': 'vs',
     'Edited value': 'edited value',
     'Edited legend': 'edited, not the default value',
     'yrs': 'yrs',
-    'Back to defaults': 'Back to defaults',
-    'default': 'default',
-    'norm': 'norm',
-    'set by a choice above': 'set by a choice above',
     'Disclaimer': 'Interactive analysis tool: estimates based on public data and a model. Not investment advice, and no policy recommendation or policy preference.',
     'credits': '© 2026 Prof. Dr. Dirk Brounen, Dr. Xudong Sun (Maastricht University) and Prof. Dr. Arno van der Vlist (University of Groningen/Amsterdam School of Real Estate) · Data: CBS, DNB, ECB, CPB, Belastingdienst',
     'Source code (open source)': 'Source code (open source)',
-    'Open source': 'Open source',
-    'Source code on': 'Source code on',
     // The switch for the hints in the header, with its state
     'Demo on': 'Explanations: On',
     'Demo off': 'Explanations: Off',
@@ -158,103 +108,53 @@ const translations = {
     'Restore defaults': 'Standaard herstellen',
     'Private': 'Particulier',
     'Institutional': 'Institutioneel',
-    'Social': 'Sociaal',
     'Corporate': 'Bedrijfsmatig',
-    'New construction': 'Nieuwbouw',
-    'VAT on purchase': 'Btw bij aankoop',
     'Mortgage rate': 'Hypotheekrente',
     'Average monthly rent': 'Maandhuur',
     'Basic inflation': 'Inflatie',
-    'CPI growth': 'Inflatie (CPI)',
     'Property price': 'Gemiddelde verkoopprijs',
     'Unit thousand euros': '(€ ×1.000)',
     // Under the editor's head while the sale price is the parameter
     'Price note': '* Het model koopt tegen 80% van deze prijs.',
-    'Property price growth (YoY)': 'Prijsstijgingen Leegwaarde',
-    'Property price growth (10Y)': 'Gemiddelde Jaarlijkse Prijsstijging (10 Jaar)',
-    'Return': 'Rendement',
     'Year': 'Jaar',
-    
-    // Additional common terms
+    // The chart
     'CAPM Norm': 'CAPM-norm',
-    'Transfer Tax': 'Overdrachtsbelasting',
     'Transfer tax': 'Overdrachtsbelasting',
     'IRR Analysis': 'IRR-analyse',
     'Chart keys': 'IRR-grafiek. Links en rechts kiezen een jaar, Enter zet het vast, Escape maakt het los.',
     'Cloud note': 'De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.',
-    'Demo mode': 'Uitleg',
     'Reset This Parameter': 'Deze parameter herstellen',
-    // Chart legend / tooltip labels
+    // The chart's legend and its periods
     'Expected IRR': 'IRR verwachting',
     'Reference IRR': 'Referentie-IRR',
-    'IRR with customized DCF': 'IRR met aangepaste DCF',
-    'CAPM norm with customized DCF': 'CAPM-norm met aangepaste DCF',
-    'Plan': 'Plan',
     'IRR Distribution': 'IRR Verdeling',
-    'Median': 'Mediaan',
     'IRR above CAPM norm': 'IRR boven CAPM-norm',
     'IRR below CAPM norm': 'IRR onder CAPM-norm',
-    // Page chrome
-    'Property Investment Analysis': 'Vastgoedbeleggingen Analyse',
+    // The view buttons
     'Line Chart': 'Lijn',
     'Box Plot': 'Boxplot',
-    // Tooltip / hint strings
-    'Sensitivity:': 'Gevoeligheid:',
-    'for 1% increase': 'voor 1% stijging',
-    'for +1 year': 'voor +1 jaar',
+    // The Model and Investor groups
     'Rent growth = CPB + spread': 'Huurgroei = CPB + opslag',
     'For years beyond 2026': 'Voor jaren na 2026',
     // Data tab
     'Data': 'Data',
-    'Data version': 'Dataversie',
-    'Download Excel': 'Download Excel',
-    'Versions': 'Versies',
-    'Show all': 'Alles tonen',
     'Values per year': 'Waarden per jaar',
-    'Changes': 'Wijzigingen',
-    'changes': 'wijzigingen',
-    'and': 'en',
-    'more years': 'jaren meer',
-    'added': 'toegevoegd',
-    'No effect on the IRR': 'Geen effect op de IRR',
     'Series': 'Reeks',
     'Unit': 'Eenheid',
     'Source': 'Bron',
-    'Date': 'Datum',
-    'Version': 'Versie',
-    'Old': 'Oud',
-    'New': 'Nieuw',
-    'Note': 'Toelichting',
-    'Last change': 'Laatste wijziging',
-    'New value': 'Nieuwe waarde',
-    'Save': 'Opslaan',
-    'Cancel': 'Annuleren',
     'actual': 'gerealiseerd',
     'forecast': 'prognose',
     'estimate': 'schatting',
-    'assumption': 'aanname',
-    'changed in the selected version': 'gewijzigd in de gekozen versie',
-    'Choices': 'Keuze databron',
-    'Data source selection': 'Keuze databron',
     'Investor types': 'Beleggerstypen',
     'Back to top': 'Naar boven',
     'CAPM norm': 'CAPM-norm',
-    'Changed in': 'Gewijzigd in',
-    'Only rows that differ': 'Alleen rijen die verschillen',
-    'Input': 'Invoer',
     'vs': 't.o.v.',
     'Edited value': 'aangepaste waarde',
     'Edited legend': 'aangepast, niet de standaardwaarde',
     'yrs': 'jaar',
-    'Back to defaults': 'Terug naar standaard',
-    'default': 'standaard',
-    'norm': 'norm',
-    'set by a choice above': 'bepaald door een keuze hierboven',
     'Disclaimer': 'Interactief analyse-instrument: schattingen op basis van openbare data en een model. Geen beleggingsadvies, en geen beleidsadvies of beleidsvoorkeur.',
     'credits': '© 2026 prof. dr. Dirk Brounen, dr. Xudong Sun (Universiteit Maastricht) en prof. dr. Arno van der Vlist (Rijksuniversiteit Groningen/Amsterdam School of Real Estate) · Data: CBS, DNB, ECB, CPB, Belastingdienst',
     'Source code (open source)': 'Broncode (open source)',
-    'Open source': 'Open source',
-    'Source code on': 'Broncode op',
     'Demo on': 'Uitleg: Aan',
     'Demo off': 'Uitleg: Uit',
     'CPB growth on': 'Aan: huur en exitwaarde volgen de inflatie (CPB).',
@@ -335,7 +235,7 @@ export const DEMO_TEXT = {
 
 class I18n {
   constructor() {
-    // Default to Dutch
+    // Dutch unless the reader chose English before
     this.currentLanguage = localStorage.getItem('language') || 'nl';
   }
 
@@ -360,12 +260,10 @@ class I18n {
     // readers; the tab's title follows with the rest (data-i18n on <title>).
     if (document.documentElement) document.documentElement.lang = this.currentLanguage;
 
-    // Update all elements with data-i18n attribute (text content / placeholder)
+    // Every element with data-i18n: its text, or a field's placeholder
     document.querySelectorAll('[data-i18n]').forEach(element => {
       const key = element.getAttribute('data-i18n');
       const translation = this.t(key);
-
-      // Update text content or placeholder
       if (element.tagName === 'INPUT' && element.placeholder) {
         element.placeholder = translation;
       } else {
@@ -373,34 +271,29 @@ class I18n {
       }
     });
 
-    // Update title= attribute (hover tooltips) for elements with data-i18n-title
+    // The title attribute of every element with data-i18n-title
     document.querySelectorAll('[data-i18n-title]').forEach(element => {
       element.setAttribute('title', this.t(element.getAttribute('data-i18n-title')));
     });
 
-    // Update page title if needed
     const titleElement = document.querySelector('title[data-i18n]');
     if (titleElement) {
       titleElement.textContent = this.t(titleElement.getAttribute('data-i18n'));
     }
 
-    // Trigger custom event for other components to update
+    // The modules that write their own texts follow
     document.dispatchEvent(new CustomEvent('languageChanged', { 
       detail: { language: this.currentLanguage } 
     }));
   }
 }
 
-// Create global instance
 const i18n = new I18n();
-
-// Export for use in other modules
 export default i18n;
 
 
 // The four cards above the main chart and the slim bar that stands in for them
-// once they are scrolled away (js/modules/cards.js). Labels are the page's own:
-// "IRR verwachting" / "Expected IRR", "CAPM Norm".
+// once they are scrolled away (js/modules/cards.js).
 export const CARDS_TEXT = {
   nl: {
     unpin: 'Terug naar het laatste jaar',

@@ -12,7 +12,7 @@ import * as engine from './engine.js';
 
 // A status says what kind of published figure a value is. A value with no
 // public source carries no status and no source line.
-export const STATUSES = ['actual', 'forecast', 'estimate'];
+const STATUSES = ['actual', 'forecast', 'estimate'];
 
 const round10 = v => Number(Number(v).toFixed(10));
 const isNum = v => v !== null && v !== undefined && Number.isFinite(Number(v));

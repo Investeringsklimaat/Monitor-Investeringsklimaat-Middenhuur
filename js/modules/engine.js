@@ -10,14 +10,14 @@
 //
 // An event is a change from a given year on, with a scope (the shared
 // assumptions, or one investment) and a clock (the calendar, or years after the
-// purchase). The Monitor's own views set them; this version draws no events, and
-// the code that reads them is kept so the arithmetic stays the one calculation.
+// purchase). Nothing on this page sets one; the code that reads them is kept so
+// the arithmetic stays the one calculation.
 
 export const EVENT_FIELDS = ['rent_growth', 'rent_level', 'op_cost', 'value_growth', 'loan_rate',
   'one_off', 'transfer_tax', 'inflation', 'corporate_tax', 'box3'];
 
 // ---------------------------------------------------------------------------
-// The two tax helpers, as on the server.
+// The two tax helpers.
 
 export function rateForYear(rates, year) {
   const keys = Object.keys(rates || {});
@@ -161,9 +161,8 @@ function roots(coefficients) {
 // Every rate in (-1, LIMIT] where the net present value crosses zero. The root
 // finder alone is not enough: a deeply negative return sits at a root far out on
 // the real line (a return of -98% is a root at x = 84), where Durand-Kerner
-// started on the unit circle does not reliably land, and numpy's eigenvalue
-// method does. Scanning for sign changes finds those, and the two together
-// cover what the server's calculation can produce.
+// started on the unit circle does not reliably land. Scanning for sign changes
+// finds those, so the two together find every root numpy_financial.irr does.
 function crossings(values) {
   const LIMIT = 100;
   const out = [];
@@ -255,7 +254,7 @@ export function references(inputs, p, year = p.year) {
 /**
  * One entry year, start to finish.
  *
- * inputs   what /engine/inputs returned (rows, cpb, regime)
+ * inputs   what dataset.js engineInputs() gives (rows, cpb, regime)
  * p        the settings: year, ltv, opCost, period, rentSpread, longtermInflation,
  *          mortgageSpread, useCpbExit
  * plan     a plan's own edits: overrides (per line) and events. Without it, and
@@ -263,7 +262,7 @@ export function references(inputs, p, year = p.year) {
  *          An override is how far the plan stands from the reference of that
  *          year: price and rent as a share of it, the rest in its own points.
  *
- * Returns every line the Plan view draws, and the IRR.
+ * Returns every line of the cash flow, and the IRR.
  */
 export function simulate(inputs, p, plan = {}, options = {}) {
   const year = Number(p.year);

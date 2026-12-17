@@ -48,7 +48,7 @@ const FIXED = { curveDrag: 'editor', curveNumber: 'editor', chartYear: 'chart' }
 // Which elements have a hint, by the name the text is kept under in i18n.js.
 // The first selector that matches, walking out from the pointer, wins, so an
 // element inside another one with a hint says its own.
-export const HINTS = [
+const HINTS = [
   { id: 'pageTitle', selector: ".hv-title-main" },
   { id: 'typeButton', selector: ".hv-types .investor-preset-btn" },
   { id: 'typeSummary', selector: "#type-summary" },
@@ -151,8 +151,6 @@ let showTimer = null;
 let pendingHit = null;       // the element a note is about to be shown for
 let passedOver = null;       // the element the pointer is on while a focus note holds
 let passTimer = null;
-// The plan's own walkthrough is the introduction while it runs.
-const walking = () => Boolean(document.querySelector('.pw-card'));
 let hideTimer = null;
 let frame = null;
 const seen = new Set();      // on a phone, each hint once per visit
@@ -407,14 +405,11 @@ function watch(running) {
   }
 }
 
-// What a sticky header holds over the page: an element scrolled under it is
-// out of sight as much as one scrolled off the screen.
+// What the Data tab's sticky section bar holds over the page: an element
+// scrolled under it is out of sight as much as one scrolled off the screen.
 function coveredAbove(target) {
-  // Only what scrolls under it: the board and the title row are the sticky
-  // part of the plan, the section bar the sticky part of the Data tab.
-  const sticky = (target.closest('#plan-sheets') && document.querySelector('#plan .plan-sticky'))
-    || (target.closest('#data-page') && !target.closest('.dp-nav')
-      && document.querySelector('#data-page .dp-nav'));
+  const sticky = target.closest('#data-page') && !target.closest('.dp-nav')
+    && document.querySelector('#data-page .dp-nav');
   return sticky ? sticky.getBoundingClientRect().bottom : 0;
 }
 
@@ -469,7 +464,7 @@ function inSight(target, box, point = null) {
   return !underLayer(target, box, point);
 }
 
-// Whether a layer fixed over the page, such as a dialog the click just opened,
+// Whether a layer fixed over the page, one the click just opened for instance,
 // lies over the element. Only such layers count: a sibling drawn over part of
 // a shape, or the sticky block, is not one.
 function fixedLayer(el) {
@@ -498,7 +493,7 @@ function conceal() {
 }
 
 function show(hit, x, y, source = 'pointer') {
-  if (!on || walking()) return;
+  if (!on) return;
   if (FIXED[hit.id] && dismissed.has(FIXED[hit.id])) return;
   ensureLayers();
   clearTimeout(hideTimer);
@@ -752,11 +747,6 @@ function step(hit) {
   stepArm = setTimeout(arm, 400);
 }
 
-// Whether the explanations are on.
-export function explanationsOn() {
-  return on;
-}
-
 // The step put away: by the next press, or by demo mode being switched off.
 function endStep(layer = shield) {
   if (layer) layer.remove();
@@ -797,7 +787,7 @@ function onDown(event) {
 }
 
 function onTap(event) {
-  if (!on || !narrow() || shield || pendingStep || walking()) return;
+  if (!on || !narrow() || shield || pendingStep) return;
   const hit = pressed || hintAt(event.target, event.clientX, event.clientY);
   pressed = null;
   if (!hit || seen.has(hit.id) || (FIXED[hit.id] && dismissed.has(FIXED[hit.id]))) return;
@@ -813,9 +803,8 @@ function onTap(event) {
     // no hint over it. A tap on the chart that pinned nothing still has one.
     if (hit.id === 'chartYear' && performance.now() - yearTapAt < 1500) return;
     if (document.contains(hit.target)) {
-      // A dialog the tap opened over it: the hint can wait for another tap.
-      // Under a layer the tap opened, such as the calculation window: the hint
-      // over it, without a ring round what cannot be seen.
+      // Under a layer the tap opened: the hint over it, without a ring round
+      // what cannot be seen.
       if (underLayer(hit.target, hit.target.getBoundingClientRect(), { x, y })) {
         step({ id: hit.id, target: null });
         return;
@@ -883,7 +872,6 @@ export function initDemo() {
       }, 140);
     }
   });
-  document.addEventListener('hvStateChanged', schedule);
   // Another parameter in the editor: its note may show again.
   document.addEventListener('change', event => {
     if (event.target && event.target.id === 'time-variant-param') {

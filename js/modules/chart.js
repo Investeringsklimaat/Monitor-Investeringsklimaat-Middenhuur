@@ -52,26 +52,6 @@ let originalIRRData = null;
 // together.
 let cloudBases = [];
 let cloudBasesInUse = false;
-// Lines drawn beside the settled defaults, never in place of them: the market
-// once events are in force, and the Plan tab's own investment. Same colours and
-// styles, at a lower opacity, and without the dot cloud.
-let planValues = null;
-let eventIrrValues = null;
-let eventCapmValues = null;
-const SIDE_OPACITY = 0.45;
-// The checkbox in the legend. It is there only while there is a line of the
-// reader's own to show, it is on until the reader says otherwise, and it holds
-// its answer through every recalculation for as long as the page is open.
-let customShown = true;
-let holdingLegend = false;
-
-// The checkbox, drawn as the legend item's own mark: a box with the line's
-// colour inside it, or an empty one, and the line's dot beside it. It is drawn
-// in the room one mark has, so the legend keeps its spacing.
-const BOX = 'M0,0.75h7.5v7.5h-7.5z M1.1,1.85v5.3h5.3v-5.3z';
-const TICK = ' M2.3,3.05h2.9v2.9h-2.9z';
-const DOT = ' M9,4.5a1.5,1.5 0 1,0 3,0a1.5,1.5 0 1,0 -3,0';
-const CHECKBOX = { on: `path://${BOX}${TICK}${DOT}`, off: `path://${BOX}${DOT}` };
 let layers = null;
 let renderedView = null;
 let highlightedYear = null;
@@ -85,12 +65,11 @@ function mulberry32(seed) {
   };
 }
 
-// The same cloud the Chart.js version generated (generateIRRDistribution):
-// `count` layers of the year's fifty, each one a layer spread of up to +/-4
-// points weighted into a tent by layer number, plus +/-1 noise and a +/-1.5
-// sine wave, offset from the IRR line. The only change is the seeded generator.
-// Per-dot size, shape and a small horizontal dodge in pixels are drawn here
-// too, so the dots keep their look while their values move.
+// `count` layers of the year's fifty dots, each one a layer spread of up to
+// +/-4 points weighted into a tent by layer number, plus +/-1 noise and a
+// +/-1.5 sine wave, offset from the IRR line. Per-dot size, shape and a small
+// horizontal dodge in pixels are drawn here too, so the dots keep their look
+// while their values move.
 function buildLayers(yearCount, seed = CLOUD_SEED, count = CLOUD_LAYERS) {
   const rand = mulberry32(seed);
   const n = count;
@@ -120,8 +99,6 @@ function cloudLines() {
   return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
 }
 
-
-
 // How a year's fifty dots are shared out between the lines: all fifty to one
 // line, and as near an equal share as fifty allows between three (17, 17, 16),
 // so the average's tab is no denser than a type's.
@@ -134,7 +111,7 @@ function cloudShares(lineCount) {
 // A layer set per line, each of that line's share and seeded from its own place
 // in the list, so the three clouds of the average's tab are three draws rather
 // than one cloud copied to three heights. One line takes the whole fifty from
-// the first seed, which is the cloud a type's tab has always drawn.
+// the first seed.
 function ensureLayers() {
   const shares = cloudShares(cloudLines().length);
   const stale = !layers
@@ -186,8 +163,7 @@ function stats(values) {
 // The dashed reference is the line of the tab in force at its default settings
 // and data (on the average's tab the mean of the three types at theirs), handed
 // over with every line drawn. It is shown only once an edit has moved the line
-// away from it, the rule the Chart.js version used: no line, no legend row, no
-// tooltip row before that, all three from here.
+// away from it: no line, no legend row and no figure before that.
 // Departs: some year shows a different figure on two decimals, the test the
 // cards' grey change against the default uses too (shown.js shownDiffers).
 export function referenceDeparts(irr, reference) {
@@ -198,35 +174,6 @@ function referenceShown() {
   return referenceDeparts(irrValues, originalIRRData);
 }
 
-// A side line is drawn only once there is something to draw that is not
-// already the default line.
-const hasValues = v => Array.isArray(v) && v.some(x => Number.isFinite(x));
-const departs = (values, from) => hasValues(values)
-  && values.some((v, i) => Number.isFinite(v) && Math.abs(v - (from[i] ?? 0)) > 0.005);
-
-// Nothing is added to the chart until it would say something the default line
-// does not: a plan with no changes, or events that miss every holding window,
-// draw no line at all.
-function planShown() { return departs(planValues, irrValues); }
-function eventIrrShown() { return departs(eventIrrValues, irrValues); }
-function eventCapmShown() { return customShown && departs(eventCapmValues, capmValues); }
-
-// Events and a plan are both the reader's own doing, so the chart carries one
-// line for them, not two: the plan where there is one, since a plan is already
-// priced with the market events in force, and the events alone where there is
-// not. It keeps the look it has always had in either case — the plan's own
-// colour, or the IRR line's colour beside the IRR line.
-function customCurve() {
-  if (planShown()) return { values: planValues, color: COLORS.plan, opacity: 0.95, width: 2.5 };
-  if (eventIrrShown()) {
-    return { values: eventIrrValues, color: COLORS.irr, opacity: SIDE_OPACITY, width: 3.5 };
-  }
-  return null;
-}
-
-// What is drawn: the line there is to draw, unless the checkbox says no.
-function customIrr() { return customShown ? customCurve() : null; }
-
 function yMax() {
   const lineValues = [
     ...irrValues.filter(v => Number.isFinite(v)),
@@ -235,9 +182,6 @@ function yMax() {
     // On the average's tab the cloud is drawn around the three types' own
     // lines, which the axis has to hold too, or their dots would be clipped.
     ...cloudLines().flat().filter(v => Number.isFinite(v))
-    // The plan's line and the lines with events are additions. They are clipped
-    // by the axis the default lines set rather than rescaling it: the chart the
-    // page has always drawn stays where it is.
   ];
   if (!lineValues.length) return Y_MAX_BASE;
   return Math.max(Y_MAX_BASE, Math.ceil(Math.max(...lineValues) * 1.15 / 2) * 2);
@@ -455,7 +399,7 @@ function yAxisLeft(min, max) {
 }
 
 // Over the chart's top lies the title row (css/cards.css). The legend is drawn
-// into that row, centred over the chart as it has always been, where it clears
+// into that row, centred over the chart, where it clears
 // what is in the row; where it does not, it goes under the row. The note on
 // what the dots or the boxes are comes next, and the plot starts under it.
 //
@@ -656,7 +600,6 @@ function endLabel(color) {
 
 function lineSeries() {
   const refShown = referenceShown();
-  const custom = customIrr();
 
   return [
     {
@@ -702,47 +645,7 @@ function lineSeries() {
       lineStyle: { width: 2, type: [6, 5], color: COLORS.ref, opacity: refShown ? 0.95 : 0 },
       itemStyle: { color: '#fff', borderColor: COLORS.ref, borderWidth: 1.5,
         opacity: refShown ? 0.95 : 0 }
-    },
-    {
-      // The DCF as the reader has set it — their plan, or the market events —
-      // beside the default line rather than in place of it. The legend's entry
-      // for it is the series below, not this one: a legend mark takes the size
-      // of its line's own dots, which leaves no room for a checkbox.
-      id: 'irr-custom',
-      type: 'line',
-      z: 6,
-      data: (custom && custom.values) || [],
-      symbol: 'circle',
-      symbolSize: 7,
-      itemStyle: { color: custom ? custom.color : COLORS.plan, borderColor: '#fff',
-        borderWidth: 1.5, opacity: custom ? 1 : 0 },
-      lineStyle: { width: custom ? custom.width : 2.5, color: custom ? custom.color : COLORS.plan,
-        opacity: custom ? custom.opacity : 0 },
-      emphasis: { scale: 1.4 }
-    },
-    {
-      id: 'capm-custom',
-      name: i18n.t('CAPM norm with customized DCF'),
-      type: 'line',
-      z: 4,
-      data: eventCapmValues || [],
-      symbol: 'circle',
-      symbolSize: 6,
-      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5,
-        opacity: eventCapmShown() ? SIDE_OPACITY : 0 },
-      lineStyle: { width: 2.5, color: COLORS.capm, opacity: eventCapmShown() ? SIDE_OPACITY : 0 },
-      emphasis: { scale: 1.3 }
-    },
-    // Nothing is drawn from this: it carries the name the legend shows for the
-    // reader's own line, and with no line of its own the legend gives its mark
-    // the whole of the room a mark has — the checkbox and the line's dot.
-    ...(customCurve() ? [{
-      id: 'irr-custom-key',
-      name: i18n.t('IRR with customized DCF'),
-      type: 'line',
-      data: [],
-      silent: true
-    }] : [])
+    }
   ];
 }
 
@@ -812,16 +715,7 @@ function buildOption() {
         // three filled segments instead.
         ...(referenceShown()
           ? [{ name: i18n.t('Reference IRR'), icon: 'path://M0,3h7v2h-7z M10,3h7v2h-7z M20,3h7v2h-7z' }]
-          : []),
-        // The reader's own line keeps its place in the legend whether it is
-        // drawn or not: the checkbox on it is how it is brought back.
-        ...(customCurve()
-          ? [{ name: i18n.t('IRR with customized DCF'),
-               icon: customShown ? CHECKBOX.on : CHECKBOX.off,
-               itemStyle: { color: customCurve().color } }]
-          : []),
-        ...(eventCapmShown()
-          ? [{ name: i18n.t('CAPM norm with customized DCF'), icon: 'circle' }] : [])
+          : [])
       ];
 
   // Which term each item names: the IRR lines and the CAPM norm's.
@@ -842,11 +736,8 @@ function buildOption() {
       itemHeight: 9,
       itemGap: 16,
       textStyle: { fontFamily: MONO, fontSize: 11, color: '#374151' },
-      // The legend takes a click only while the checkbox is in it, and only
-      // the checkbox acts on one: every item stays drawn (see bindLegend), so
-      // the default lines and the cloud are not the legend's to hide.
-      selectedMode: !isBox && customCurve() ? 'multiple' : false,
-      selected: Object.fromEntries(legendData.map(item => [item.name, true]))
+      // The lines and the cloud are not the legend's to hide
+      selectedMode: false
     },
     // The crosshair of the hovered year, without a box of figures: the
     // figures stand at their points (drawFigures) and the four cards above the
@@ -1155,20 +1046,6 @@ export function liftYear(year) {
   applyEditorYear();
 }
 
-// The checkbox on the reader's own line. ECharts' own idea of a hidden series
-// is not used for it: the click is taken as the checkbox being set, the legend
-// is put back the way it was, and the line is drawn or not on the next pass.
-function bindLegend() {
-  chart.on('legendselectchanged', event => {
-    if (holdingLegend) return;
-    if (event.name === i18n.t('IRR with customized DCF')) customShown = !customShown;
-    holdingLegend = true;
-    chart.setOption(buildOption(), false);
-    holdingLegend = false;
-    placeTop();
-  });
-}
-
 // The year labels and the period labels depend on the width, so a resize
 // (a window made narrower, a tablet turned) sets them again.
 function handleResize() {
@@ -1198,7 +1075,7 @@ export function destroyChart() {
   stopWatchingSize = null;
 }
 
-// Initialize chart. referenceData is the dashed reference (the line of the tab
+// A new chart. referenceData is the dashed reference (the line of the tab
 // in force at its defaults); without it the initial IRR line is used.
 export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null) {
   if (!chartContainer) return null;
@@ -1216,7 +1093,6 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
   chart = echarts.init(chartContainer, null, { renderer: 'canvas' });
   bindAxisPointer();
   bindKeys(chartContainer);
-  bindLegend();
   if (stopWatchingSize) stopWatchingSize();
   stopWatchingSize = watchSize(chartContainer, handleResize);
 
@@ -1228,11 +1104,10 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
   return chart;
 }
 
-// Update chart with new data. main.js fires this twice for one investor-type
-// click, so it has to be a merge that lands on the same result both times.
-// referenceData, when given, is the dashed reference for the line handed over:
-// the two always arrive together, so a type switch never reads the new tab's
-// reference against the old tab's line.
+// New figures, merged into the chart: the same figures give the same drawing
+// however often they are handed over. referenceData, when given, is the dashed
+// reference for the line handed over: the two always arrive together, so a type
+// switch never reads the new tab's reference against the old tab's line.
 export function updateChart(newIRRValues, newRequiredReturnValues, referenceData = null) {
   if (!chart) return;
 
@@ -1248,27 +1123,6 @@ export function updateChart(newIRRValues, newRequiredReturnValues, referenceData
   chart.setOption(buildOption(), viewChanged);
   renderedView = view;
   changed();
-}
-
-// The Plan tab hands over what it has: its own investment, and the market once
-// the events are in force. Either may be null, and the default lines and the
-// dot cloud are untouched by both.
-export function setSideCurves({ plan = undefined, eventIrr = undefined, eventCapm = undefined } = {}) {
-  const clean = v => (Array.isArray(v) && v.length ? v : null);
-  const before = JSON.stringify([planValues, eventIrrValues, eventCapmValues]);
-  if (plan !== undefined) planValues = clean(plan);
-  if (eventIrr !== undefined) eventIrrValues = clean(eventIrr);
-  if (eventCapm !== undefined) eventCapmValues = clean(eventCapm);
-  if (!chart || before === JSON.stringify([planValues, eventIrrValues, eventCapmValues])) return;
-  // A merge keeps the cloud and the default lines exactly where they are; the
-  // box view has no side lines to merge into, so it is rebuilt.
-  chart.setOption(buildOption(), view === 'boxplot');
-  renderedView = view;
-  placeTop();
-}
-
-export function setPlanCurve(values) {
-  setSideCurves({ plan: values });
 }
 
 /**
@@ -1308,8 +1162,8 @@ export function setCloudBases(values, inUse = true) {
   changed();
 }
 
-// Re-render on a language change so the legend and tooltip pick up the new
-// labels. Series names carry the translated text, so this is a full rebuild.
+// Re-render on a language change so the legend picks up the new labels.
+// Series names carry the translated text, so this is a full rebuild.
 document.addEventListener('languageChanged', () => {
   if (!chart) return;
   highlightedYear = null;

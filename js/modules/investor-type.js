@@ -1,9 +1,6 @@
 // investor-type.js - The investor-type buttons: which type is active, the
 // settings each type brings with it, and the line under the buttons: the
 // type's settings in brief, or on the average's tab what the average is.
-//
-// Moved out of main.js as it was; the page hands over what it shares with
-// initInvestorType().
 
 import { setTypeSettings } from './api.js';
 import * as D from './dataset.js';
@@ -11,19 +8,16 @@ import * as inputs from './inputs.js';
 import i18n, { INPUTS_TEXT } from '../i18n.js';
 import { formatNumber } from './utils.js';
 
-let controls = null;
-let stateManager = null;
 let updateIRRData = null;
 let updateRequiredReturnData = null;
 let updateSensitivity = async () => {};
 let applyTypeView = () => {};
 
-// The page's control references, its state manager, the recalculations a click
-// on a type starts (the chart, the norm and the sensitivity readout), and what
-// the page puts in or out of view for the type chosen (the average has no loan
-// share, spread or period of its own).
+// The recalculations a click on a type starts (the chart, the norm and the
+// sensitivity readout), and what the page puts in or out of view for the type
+// chosen (the average has no loan share, spread or period of its own).
 export function initInvestorType(page) {
-  ({ controls, stateManager, updateIRRData, updateRequiredReturnData } = page);
+  ({ updateIRRData, updateRequiredReturnData } = page);
   if (page.updateSensitivity) updateSensitivity = page.updateSensitivity;
   if (page.applyTypeView) applyTypeView = page.applyTypeView;
   // The average is worked out from each type's settings as they stand.
@@ -44,23 +38,13 @@ export function typeSettings(type) {
 }
 
 // The type in force. The page opens on the average (OPENING_TYPE, which is not
-// DEFAULT_INVESTOR_TYPE: that one is still the settings every type falls back
-// on and the dashed reference), and one of the four tabs is always in force: clicking the one already open does nothing, so there
-// is no state in which no type is chosen.
+// DEFAULT_INVESTOR_TYPE: that one is the settings every type falls back on).
+// One of the four tabs is always in force: clicking the one already open does
+// nothing, so there is no state in which no type is chosen.
 let activeInvestorType = D.OPENING_TYPE;
 
-// Set while an investor-type click is still recalculating, so anything waiting
-// on it can wait for the real thing instead of guessing a delay.
-let pendingRecalculation = false;
-
-// The active type and whether a click on a type is still recalculating, for the
-// page, which reads them but leaves them to this module to set.
 export function activeType() {
   return activeInvestorType;
-}
-
-export function recalculating() {
-  return pendingRecalculation;
 }
 
 export function initializeInvestorPresets() {
@@ -68,9 +52,7 @@ export function initializeInvestorPresets() {
   buttons.forEach(button => {
     button.addEventListener('click', async () => {
       const type = button.getAttribute('data-preset');
-      // A click on the type already in force changes nothing. It used to
-      // deselect it, which recalculated the whole chart on the type-less
-      // settings and taxes — the jump the reader saw on clicking a tab twice.
+      // A click on the type already in force changes nothing.
       if (!type || type === activeInvestorType) return;
 
       activeInvestorType = type;
@@ -81,17 +63,10 @@ export function initializeInvestorPresets() {
       applyTypeView(type);
       updateTypeSummary();
 
-      pendingRecalculation = true;
-      try {
-        await updateIRRData();
-        await updateRequiredReturnData();
-        // The readout above the editor is a return, so it is the type's own:
-        // worked out again here, or it would keep the one before the switch
-        // until another parameter tab was opened.
-        await updateSensitivity();
-      } finally {
-        pendingRecalculation = false;
-      }
+      await updateIRRData();
+      await updateRequiredReturnData();
+      // The readout above the editor is a return, so it is the type's own
+      await updateSensitivity();
     });
   });
 

@@ -78,10 +78,6 @@ export function shownYear() {
   return state ? state.shown() : null;
 }
 
-export function yearState() {
-  return state;
-}
-
 // Told of the year the cards show, whenever it changes (the curve editor marks
 // it as the chart does).
 const shownWatchers = [];
@@ -97,8 +93,7 @@ export function holdYear(year) {
   else state.hold(year);
 }
 
-// The four cards' figures for a year, from the chart's own series. Exported for
-// tests and for the slim bar.
+// The four cards' figures for a year, from the chart's own series.
 export function figuresFor(year) {
   const s = getSeries();
   const i = s.years.findIndex(y => String(y) === String(year));
@@ -317,7 +312,7 @@ function renderPin(snap) {
 // as shown (2.84 against 2.78 is +0.06), so the IRR card and the difference
 // card agree, shown once those figures differ, the test the dashed reference
 // line is drawn by too (shown.js).
-export function deltaText(now, was) {
+function deltaText(now, was) {
   if (!Number.isFinite(now) || !Number.isFinite(was) || !shownDiffers(now, was)) return '';
   const t = text();
   return `${num(shownDiff(now, was), true)} ${t.pp} ${t.vsDefault}`;

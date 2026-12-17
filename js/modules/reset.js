@@ -6,9 +6,7 @@
 // the shared state replaced, in one step (StateManager.resetTo), the editor
 // given the new series, and the chart rebuilt. A rebuilt chart tells the
 // editor at once (onPlotChange in chart.js), and the editor reads the
-// published series as it draws; read in between a clearing and a new read, as
-// before, it found null there, and on a phone with the Market group closed
-// the reset stopped half way with the edit still in place.
+// published series as it draws, so it must never find them cleared.
 
 import { resetToDefaults, getParameterData } from './api.js';
 

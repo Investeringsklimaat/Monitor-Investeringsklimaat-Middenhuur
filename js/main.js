@@ -19,20 +19,13 @@ import {
   editedParams,
   heldEdits,
 } from './modules/api.js';
-import {
-  showLoading,
-  hideLoading,
-  showCalculating,
-  hideCalculating,
-} from './modules/utils.js';
 import { StateManager } from './modules/state-manager.js';
 import { restoreDefaults } from './modules/reset.js';
 import { initSensitivity, updateSensitivities } from './modules/sensitivity.js';
-import { initTabs, initializeTabNavigation } from './modules/tabs.js';
+import { initializeTabNavigation } from './modules/tabs.js';
 import {
   initInvestorType,
   activeType,
-  recalculating,
   initializeInvestorPresets,
   updateTypeSummary,
   typeSettings,
@@ -47,13 +40,10 @@ import { initDemo, setLegendLookup } from './modules/demo.js';
 import * as engine from './modules/engine.js';
 import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
 
-// Initialize state manager
 const stateManager = new StateManager();
 
-// UI elements reference
+// The page's elements, and the curve editor (controls.verticalSliders)
 const elements = {};
-
-// UI controls reference
 const controls = {};
 
 // The reference settings per type and the taxes in force, read from the data
@@ -64,8 +54,7 @@ let investorTaxRates = {};
 // The sensitivity readouts are about the line in force: the active type, and
 // the settings and edits it is drawn with.
 initSensitivity({ elements, stateManager, investorType: activeType, settings: currentSettings });
-initTabs({ elements, controls, stateManager });
-initInvestorType({ controls, stateManager, updateIRRData, updateRequiredReturnData,
+initInvestorType({ updateIRRData, updateRequiredReturnData,
                    applyTypeView, updateSensitivity: updateAllSensitivities });
 
 // The Data tab's result rows are the chart's own: each type's return on the
@@ -98,9 +87,7 @@ setLiveResults({
   },
 });
 
-// Initialize application
 document.addEventListener('DOMContentLoaded', async () => {
-  // Initialize i18n and apply translations
   i18n.updateDOM();
 
   // The published data, and what the page is drawn with.
@@ -108,17 +95,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   investorSettingsConfig = D.data().investorSettings;
   investorTaxRates = D.investorTaxRates();
 
-  // Get UI references
   getUIReferences();
-
-  // Initialize language switcher
   initializeLanguageSwitcher();
   initDemo();
   // The legend is drawn on the chart's canvas: the chart says which item, and
   // so which term, lies under the pointer.
   setLegendLookup(legendItemAt);
 
-  // Initialize controls
   initializeControls();
 
   // The first chart: the type in force at its defaults, the CAPM norm the
@@ -144,12 +127,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   joinEditorToChart();
   initializeCompareLink();
 
-  // Load initial parameter data
+  // The editor's first parameter
   if (elements.timeVariantParam) {
     await loadParameterData(elements.timeVariantParam.value);
   }
 
-  // Initialize tab navigation
   initializeTabNavigation();
 
   // The Investor and Model groups beside the editor, and the page following
@@ -164,23 +146,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   inputs.onChange(scheduleRecalculation);
   initializeInputLinks();
 
-  // Initialize chart type toggle
   initializeChartTypeToggle();
-
-  // Initialize investor-type preset buttons
   initializeInvestorPresets();
 
   updateResetButtons();
   updateGroupSensitivities();
 });
 
-/**
- * The lines the page opens on.
- *
- * The active type at its defaults, the same line again as the dashed reference
- * (hidden until an edit moves the line), and the CAPM norm from the published risk-free rate, beta, equity
- * risk premium and liquidity premium.
- */
 // A type's settings as the page opens on them.
 function settingsFor(type) {
   const s = D.investorDcfSettings(type);
@@ -188,6 +160,13 @@ function settingsFor(type) {
     longtermInflation: 0.022, mortgageSpread: s.mortgage_spread, useCpbExit: true };
 }
 
+/**
+ * The lines the page opens on.
+ *
+ * The active type at its defaults, the same line again as the dashed reference
+ * (hidden until an edit moves the line), and the CAPM norm from the published
+ * risk-free rate, beta, equity risk premium and liquidity premium.
+ */
 function firstPaint() {
   const type = activeType();
   const active = irrCurve(settingsFor(type), type);
@@ -337,7 +316,7 @@ function updateResetButtons() {
   refreshMarks();
 }
 
-// Initialize chart type toggle
+// The line and box view buttons above the chart.
 function initializeChartTypeToggle() {
   const lineChartBtn = document.getElementById('line-chart-btn');
   const boxplotBtn = document.getElementById('boxplot-btn');
@@ -352,7 +331,6 @@ function initializeChartTypeToggle() {
       lineChartBtn.setAttribute('aria-pressed', 'true');
       boxplotBtn.setAttribute('aria-pressed', 'false');
       setChartNote('Cloud note');
-      // Redraw chart with current data
       updateChart(stateManager.irrData, stateManager.requiredReturnData);
     }
   });
@@ -365,7 +343,6 @@ function initializeChartTypeToggle() {
       boxplotBtn.setAttribute('aria-pressed', 'true');
       lineChartBtn.setAttribute('aria-pressed', 'false');
       setChartNote('Box note');
-      // Redraw chart as box plot
       updateChart(stateManager.irrData, stateManager.requiredReturnData);
     }
   });
@@ -400,7 +377,6 @@ document.addEventListener('languageChanged', () => {
   updateTypeSummary();
 });
 
-// Initialize language switcher
 function initializeLanguageSwitcher() {
   const langButtons = document.querySelectorAll('.lang-btn');
 
@@ -408,13 +384,10 @@ function initializeLanguageSwitcher() {
     btn.addEventListener('click', () => {
       const lang = btn.dataset.lang;
       i18n.setLanguage(lang);
-
-      // Update active state
       langButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
     });
 
-    // Set active button based on current language
     if (btn.dataset.lang === i18n.getCurrentLanguage()) {
       btn.classList.add('active');
     } else {
@@ -423,15 +396,11 @@ function initializeLanguageSwitcher() {
   });
 }
 
-// Get UI element references
 function getUIReferences() {
-  // Time variant elements
   elements.timeVariantParam = document.getElementById('time-variant-param');
   elements.tvpSensitivityValue = document.getElementById('tvp-sensitivity-value');
   elements.verticalSlidersContainer = document.getElementById('vertical-sliders-container');
   elements.resetSliderParam = document.getElementById('reset-slider-param');
-
-  // Results and charts
   elements.resetButton = document.getElementById('reset-defaults');
   elements.chartContainer = document.getElementById('returnChart');
 }
@@ -452,22 +421,20 @@ function joinEditorToChart() {
   onShownYear(year => editor.setCurrentYear(year));
   editor.setCurrentYear(shownYear());
   yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
-  // On a phone a tap on the chart's year pins it as before, and picks that
-  // year in the editor as well: its field shows, with the keyboard.
+  // On a phone a tap on the chart's year pins it and picks that year in the
+  // editor as well: its field shows, with the keyboard.
   document.addEventListener('hvYearClick', event => editor.pickFromChart(event.detail.year));
 }
 
-// Initialize controls
 function initializeControls() {
-  // The same for the select behind the parameter tabs: it starts on the tab
-  // marked as open, or the editor would hold one parameter under another's tab.
+  // The select behind the parameter tabs starts on the tab marked as open, or
+  // the editor would hold one parameter under another's tab.
   const openTab = document.querySelector('.tv-tab[aria-selected="true"]');
   if (openTab && elements.timeVariantParam) {
     elements.timeVariantParam.value = openTab.dataset.param;
   }
 
-  // Per-year values of the selected parameter, edited on a line chart. It
-  // keeps the sliders' interface, so every edit takes the same path.
+  // Per-year values of the selected parameter, edited on a line chart.
   controls.verticalSliders = new CurveEditor(
     elements.verticalSlidersContainer,
     editorChanged,
@@ -511,7 +478,6 @@ function initializeControls() {
     });
   });
 
-  // Setup event listeners
   if (elements.timeVariantParam) {
     elements.timeVariantParam.addEventListener('change', handleParameterChange);
     showPriceNote();
@@ -527,27 +493,20 @@ function initializeControls() {
   }
 }
 
-// Load parameter data
+// A parameter into the editor: from the cache where it has been shown before,
+// read from the data where not.
 async function loadParameterData(paramType) {
-  showLoading();
-
   try {
-    // Save current parameter state before switching
     stateManager.saveCurrentParameterState();
-
-    // Update current parameter
     stateManager.setCurrentParameter(paramType);
 
-    // Check if we already have state for this parameter
     if (stateManager.hasParameterState(paramType)) {
-      // Restore parameter state and update UI
       const paramState = stateManager.restoreParameterState(paramType);
 
       controls.verticalSliders.setData(
         paramState.years, paramState.values, paramType, paramState.unit);
 
-      // The readout is this parameter's own, so it is worked out with it: left
-      // for later, the one before stood beside the new parameter meanwhile.
+      // The readout is this parameter's own, so it is worked out with it.
       updateAllSensitivities();
       updateResetButtons();
       return;
@@ -560,10 +519,7 @@ async function loadParameterData(paramType) {
       return;
     }
 
-    // Process years and values
     const processedData = stateManager.processParameterData(data);
-
-    // Setup vertical sliders
     controls.verticalSliders.setData(
       processedData.years, processedData.values, paramType, processedData.unit);
 
@@ -571,7 +527,6 @@ async function loadParameterData(paramType) {
   } catch (error) {
     console.error('Error loading parameter data:', error);
   } finally {
-    hideLoading();
     updateResetButtons();
   }
 }
@@ -582,9 +537,8 @@ function currentSettings() {
   return inputs.engineSettings(activeType());
 }
 
+// The line of the tab in force on the settings and edits in force.
 async function updateIRRData() {
-  showLoading();
-
   try {
     const settings = currentSettings();
     const { inputs, values } = irrCurve(settings, activeType());
@@ -592,56 +546,40 @@ async function updateIRRData() {
     const data = {
       irr_values: values,
       years: inputs.years,
-      modified_params: inputs.edited_params,
     };
-
-    // Update state
     stateManager.updateIRRData(data);
-
-    // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
     publishAverageCloud();
 
-    // Update yearsData if needed
+    // Other years than the editor holds: the editor reads its parameter again
     if (data.years
       && (stateManager.yearsData.length !== data.years.length
         || !stateManager.yearsData.every((val, idx) => val === data.years[idx]))) {
       stateManager.yearsData = data.years;
-
-      // Reload parameter data to match new years
       loadParameterData(elements.timeVariantParam.value);
     }
   } catch (error) {
     console.error('Error updating IRR data:', error);
   } finally {
-    hideLoading();
-    hideCalculating();
     updateResetButtons();
   }
 }
 
-// Update required return data
+// The CAPM norm on the settings and edits in force.
 async function updateRequiredReturnData() {
-  showLoading();
-
   try {
     const data = await calculateRequiredReturn(inputs.get('beta'), inputs.get('liqPremium'),
       inputs.get('rfFollowsMortgage'), inputs.get('rfSeries'));
-
-    // Store required return data
     const drawn = stateManager.requiredReturnData;
     stateManager.requiredReturnData = data.required_return_values;
 
-    // Update chart, unless this norm is the one in it. The return has just been
-    // drawn, and a second drawing cuts short the move of a line with a gap,
-    // which ECharts takes for changed every time.
+    // Drawn only where this norm is not the one in the chart already.
     if (data.required_return_values.some((value, i) => value !== drawn[i])) {
       updateChart(stateManager.irrData, data.required_return_values, referenceLine());
     }
   } catch (error) {
     console.error('Error updating required return data:', error);
   } finally {
-    hideLoading();
     updateResetButtons();
   }
 }
@@ -684,10 +622,9 @@ async function applyParameterChangesRealtime() {
   return done;
 }
 
-// Apply parameter changes in real-time
+// The editor's values into the calculation, and the chart, the norm and the
+// readouts after them.
 async function applyParameterChangesNow() {
-  showLoading();
-
   try {
     const param = stateManager.currentParam;
     const values = controls.verticalSliders.getValues();
@@ -696,8 +633,6 @@ async function applyParameterChangesNow() {
     const edited = controls.verticalSliders.edits
       ? controls.verticalSliders.edits() : { years: stateManager.currentParamData.years, values };
     const settings = currentSettings();
-
-    // Update parameter values in state manager
     stateManager.updateCurrentParameterValues(values);
 
     const data = await applyParameterChanges(
@@ -710,10 +645,7 @@ async function applyParameterChangesNow() {
       return;
     }
 
-    // Update IRR data in state manager
     stateManager.updateIRRData(data);
-
-    // Update chart
     updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
     publishAverageCloud();
 
@@ -725,12 +657,10 @@ async function applyParameterChangesNow() {
   } catch (error) {
     console.error('Error applying parameter changes:', error);
   } finally {
-    hideLoading();
     updateResetButtons();
   }
 }
 
-// Event Handlers
 // The note on the sale price: the model buys below it. Its place is kept for
 // every parameter (css/curve-editor.css), so showing it moves nothing.
 function showPriceNote() {
@@ -743,37 +673,27 @@ function showPriceNote() {
 
 function handleParameterChange() {
   showPriceNote();
-  // Save the current state before switching
   stateManager.saveCurrentParameterState();
-
-  // Switch to the new parameter
   loadParameterData(elements.timeVariantParam.value);
 }
 
+// The editor's own reset button (StateManager.resetCurrentParameter).
 function handleResetParameter() {
-  showLoading();
-
   try {
-    // Reset the current parameter to its original values
     if (stateManager.resetCurrentParameter()) {
       controls.verticalSliders.resetValues(stateManager.originalParamData.values);
       applyParameterChangesRealtime();
     }
   } catch (error) {
     console.error('Error resetting parameter:', error);
-  } finally {
-    hideLoading();
   }
 }
 
 async function handleResetToDefaults() {
-  showLoading();
-  showCalculating();
-
   try {
     // Every input of the Investor and Model groups back on its default, every
-    // type's own settings included. The recalculation this announces is the
-    // one below.
+    // type's own settings included. Where one had changed, the change this
+    // announces schedules a recalculation for the next frame as well.
     inputs.resetAll();
 
     // The edits are cleared and the data read again; the shared state, the
@@ -799,10 +719,6 @@ async function handleResetToDefaults() {
   } catch (error) {
     console.error('Error resetting to defaults:', error);
   } finally {
-    hideLoading();
-    hideCalculating();
     updateResetButtons();
   }
 }
-
-export { currentSettings, recalculating };

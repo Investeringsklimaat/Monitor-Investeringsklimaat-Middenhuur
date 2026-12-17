@@ -1,9 +1,8 @@
 // xlsx.js - A spreadsheet of the tables, written in the browser.
 //
-// The Monitor's own download was built on the server. The same file is built
-// here: a plain .xlsx — a zip of a few XML parts — so the Data tab can hand it
-// over without anything behind the page. One sheet per table, the first row
-// bold and frozen, numbers as numbers and text as text.
+// A plain .xlsx — a zip of a few XML parts — so the Data tab can hand it over
+// without anything behind the page. One sheet per table, the first row bold
+// and frozen, numbers as numbers and text as text.
 //
 // The files are stored rather than compressed, which every spreadsheet program
 // reads and which needs nothing but the arithmetic below.
@@ -127,7 +126,7 @@ function zip(entries) {
 }
 
 /** A workbook from [name, rows, column widths]; the first row is the heading. */
-export function workbook(sheets) {
+function workbook(sheets) {
   const types = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package'

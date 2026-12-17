@@ -489,6 +489,8 @@ const SEQUENCES = [
           `${a.editorTop} -> ${b.editorTop}`);
         await editorChecks(this.tag, s, s.page, param);
       }
+      const tab = await s.page.$eval('.tv-tab[data-param="property_price"]', n => n.textContent.replace(/\s+/g, ' ').trim());
+      check(this.tag, 'property_price tab: "Gemiddelde verkoopprijs (€ ×1.000)"', tab === 'Gemiddelde verkoopprijs (€ ×1.000)', tab);
     },
   },
   {
@@ -602,6 +604,37 @@ const SEQUENCES = [
       st = await readPage(s.page);
       check(this.tag, 'Esc unpins', st.chip === '', `chip "${st.chip}"`);
       await editorChecks(this.tag, s, s.page, 'keyboard');
+    },
+  },
+  {
+    n: 11, tag: 'top', widths: ['desktop'],
+    name: 'the line under the type tabs, its link to Investor, and the compare link to the Data tab',
+    async run(s) {
+      const top = () => s.page.evaluate(() => {
+        const shows = id => { const n = document.getElementById(id); return Boolean(n && !n.hidden && n.getClientRects().length); };
+        return {
+          note: shows('average-note'), summary: shows('type-summary'),
+          text: (document.getElementById('type-summary') || {}).textContent || '',
+          investor: (document.getElementById('ig-tab-investor') || { getAttribute: () => null }).getAttribute('aria-selected'),
+          data: (document.getElementById('data-sources') || { style: {} }).style.display,
+          bar: shows('analysis-bar'),
+        };
+      });
+      let t = await top();
+      check(this.tag, 'average tab: the average note, no settings line', t.note && !t.summary, JSON.stringify(t));
+      await tap(s, '.investor-preset-btn[data-preset="private"]');
+      t = await top();
+      check(this.tag, 'private tab: the settings line, no average note', t.summary && !t.note && /^LTV \d+% · .+ · \d+ /.test(t.text),
+        JSON.stringify(t));
+      await tap(s, '#type-summary');
+      t = await top();
+      check(this.tag, 'the settings line opens Investor', t.investor === 'true', `Investor tab aria-selected ${t.investor}`);
+      await tap(s, '#compare-types');
+      t = await top();
+      check(this.tag, 'compare link: the Data tab shown, the type bar hidden', t.data === 'block' && !t.bar, JSON.stringify(t));
+      await tap(s, '.tab-button[data-tab="main-analysis"]');
+      await openGroup(s, 'market');
+      await editorChecks(this.tag, s, s.page, 'back from the Data tab');
     },
   },
 ];

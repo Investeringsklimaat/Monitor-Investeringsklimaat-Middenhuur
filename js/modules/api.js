@@ -1,14 +1,8 @@
-// api.js - What the page asks for, answered in this browser.
-//
-// The Monitor used to ask a server these questions. The answers are the same
-// ones, worked out here from the files under data/ (dataset.js) with the engine
-// the site has always calculated with (engine.js). The functions keep the names
-// and the shapes the page already called them by, so nothing above this file
-// had to change.
+// api.js - The chart's numbers and the editor's series, worked out from the
+// files under data/ (dataset.js) with the engine (engine.js).
 //
 // The per-year edits a reader makes live in this module for as long as the page
-// is open. They used to ride in a session cookie; there is no session here, and
-// a reload starts again from the published data.
+// is open; a reload starts again from the published data.
 
 import * as D from './dataset.js';
 import * as engine from './engine.js';
@@ -82,10 +76,10 @@ export function irrCurve(settings, investorType, ask = null) {
  *
  * Equal weights: the plain mean of the three lines. Each type keeps its own
  * loan share, rate spread and holding period — the three columns of the
- * Investor group — as the reader set them, and takes the settings the reader shares between the types (operating
- * costs, the rent spread, the long-term inflation, the exit basis) and the
- * per-year edits as they stand now. So the line is always the mean of the three
- * lines the type tabs draw.
+ * Investor group — as the reader set them, and takes the settings shared
+ * between the types (operating costs, the rent spread, the long-term
+ * inflation, the exit basis) and the per-year edits as they stand now. So the
+ * line is always the mean of the three lines the type tabs draw.
  *
  * A year one of the three cannot be priced in has no average. `legs` carries
  * the three lines themselves, which the average's tab draws its dot cloud
@@ -110,7 +104,7 @@ export function averageCurve(settings, ask = null) {
  * The CAPM norm per year.
  *
  * The norm is the property's own required return, so it does not follow the
- * loan; `levered` says so, as the page's own answer always did.
+ * loan.
  *
  * rfFollowsMortgage, on by default, moves the risk-free rate of a year by
  * whatever the reader moved that year's mortgage rate by, so the norm answers a
@@ -126,7 +120,6 @@ export async function calculateRequiredReturn(beta, liqPremium, rfFollowsMortgag
   const shift = rfFollowsMortgage ? D.mortgageRateShift(edits) : null;
   const rows = D.requiredReturns(beta, liqPremium, null, shift, rfSeries);
   return {
-    levered: false,
     required_return_values: rows.map(row => (Number.isFinite(row.value) ? row.value : 0)),
     years: rows.map(row => row.year),
   };
@@ -163,8 +156,7 @@ export async function getParameterData(param) {
     if (index >= 0) values[index] = Number(value);
   }
 
-  return { years, values, original: stored, unit: spec.unit, param,
-    display_name: spec.display_name };
+  return { years, values, original: stored, unit: spec.unit };
 }
 
 /** Apply per-year values to a parameter and give back the chart's numbers. */
@@ -199,13 +191,7 @@ export async function applyParameterChanges(param, years, values, ltv, opCost, p
     settingsOf(ltv, opCost, period, rentSpread, longtermInflation, mortgageSpread, useCpbExit),
     investorType);
 
-  return {
-    ...irrPayload(inputs.years, curve),
-    param,
-    param_years: years,
-    param_values: values,
-    modified_params: editedParams(),
-  };
+  return irrPayload(inputs.years, curve);
 }
 
 /**

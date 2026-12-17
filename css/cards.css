@@ -83,14 +83,14 @@
     height: auto;
     overflow: visible;
 }
-/* The chart's height follows the window's, so that with the curve editor's
-   curve and values at the bottom of the window the whole chart still shows
-   below the slim bar; a large screen keeps a taller chart. The title row lies
-   over its top, so the height holds that row too. */
 /* The chart takes the keyboard (js/modules/chart.js): a ring only when it was
    reached with the keyboard, not after a click on a year */
 #returnChart:focus { outline: none; }
 #returnChart:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
+/* The chart's height follows the window's, so that with the curve editor's
+   curve and values at the bottom of the window the whole chart still shows
+   below the slim bar; a large screen keeps a taller chart. The title row lies
+   over its top, so the height holds that row too. */
 .hv-main .chart-container #returnChart {
     height: clamp(426px, calc(100vh - 301px), 726px);
     min-height: 426px;
@@ -395,10 +395,9 @@ button.hv-year-chip:focus-visible { outline: 2px solid #2a78d6; outline-offset: 
 .hv-slim-diff .hv-slim-value { color: #4b5563; }
 .hv-slim-type .hv-slim-value { font-weight: 500; }
 
-/* ---------- phone ---------- */
-/* narrower four-column cards: the CAPM line wraps to more lines */
-/* between that and 1280 px the Dutch CAPM title may still wrap: the earlier
-   height, with room for a two-line title in every card */
+/* ---------- narrower windows ---------- */
+/* up to 1240 px the Dutch CAPM title may wrap: room for a two-line title in
+   every card */
 @media (max-width: 1240px) and (min-width: 1001px) {
     .hv-card { height: 136px; }
     .hv-card-label { white-space: normal; min-height: 2.7em; }
