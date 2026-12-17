@@ -1,12 +1,14 @@
-// api.js - The chart's numbers and the editor's series, worked out from the
-// files under data/ (dataset.js) with the engine (engine.js), on the model
-// inputs as they stand (inputs.js, which holds the per-year edits as well).
+// api.js - The calculation asked by its old names: the returns, the norm and
+// the editor's series on the model inputs as they stand (inputs.js, which
+// holds the per-year edits as well), worked out by results.js. The page reads
+// results.js itself; these remain for the frozen-result tests and for any
+// question about settings other than those in force.
 //
 // A reload starts again from the published data.
 
 import * as D from './dataset.js';
-import * as engine from './engine.js';
 import * as inputs from './inputs.js';
+import * as R from './results.js';
 
 // ---------------------------------------------------------------------------
 // The per-year edits, as held by the model inputs.
@@ -56,10 +58,7 @@ export function setTypeSettings(read) {
  */
 export function irrCurve(settings, investorType, ask = null) {
   if (investorType === D.AVERAGE_TYPE) return averageCurve(settings, ask);
-  const frame = D.engineInputs(investorType, inputs.heldEdits());
-  if (ask) ask(frame);
-  const values = engine.curve(frame, settings);
-  return { inputs: frame, values };
+  return R.typeLine(investorType, settings, inputs.heldEdits(), ask);
 }
 
 /**
@@ -77,18 +76,7 @@ export function irrCurve(settings, investorType, ask = null) {
  * around — the three types' dots together.
  */
 export function averageCurve(settings, ask = null) {
-  const legs = D.AVERAGE_OF.map(type => {
-    const own = ownSettings(type);
-    return irrCurve({ ...settings, ltv: own.ltv, period: own.period,
-      mortgageSpread: own.mortgage_spread }, type, ask);
-  });
-  const frame = legs[0].inputs;
-  const values = frame.years.map((_, i) => {
-    const each = legs.map(leg => leg.values[i]);
-    if (!each.every(Number.isFinite)) return null;
-    return each.reduce((a, b) => a + b, 0) / each.length;
-  });
-  return { inputs: frame, values, legs: legs.map(leg => leg.values) };
+  return R.averageLine(settings, inputs.heldEdits(), ownSettings, ask);
 }
 
 /**

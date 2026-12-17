@@ -23,7 +23,6 @@ import i18n, { INPUTS_TEXT, SENSITIVITY_TEXT } from '../i18n.js';
 import * as inputs from './inputs.js';
 import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
-import { settingSensitivity } from './sensitivity.js';
 import { termHtml } from './demo.js';
 
 const GROUPS = ['market', 'investor', 'model'];
@@ -422,22 +421,12 @@ function spreadInUse() {
 /**
  * The sensitivities beside the loan share and the holding period (each type's
  * own) and the operating costs (the tab in force), in percentage points, for
- * the latest year. Worked out by the page after a change has settled.
+ * the latest year: { year, ltv, period, opCost } as sensitivity.js readouts
+ * gives them. Handed over by the page after a change has settled.
  */
-export function updateGroupSensitivities() {
-  if (!page) return;
-  const years = page.years() || [];
-  if (!years.length) return;
-  const year = Math.max(...years);
-  const out = { year, ltv: {}, period: {}, opCost: null };
-  D.AVERAGE_OF.forEach(type => {
-    const now = inputs.engineSettings(type);
-    out.ltv[type] = settingSensitivity('ltv', year, now, type);
-    out.period[type] = settingSensitivity('period', year, now, type);
-  });
-  const active = page.activeType();
-  out.opCost = settingSensitivity('opCost', year, inputs.engineSettings(active), active);
-  sensitivities = out;
+export function updateGroupSensitivities(readout) {
+  if (!readout) return;
+  sensitivities = { year: readout.year, ltv: readout.ltv, period: readout.period, opCost: readout.opCost };
   writeSensitivities();
 }
 

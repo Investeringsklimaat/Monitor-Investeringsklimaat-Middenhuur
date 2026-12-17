@@ -1,0 +1,151 @@
+// results.js - Results: everything the page shows, worked out once for each
+// state of the model inputs (inputs.js) and handed to every place that shows
+// it.
+//
+// This is the one path from the model inputs to the arithmetic (engine.js and
+// dataset.js). For a state of the inputs (its version) it works out each of
+// the three investor types' lines once, the average as their plain mean, and
+// the CAPM norm; the lines at the defaults (the dashed reference and the
+// cards' change against it) are worked out once per visit. Nothing here draws
+// or reads the page.
+
+import * as D from './dataset.js';
+import * as engine from './engine.js';
+import * as inputs from './inputs.js';
+
+// ---------------------------------------------------------------------------
+// The arithmetic, on inputs given.
+
+/**
+ * One type's return per entry year on its settings and the edits given: the
+ * engine's numbers (inputs) and the returns (values). ask, when given, changes
+ * the engine's numbers first: a question about an input, which leaves nothing
+ * behind.
+ */
+export function typeLine(type, settings, edits, ask = null) {
+  const frame = D.engineInputs(type, edits);
+  if (ask) ask(frame);
+  return { inputs: frame, values: engine.curve(frame, settings) };
+}
+
+/**
+ * The plain mean of the three types' lines, year by year. A year one of them
+ * cannot be priced in has no average.
+ */
+export function meanLine(legs) {
+  return legs[0].map((_, i) => {
+    const each = legs.map(leg => leg[i]);
+    if (!each.every(Number.isFinite)) return null;
+    return each.reduce((a, b) => a + b, 0) / each.length;
+  });
+}
+
+/**
+ * The average of the three types: each on its own loan share, holding period
+ * and rate spread (own(type)) and the shared settings given.
+ */
+export function averageLine(settings, edits, own, ask = null) {
+  const legs = D.AVERAGE_OF.map(type => {
+    const o = own(type);
+    return typeLine(type, { ...settings, ltv: o.ltv, period: o.period,
+      mortgageSpread: o.mortgage_spread }, edits, ask);
+  });
+  return { inputs: legs[0].inputs, values: meanLine(legs.map(leg => leg.values)),
+    legs: legs.map(leg => leg.values) };
+}
+
+/**
+ * The CAPM norm per year: { year: value }, with 0 where it cannot be worked
+ * out. The risk-free rate of a year follows the reader's change to that year's
+ * mortgage rate when rfFollowsMortgage is on.
+ */
+export function normByYear({ beta, liqPremium, rfFollowsMortgage, rfSeries }, edits) {
+  const shift = rfFollowsMortgage ? D.mortgageRateShift(edits) : null;
+  const out = {};
+  for (const row of D.requiredReturns(beta, liqPremium, null, shift, rfSeries)) {
+    out[row.year] = Number.isFinite(row.value) ? row.value : 0;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The results for the inputs as they stand.
+
+let memo = null;
+
+/**
+ * The results for the model inputs as they stand, worked out once per state:
+ * {
+ *   version,          the inputs' version they belong to
+ *   years,            the chart's entry years
+ *   lines,            per type and for the average: { inputs, values }; the
+ *                     average also has legs, the three types' values
+ *   norm,             the CAPM norm per year, in the order of years
+ * }
+ */
+export function current() {
+  const version = inputs.currentVersion();
+  if (memo && memo.version === version) return memo;
+  const edits = inputs.heldEdits();
+  const lines = {};
+  for (const type of D.AVERAGE_OF) lines[type] = typeLine(type, inputs.engineSettings(type), edits);
+  const legs = D.AVERAGE_OF.map(type => lines[type].values);
+  lines[D.AVERAGE_TYPE] = { inputs: lines[D.AVERAGE_OF[0]].inputs, values: meanLine(legs), legs };
+  const years = [...lines[D.AVERAGE_OF[0]].inputs.years];
+  const norm = normByYear(inputs.sharedValues(), edits);
+  memo = { version, years, lines, norm: years.map(year => norm[year] ?? 0) };
+  return memo;
+}
+
+/** The three types' lines and the average's, by type: values only. */
+export function typeValues(snapshot = current()) {
+  return Object.fromEntries(D.AVERAGE_OF.map(type => [type, snapshot.lines[type].values]));
+}
+
+/** A type's line by year, finite values only: { year: value }. */
+export function lineByYear(type, snapshot = current()) {
+  const { inputs: frame, values } = snapshot.lines[type];
+  const out = {};
+  frame.years.forEach((year, i) => { if (Number.isFinite(values[i])) out[year] = values[i]; });
+  return out;
+}
+
+/** The norm by year, where there is one: { year: value }. */
+export function normOf(snapshot = current()) {
+  const out = {};
+  snapshot.years.forEach((year, i) => {
+    const value = snapshot.norm[i];
+    if (Number.isFinite(value) && value !== 0) out[year] = value;
+  });
+  return out;
+}
+
+// The lines as a fresh page draws them, worked out once per type.
+const references = {};
+
+/**
+ * A type's line and the norm at the defaults, with no edits: the dashed
+ * reference the live line is read against, and the cards' change against it.
+ * { irr: [...], capm: [...] } over the chart's years.
+ */
+export function reference(type) {
+  if (references[type]) return references[type];
+  const lineOf = t => typeLine(t, inputs.defaultSettings(t), {});
+  let irr;
+  let years;
+  if (type === D.AVERAGE_TYPE) {
+    const legs = D.AVERAGE_OF.map(lineOf);
+    irr = meanLine(legs.map(leg => leg.values));
+    years = legs[0].inputs.years;
+  } else {
+    const line = lineOf(type);
+    irr = line.values;
+    years = line.inputs.years;
+  }
+  const norm = {};
+  for (const row of D.requiredReturns(inputs.SHARED_DEFAULTS.beta, inputs.SHARED_DEFAULTS.liqPremium,
+    null, null, D.DEFAULT_RF_SERIES)) norm[row.year] = row.value;
+  const capm = years.map(year => (norm[year] !== undefined ? norm[year] : null));
+  references[type] = { irr, capm };
+  return references[type];
+}

@@ -10,18 +10,11 @@ import { CurveEditor } from './modules/curve-editor.js';
 import { initializeChart, updateChart, destroyChart, getView, setView,
          setCloudBases, yearPositions, irrPointAt, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
 import { initYearGuide } from './modules/year-guide.js';
-import {
-  calculateRequiredReturn,
-  getParameterData,
-  applyParameterChanges,
-  irrCurve,
-  averageCurve,
-  editedParams,
-  heldEdits,
-} from './modules/api.js';
+import { getParameterData } from './modules/api.js';
+import * as R from './modules/results.js';
 import { StateManager } from './modules/state-manager.js';
 import { restoreDefaults } from './modules/reset.js';
-import { initSensitivity, updateSensitivities } from './modules/sensitivity.js';
+import { readouts, sensitivityLine } from './modules/sensitivity.js';
 import { initializeTabNavigation } from './modules/tabs.js';
 import {
   initInvestorType,
@@ -37,7 +30,6 @@ import * as D from './modules/dataset.js';
 import { setLiveResults } from './modules/data-registry.js';
 import i18n from './i18n.js';
 import { initDemo, setLegendLookup } from './modules/demo.js';
-import * as engine from './modules/engine.js';
 import { initCards, holdYear, shownYear, onShownYear } from './modules/cards.js';
 
 const stateManager = new StateManager();
@@ -51,40 +43,20 @@ const controls = {};
 let investorSettingsConfig = {};
 let investorTaxRates = {};
 
-// The sensitivity readouts are about the line in force: the active type, and
-// the settings and edits it is drawn with.
-initSensitivity({ elements, stateManager, investorType: activeType, settings: currentSettings });
 initInvestorType({ updateIRRData, updateRequiredReturnData,
                    applyTypeView, updateSensitivity: updateAllSensitivities });
 
-// The Data tab's result rows are the chart's own: each type's return on the
-// settings and the edits in force, which is the line its tab draws, and the
-// norm as it is drawn.
+// The Data tab's result rows are the chart's own: each type's return and the
+// norm from the results as they stand, and the inputs they are worked out with.
 setLiveResults({
-  returns: type => {
-    const own = typeSettings(type);
-    const { inputs, values } = irrCurve({ ...currentSettings(), ltv: own.ltv,
-      period: own.period, mortgageSpread: own.mortgage_spread }, type);
-    const byYear = {};
-    inputs.years.forEach((year, i) => { if (Number.isFinite(values[i])) byYear[year] = values[i]; });
-    return byYear;
-  },
-  // The edits and settings those results are worked out with, for the inputs
-  // the Data tab lists beside them.
+  returns: type => R.lineByYear(type),
   inputs: () => ({
-    edits: heldEdits(),
+    edits: inputs.heldEdits(),
     shared: inputs.sharedValues(),
     types: Object.fromEntries(D.AVERAGE_OF.map(type => [type, inputs.typeValues(type)])),
     changed: marketChanged() || inputs.anyChanged(),
   }),
-  norm: () => {
-    const byYear = {};
-    stateManager.yearsData.forEach((year, i) => {
-      const value = stateManager.requiredReturnData[i];
-      if (Number.isFinite(value) && value !== 0) byYear[year] = value;
-    });
-    return byYear;
-  },
+  norm: () => R.normOf(),
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -154,85 +126,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateGroupSensitivities();
 });
 
-// A type's settings as the page opens on them.
-const settingsFor = inputs.defaultSettings;
-
 /**
- * The lines the page opens on.
- *
- * The active type at its defaults, the same line again as the dashed reference
- * (hidden until an edit moves the line), and the CAPM norm from the published
- * risk-free rate, beta, equity risk premium and liquidity premium.
+ * The lines the page opens on: the active type's line, the same line at its
+ * defaults as the dashed reference (hidden until an edit moves the line), and
+ * the CAPM norm.
  */
 function firstPaint() {
-  const type = activeType();
-  const active = irrCurve(settingsFor(type), type);
-  const market = D.marketData();
+  const results = R.current();
   return {
-    years: active.inputs.years,
-    irr: active.values,
+    years: results.years,
+    irr: results.lines[activeType()].values,
     benchmark: referenceLine(),
-    norm: active.inputs.years.map(year =>
-      (market[year] ? market[year].required_return : 0)),
+    norm: results.norm,
   };
 }
 
-/**
- * A type's line and the norm as a fresh page draws them: its default settings
- * and no edits. The cards show a change against these. Worked out once per type.
- */
-const defaultLines = {};
+// A type's line and the norm as a fresh page draws them (results.js).
 function defaultsFor(type) {
-  if (defaultLines[type]) return defaultLines[type];
-  const curveOf = t => engine.curve(D.engineInputs(t, {}), settingsFor(t));
-  let irr;
-  if (type === D.AVERAGE_TYPE) {
-    const legs = D.AVERAGE_OF.map(curveOf);
-    irr = legs[0].map((_, i) => (legs.every(l => Number.isFinite(l[i]))
-      ? legs.reduce((sum, l) => sum + l[i], 0) / legs.length : null));
-  } else {
-    irr = curveOf(type);
-  }
-  const market = D.marketData();
-  const years = D.engineInputs(type === D.AVERAGE_TYPE ? D.AVERAGE_OF[0] : type, {}).years;
-  const capm = years.map(year => (market[year] ? market[year].required_return : null));
-  defaultLines[type] = { irr, capm };
-  return defaultLines[type];
+  return R.reference(type);
 }
 
 // The dashed reference: the active tab's own line at its defaults, the mean of
 // the three types at theirs on the average's tab. The cards' small grey change
 // is read against the same line.
 function referenceLine() {
-  return defaultsFor(activeType()).irr;
+  return R.reference(activeType()).irr;
 }
 
 // Each type's own line on the settings and edits in force: the lines the Data
 // tab shows and the average's tab draws its dots around.
 function typeLines() {
-  const out = {};
-  D.AVERAGE_OF.forEach(type => {
-    const own = typeSettings(type);
-    out[type] = irrCurve({ ...currentSettings(), ltv: own.ltv,
-      period: own.period, mortgageSpread: own.mortgage_spread }, type).values;
-  });
-  return out;
+  return R.typeValues();
 }
 
 /**
- * The three lines the average's tab draws its dot cloud around.
- *
- * Only that tab has any use for them, so they are worked out only while it is
- * the tab in force; anywhere else the cloud belongs to the line in force and
- * nothing about the average is computed at all.
+ * The three lines the average's tab draws its dot cloud around. Only that tab
+ * has any use for them; anywhere else the cloud belongs to the line in force.
  */
 function publishAverageCloud() {
   if (activeType() !== D.AVERAGE_TYPE) {
     setCloudBases(null, false);
     return;
   }
-  const { legs } = averageCurve(currentSettings());
-  setCloudBases(legs, true);
+  setCloudBases(R.current().lines[D.AVERAGE_TYPE].legs, true);
 }
 
 /**
@@ -276,10 +212,19 @@ function scheduleRecalculation() {
   });
 }
 
-// The readout above the editor and the ones beside the inputs.
+// The readout above the editor and the ones beside the inputs, for the tab in
+// force and the parameter the editor shows.
+let lastReadout = null;
 function updateAllSensitivities() {
-  updateSensitivities();
-  updateGroupSensitivities();
+  lastReadout = readouts(R.current(), activeType(), stateManager.currentParam);
+  writeEditorReadout();
+  updateGroupSensitivities(lastReadout);
+}
+
+function writeEditorReadout() {
+  if (lastReadout && lastReadout.editor && elements.tvpSensitivityValue) {
+    elements.tvpSensitivityValue.innerHTML = sensitivityLine(lastReadout.editor);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -289,7 +234,7 @@ function updateAllSensitivities() {
 function marketChanged() {
   const editor = controls.verticalSliders;
   const open = Boolean(editor && editor.edits && editor.edits().years.length);
-  return open || editedParams().length > 0;
+  return open || inputs.yearChanged();
 }
 
 // The settings line under the type tabs opens the Investor group under the
@@ -372,6 +317,7 @@ function initializeCompareLink() {
 // The settings line is written from the state, in the page's language.
 document.addEventListener('languageChanged', () => {
   updateTypeSummary();
+  writeEditorReadout();
 });
 
 function initializeLanguageSwitcher() {
@@ -528,33 +474,13 @@ async function loadParameterData(paramType) {
   }
 }
 
-// The settings the engine takes for the tab in force: the shared ones and the
-// type's own (modules/inputs.js).
-function currentSettings() {
-  return inputs.engineSettings(activeType());
-}
-
 // The line of the tab in force on the settings and edits in force.
 async function updateIRRData() {
   try {
-    const settings = currentSettings();
-    const { inputs, values } = irrCurve(settings, activeType());
-
-    const data = {
-      irr_values: values,
-      years: inputs.years,
-    };
-    stateManager.updateIRRData(data);
+    const results = R.current();
+    stateManager.updateIRRData({ irr_values: results.lines[activeType()].values, years: results.years });
     updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
     publishAverageCloud();
-
-    // Other years than the editor holds: the editor reads its parameter again
-    if (data.years
-      && (stateManager.yearsData.length !== data.years.length
-        || !stateManager.yearsData.every((val, idx) => val === data.years[idx]))) {
-      stateManager.yearsData = data.years;
-      loadParameterData(elements.timeVariantParam.value);
-    }
   } catch (error) {
     console.error('Error updating IRR data:', error);
   } finally {
@@ -565,14 +491,13 @@ async function updateIRRData() {
 // The CAPM norm on the settings and edits in force.
 async function updateRequiredReturnData() {
   try {
-    const data = await calculateRequiredReturn(inputs.get('beta'), inputs.get('liqPremium'),
-      inputs.get('rfFollowsMortgage'), inputs.get('rfSeries'));
+    const norm = R.current().norm;
     const drawn = stateManager.requiredReturnData;
-    stateManager.requiredReturnData = data.required_return_values;
+    stateManager.requiredReturnData = norm;
 
     // Drawn only where this norm is not the one in the chart already.
-    if (data.required_return_values.some((value, i) => value !== drawn[i])) {
-      updateChart(stateManager.irrData, data.required_return_values, referenceLine());
+    if (norm.some((value, i) => value !== drawn[i])) {
+      updateChart(stateManager.irrData, norm, referenceLine());
     }
   } catch (error) {
     console.error('Error updating required return data:', error);
@@ -619,7 +544,7 @@ async function applyParameterChangesRealtime() {
   return done;
 }
 
-// The editor's values into the calculation, and the chart, the norm and the
+// The editor's values into the model inputs, and the chart, the norm and the
 // readouts after them.
 async function applyParameterChangesNow() {
   try {
@@ -627,24 +552,11 @@ async function applyParameterChangesNow() {
     const values = controls.verticalSliders.getValues();
     // Only the years the reader moved are sent: the rest is the data as the
     // editor read it.
-    const edited = controls.verticalSliders.edits
-      ? controls.verticalSliders.edits() : { years: stateManager.currentParamData.years, values };
-    const settings = currentSettings();
+    const edited = controls.verticalSliders.edits();
     stateManager.updateCurrentParameterValues(values);
+    inputs.replaceYears(param, edited.years, edited.values, { source: 'editor' });
 
-    const data = await applyParameterChanges(
-      param, edited.years, edited.values, settings.ltv, settings.opCost, settings.period,
-      settings.rentSpread, settings.longtermInflation, settings.mortgageSpread,
-      settings.useCpbExit, activeType());
-
-    if (data.error) {
-      console.error('Error:', data.error);
-      return;
-    }
-
-    stateManager.updateIRRData(data);
-    updateChart(stateManager.irrData, stateManager.requiredReturnData, referenceLine());
-    publishAverageCloud();
+    await updateIRRData();
 
     // The norm answers a change in the mortgage rate while the switch in the
     // Model group is on, so it is worked out again after an edit to that series.

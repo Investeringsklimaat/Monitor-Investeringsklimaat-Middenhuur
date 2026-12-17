@@ -12,21 +12,9 @@
 
 import i18n, { SENSITIVITY_TEXT } from '../i18n.js';
 import { irrCurve } from './api.js';
-import { bumpInput } from './dataset.js';
+import { bumpInput, AVERAGE_OF } from './dataset.js';
+import { engineSettings } from './inputs.js';
 import { esc, formatSigned } from './utils.js';
-
-let elements = null;
-let stateManager = null;
-let investorType = () => null;
-let settings = () => ({});
-
-// The page's element references, its state manager, and the active investor
-// type and the settings in force, which the page owns and may change at any
-// time.
-export function initSensitivity(page) {
-  ({ elements, stateManager, investorType, settings } = page);
-  document.addEventListener('languageChanged', () => render());
-}
 
 // How each per-year parameter is raised: by points or by a share of itself.
 export const EDITOR_STEPS = {
@@ -71,19 +59,42 @@ function difference(from, to) {
   return Number.isFinite(from) && Number.isFinite(to) ? to - from : null;
 }
 
-// What was last worked out, so a language switch only writes it again.
-let last = { editor: null };
+// ---------------------------------------------------------------------------
+// The readouts the page shows, for the results as they stand (results.js
+// current()): each in the latest year, the line in force taken from the
+// results rather than worked out again. Worked out once per state of the
+// inputs, tab and parameter.
 
-// Work out the editor's readout for the line in force.
-export function updateSensitivities() {
-  const type = investorType();
-  const now = settings();
-  const years = stateManager.yearsData || [];
-  if (!years.length) return;
-  const year = Math.max(...years);
-  const param = stateManager.currentParam;
-  last.editor = param ? { param, year, value: editorSensitivity(param, year, now, type) } : null;
-  render();
+let groupMemo = null;
+let editorMemo = null;
+
+/**
+ * The readouts for the tab in force (type) and the parameter the editor shows
+ * (param), on the results given:
+ * { year, editor: { param, year, value } | null, ltv: { type: value },
+ *   period: { type: value }, opCost: value }
+ */
+export function readouts(results, type, param) {
+  const year = Math.max(...results.years);
+  const groupKey = `${results.version}|${type}`;
+  if (!groupMemo || groupMemo.key !== groupKey) {
+    const ltv = {};
+    const period = {};
+    AVERAGE_OF.forEach(t => {
+      const now = engineSettings(t);
+      ltv[t] = settingSensitivity('ltv', year, now, t, results.lines[t]);
+      period[t] = settingSensitivity('period', year, now, t, results.lines[t]);
+    });
+    const opCost = settingSensitivity('opCost', year, engineSettings(type), type, results.lines[type]);
+    groupMemo = { key: groupKey, ltv, period, opCost };
+  }
+  const editorKey = `${groupKey}|${param}`;
+  if (!editorMemo || editorMemo.key !== editorKey) {
+    editorMemo = { key: editorKey, entry: param ? { param, year,
+      value: editorSensitivity(param, year, engineSettings(type), type, results.lines[type]) } : null };
+  }
+  return { year, editor: editorMemo.entry, ltv: groupMemo.ltv, period: groupMemo.period,
+    opCost: groupMemo.opCost };
 }
 
 // The sentence for one readout, as HTML: the year, the move with its sign and
@@ -94,10 +105,6 @@ export function sensitivityText(kind, entry, language = lang()) {
   const value = Number.isFinite(entry.value)
     ? `${formatSigned(entry.value, 2, language)} ${words.pp}` : '—';
   return words[kind](entry.year, `<b>${esc(value)}</b>`);
-}
-
-function write(element, html) {
-  if (element) element.innerHTML = html;
 }
 
 // The editor's readout as it is written into the page: the sentence for the
@@ -111,9 +118,4 @@ export function sensitivityLine(entry, language = lang()) {
   const ghosts = Object.keys(EDITOR_STEPS).map(param => '<span class="sens-ghost" aria-hidden="true">'
     + `${sensitivityText(param, { year: entry.year, value: -88.88 }, language)}</span>`);
   return `<span class="sens-now">${sensitivityText(entry.param, entry, language)}</span>${ghosts.join('')}`;
-}
-
-function render() {
-  if (!elements) return;
-  if (last.editor) write(elements.tvpSensitivityValue, sensitivityLine(last.editor));
 }
