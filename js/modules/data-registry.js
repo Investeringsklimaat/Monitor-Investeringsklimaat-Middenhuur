@@ -8,7 +8,8 @@
 // differs from the first type, what that one input does to that type's return.
 
 import * as D from './dataset.js';
-import * as engine from './engine.js';
+import { SHARED_DEFAULTS } from './inputs.js';
+import { typeLine } from './results.js';
 
 // A status says what kind of published figure a value is. A value with no
 // public source carries no status and no source line.
@@ -175,10 +176,9 @@ const GROUPS = [
 const MARKET_SERIES = ['property_price', 'monthly_rent', 'mortgage_rate', 'cpb_inflation',
   'price_growth', 'rent_increase', 'rf', 'erp', 'beta', 'liq'];
 
-// Model constants without a documented source (the engine's own defaults).
-const OP_COST = 0.23;
-const RENT_SPREAD = 0.01;
-const LONGTERM_INFLATION = 0.022;
+// The purchase price as a share of the average price: the engine's own rule
+// (engine.js references), no setting the reader can change. The settings with
+// a default are the model inputs' (inputs.js SHARED_DEFAULTS).
 const PRICE_SHARE = 0.8;
 
 const publishers = () => D.data().publicSources || {};
@@ -210,7 +210,7 @@ function typeInputs(type, now = null) {
   const own = (now && now.types && now.types[type]) || {};
   const pick = key => (isNum(own[key]) ? Number(own[key]) : s[key]);
   return { ltv: pick('ltv'), mortgage_spread: pick('mortgage_spread'), period: pick('period'),
-    op_cost: s.op_cost ?? OP_COST, regime: D.taxRegime(type) };
+    op_cost: s.op_cost ?? SHARED_DEFAULTS.opCost, regime: D.taxRegime(type) };
 }
 
 // The settings every type shares, as the reader has them (the defaults without
@@ -219,10 +219,10 @@ function sharedInputs(now = null) {
   const shared = (now && now.shared) || {};
   const pick = (key, fallback) => (shared[key] === undefined || shared[key] === null ? fallback : shared[key]);
   return {
-    opCost: Number(pick('opCost', OP_COST)),
-    rentSpread: Number(pick('rentSpread', RENT_SPREAD)),
-    longtermInflation: Number(pick('longtermInflation', LONGTERM_INFLATION)),
-    useCpbExit: Boolean(pick('useCpbExit', true)),
+    opCost: Number(pick('opCost', SHARED_DEFAULTS.opCost)),
+    rentSpread: Number(pick('rentSpread', SHARED_DEFAULTS.rentSpread)),
+    longtermInflation: Number(pick('longtermInflation', SHARED_DEFAULTS.longtermInflation)),
+    useCpbExit: Boolean(pick('useCpbExit', SHARED_DEFAULTS.useCpbExit)),
     edits: (now && now.edits) || {},
   };
 }
@@ -230,19 +230,20 @@ function sharedInputs(now = null) {
 /**
  * {year: return in %} for one set of inputs, on the data and the settings in
  * force: the reader's per-year edits and shared settings, so the effects under
- * the cells are the ones of the page as it stands.
+ * the cells are the ones of the page as it stands. Worked out on the results'
+ * own path (results.js typeLine), with the tax regime of the inputs given.
  */
 function irrByYear(inputs, settings = sharedInputs()) {
-  const frame = D.engineInputs(null, settings.edits);
-  frame.regime = { corporate_tax: (inputs.regime || {}).corporate_tax || {},
-    box3_components: (inputs.regime || {}).box3_components || {} };
-  const curve = engine.curve(frame, {
+  const { inputs: frame, values } = typeLine(null, {
     ltv: inputs.ltv, opCost: settings.opCost, period: inputs.period,
     rentSpread: settings.rentSpread, longtermInflation: settings.longtermInflation,
     mortgageSpread: inputs.mortgage_spread, useCpbExit: settings.useCpbExit,
+  }, settings.edits, ask => {
+    ask.regime = { corporate_tax: (inputs.regime || {}).corporate_tax || {},
+      box3_components: (inputs.regime || {}).box3_components || {} };
   });
   const out = {};
-  frame.years.forEach((year, i) => { if (Number.isFinite(curve[i])) out[year] = curve[i]; });
+  frame.years.forEach((year, i) => { if (Number.isFinite(values[i])) out[year] = values[i]; });
   return out;
 }
 
@@ -346,10 +347,10 @@ export function investorTypesPayload(year) {
     per(() => cell(pct(PRICE_SHARE))));
   add('dcf', 'rent_spread',
     { en: 'Rent growth above inflation', nl: 'Huurgroei boven inflatie' }, '%', 1,
-    per(() => cell(pct(RENT_SPREAD))));
+    per(() => cell(pct(SHARED_DEFAULTS.rentSpread))));
   add('dcf', 'longterm_inflation',
     { en: 'Inflation after the last CPB year', nl: 'Inflatie na het laatste CPB-jaar' }, '%', 1,
-    per(() => cell(pct(LONGTERM_INFLATION))));
+    per(() => cell(pct(SHARED_DEFAULTS.longtermInflation))));
 
   // 3. Taxes in force in the year
   const transfer = byId.transfer_tax ? (byId.transfer_tax.values[key] ?? null)

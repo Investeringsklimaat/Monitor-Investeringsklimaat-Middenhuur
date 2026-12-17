@@ -930,15 +930,10 @@ export function boxStatsAt(index) {
   return samples ? stats(samples) : null;
 }
 
-// Told after every drawing with new figures or a new view.
-const changeListeners = [];
-export function onChartChange(fn) {
-  changeListeners.push(fn);
-}
+// After every drawing with new figures or a new view.
 function changed() {
   if (editorYear !== null) applyEditorYear();
   renderHead();
-  changeListeners.forEach(fn => fn());
   if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();

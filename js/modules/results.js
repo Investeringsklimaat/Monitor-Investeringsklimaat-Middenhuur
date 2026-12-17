@@ -120,6 +120,29 @@ export function normOf(snapshot = current()) {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Handing the results out.
+//
+// The page decides when the results are handed out (the scheduler in
+// js/main.js), and draws its chart and cards itself; any other view that
+// shows results listens here, and is told each time with the results as they
+// stand. A view that is hidden does nothing until it is shown again.
+
+const views = new Set();
+
+/** fn(results) runs each time the page hands the results out. */
+export function onPublish(fn) {
+  views.add(fn);
+  return () => views.delete(fn);
+}
+
+/** The results as they stand, handed to every view that listens. */
+export function publish() {
+  const results = current();
+  views.forEach(fn => fn(results));
+  return results;
+}
+
 // The lines as a fresh page draws them, worked out once per type.
 const references = {};
 

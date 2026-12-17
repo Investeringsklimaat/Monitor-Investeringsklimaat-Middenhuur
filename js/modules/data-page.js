@@ -8,7 +8,7 @@ import { esc, formatNumber, formatSigned } from './utils.js';
 import { registryPayload, investorTypesPayload, comparisonRows, valueRows } from './data-registry.js';
 import { download } from './xlsx.js';
 import * as inputs from './inputs.js';
-import { onChartChange } from './chart.js';
+import { onPublish } from './results.js';
 import * as pageState from './page-state.js';
 
 const t = key => i18n.t(key);
@@ -349,10 +349,9 @@ function bind() {
   root.addEventListener('click', e => {
     if (e.target.closest('[data-download]')) { saveWorkbook(); return; }
     if (e.target.closest('[data-rf-switch]')) {
-      // The norm is worked out again on the change (main.js); the norm in the
-      // types table follows once it is drawn (onChartChange below).
+      // The norm is worked out again on the change, and the tab drawn once
+      // with it when the results are handed out (onPublish below).
       inputs.set('rfSeries', REG.rfSeries === 'bond' ? 'published' : 'bond');
-      refresh();
       return;
     }
     const link = e.target.closest('.dp-nav-link');
@@ -370,8 +369,9 @@ function bind() {
   });
   root.addEventListener('mouseleave', hideTip);
   document.addEventListener('languageChanged', render);
-  // A new norm drawn while this tab is open: the types table gives it.
-  onChartChange(() => { if (root.offsetParent) refresh(); });
+  // New results while this tab is open: drawn once with them. While it is
+  // hidden nothing is drawn; it is drawn when it is shown (showDataPage).
+  onPublish(() => { if (root.offsetParent) refresh(); });
   window.addEventListener('scroll', () => requestAnimationFrame(markSection), { passive: true });
   window.addEventListener('resize', () => requestAnimationFrame(() => { markSection(); markScroll(); placeRfLabel(); }));
   // The Data tab is hidden until it is opened: place the label once it has a size.

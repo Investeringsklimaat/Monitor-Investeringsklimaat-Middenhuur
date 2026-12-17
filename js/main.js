@@ -176,6 +176,8 @@ function publish(readoutTiming) {
   if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
   renderChart(chartFigures(R.current()));
   updateCards();
+  // and every other view that shows results (the Data tab)
+  R.publish();
   clearTimeout(readoutTimer);
   if (readoutTiming === 'now') updateReadouts();
   else readoutTimer = setTimeout(updateReadouts, READOUT_REST);
