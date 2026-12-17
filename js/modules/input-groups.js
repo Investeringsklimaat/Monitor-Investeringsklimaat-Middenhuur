@@ -34,6 +34,7 @@ import * as pageState from './page-state.js';
 import * as D from './dataset.js';
 import { esc, formatNumber, formatSigned } from './utils.js';
 import { termHtml } from './demo.js';
+import { touchScreen } from './layout.js';
 
 const GROUPS = ['market', 'investor', 'model'];
 const HINT_KEYS = { market: 'Editor hint', investor: 'Inputs hint', model: 'Inputs hint' };
@@ -129,8 +130,7 @@ function showHint() {
   const hint = document.getElementById('ig-hint');
   if (!hint) return;
   // A touch screen taps: the editor's hint says so there
-  const touch = window.matchMedia && (window.matchMedia('(hover: none)').matches
-    || window.matchMedia('(pointer: coarse)').matches);
+  const touch = touchScreen();
   let key = HINT_KEYS[pageState.get('group')];
   if (key === 'Editor hint' && editorPhone) key = 'Editor hint phone';
   else if (key === 'Editor hint' && touch) key = 'Editor hint touch';

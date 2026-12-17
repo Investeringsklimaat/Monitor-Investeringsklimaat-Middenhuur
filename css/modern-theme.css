@@ -7,21 +7,6 @@
     font-family: 'JetBrains Mono', monospace !important;
 }
 
-.top-navigation {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
-    padding: 10px 20px;
-    border-bottom: 2px solid #333;
-}
-
-.language-switcher {
-    display: flex;
-    gap: 5px;
-    align-items: center;
-}
-
 .lang-btn {
     font-family: 'JetBrains Mono', monospace;
     padding: 6px 12px;
@@ -43,46 +28,10 @@
     color: white;
 }
 
-.tab-navigation {
-    flex: 1;
-    display: flex;
-    gap: 10px;
-}
-
 body {
     font-family: 'JetBrains Mono', monospace !important;
     background-color: #f5f5f5;
     color: #1a1a1a;
-}
-
-.tab-navigation {
-    border-radius: 0;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-    background-color: #ffffff;
-    border-bottom: 1px solid #e0e0e0;
-}
-
-.tab-button {
-    border-radius: 0;
-    background-color: transparent;
-    color: #555;
-    font-weight: 400;
-    font-size: 13px;
-    padding: 12px 24px;
-    border-bottom: 2px solid transparent;
-    transition: all 0.2s ease;
-}
-
-.tab-button:hover {
-    background-color: #f0f0f0;
-    color: #000;
-}
-
-.tab-button.active {
-    background-color: transparent;
-    color: #000;
-    font-weight: 600;
-    border-bottom: 2px solid #000;
 }
 
 .investor-preset-btn {
@@ -107,10 +56,6 @@ body {
     border-color: #333;
     color: #fff;
     font-weight: 600;
-}
-
-.tab-navigation {
-    flex-wrap: wrap;
 }
 
 .chart-container {
@@ -145,28 +90,13 @@ body {
 }
 
 /* ECharts sizes its own canvas inline, so the global `canvas { height: auto
-   !important }` in responsive.css has to be overridden here or the chart
+   !important }` in styles.css has to be overridden here or the chart
    collapses to the canvas's intrinsic (device-pixel) height. */
 .chart-container #returnChart canvas {
     width: 100% !important;
     height: 100% !important;
     max-width: none !important;
 }
-.sensitivity-item {
-    border-bottom: 1px solid #f0f0f0;
-}
-
-.sensitivity-label {
-    font-size: 11px;
-    font-weight: 500;
-    color: #333;
-}
-
-.sensitivity-value {
-    font-size: 11px;
-    font-weight: 600;
-}
-
 input[type="checkbox"] {
     width: 16px;
     height: 16px;

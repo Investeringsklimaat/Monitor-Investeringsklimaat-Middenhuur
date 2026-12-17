@@ -236,6 +236,7 @@ function joinEditorToChart() {
     editor.setCurrentYear(marked);
   });
   yearGuide = initYearGuide({ editor, positions: timeline.positions });
+  timeline.onLayout(() => yearGuide.redraw());
   setYearListener({
     hover: year => focus.hover(year),
     leave: () => focus.leave(),

@@ -31,6 +31,7 @@ import { PARAMS } from './dataset.js';
 import {
   FONT_MAX, localPositions, spacingOf, isPhone, fieldFit, labelStep, keeps, editorPlot,
 } from './editor-fit.js';
+import { phoneLayout, coarsePointer } from './layout.js';
 
 // ECharts goes by the browser's name, and under Edge's it listens to pointer
 // events alone, of which it passes over every move of a finger or a pen: a
@@ -74,7 +75,7 @@ function unscaled(v, s) {
 }
 
 // px from a point that counts as pressing it; wider for a finger
-const HIT_RADIUS = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 26 : 16;
+const hitRadius = () => (coarsePointer() ? 26 : 16);
 
 export class CurveEditor {
   // onValueChange(values, finished) hears of every change the reader makes
@@ -221,7 +222,7 @@ export class CurveEditor {
     if (!this.owed && (same || (!xs && !this.xs))) return;
     this.owed = false;
     this.xs = xs;
-    this.setPhone(xs ? isPhone(spacingOf(xs)) : false);
+    this.setPhone(xs ? isPhone(spacingOf(xs), phoneLayout()) : false);
     this.draw(true);
   }
 
@@ -746,7 +747,7 @@ export class CurveEditor {
   hit(x, y) {
     if (!this.xs) return -1;
     let best = -1;
-    let bestD = HIT_RADIUS;
+    let bestD = hitRadius();
     this.values.forEach((v, i) => {
       const [, py] = this.chart.convertToPixel('grid', [this.xs[i], this.display(v)]);
       const d = Math.hypot(this.xs[i] - x, py - y);

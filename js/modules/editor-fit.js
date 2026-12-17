@@ -9,7 +9,9 @@
 // what fits at the spacing the chart gives: on a phone the years stand too
 // close to drag a point or to type under each one, so the editor takes a tap
 // on a year and one field for it; from a tablet up every year has its field
-// and its year, in a smaller font where the spacing is tight. No field is ever
+// and its year, in a smaller font where the spacing is tight. Wherever the page
+// is laid out as on a phone (layout.js) the editor works as on one too, so the
+// groups and the editor change together. No field is ever
 // left out: the editor shows its figures short enough for that (the sale price
 // in thousands of euros, curve-editor.js).
 //
@@ -62,9 +64,12 @@ export function spacingOf(xs) {
   return least;
 }
 
-/** Whether the editor works as on a phone at this year spacing. */
-export function isPhone(spacing) {
-  return Number.isFinite(spacing) && spacing < PHONE_SPACING;
+/**
+ * Whether the editor works as on a phone: in the page's phone layout
+ * (phoneLayout, from layout.js), or where the years stand too close.
+ */
+export function isPhone(spacing, phoneLayout = false) {
+  return Boolean(phoneLayout) || (Number.isFinite(spacing) && spacing < PHONE_SPACING);
 }
 
 /** The width of a year's value field where the years stand `band` px apart. */

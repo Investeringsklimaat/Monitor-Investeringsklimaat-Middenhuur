@@ -13,6 +13,7 @@ import { watchSize, formatNumber } from './utils.js';
 import { shownStanding, shownDiffers } from './shown.js';
 import { timelineLayout, yLabel, Y_LABEL_SIZE } from './timeline-frame.js';
 import { pinChip } from './year-chip.js';
+import { canHover } from './layout.js';
 
 // Stops watching the chart's container for size changes.
 let stopWatchingSize = null;
@@ -696,9 +697,8 @@ function buildOption() {
 // year with the pointer (the explanations need no hint for it, and on a phone
 // the editor's field moves to the year).
 let yearListener = { hover() {}, leave() {}, click() {}, unpin() {}, tap() {} };
-// A touch screen has no hover: a tap pins, and the crosshair it leaves behind
-// says nothing about where a pointer is.
-const canHover = () => !(window.matchMedia && window.matchMedia('(hover: none)').matches);
+// A touch screen has no hover (layout.js canHover): a tap pins, and the
+// crosshair it leaves behind says nothing about where a pointer is.
 
 export function setYearListener(listener) {
   yearListener = { ...yearListener, ...listener };

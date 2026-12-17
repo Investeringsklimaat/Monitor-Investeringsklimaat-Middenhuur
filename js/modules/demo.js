@@ -27,6 +27,7 @@
 import i18n, { DEMO_TEXT } from '../i18n.js';
 import { esc } from './utils.js';
 import * as pageState from './page-state.js';
+import { phoneLayout, canHover, touchScreen } from './layout.js';
 
 const STORE = 'hvDemo';
 const NOTE_WIDTH = 220;
@@ -170,13 +171,13 @@ const lang = () => (i18n.getCurrentLanguage() === 'en' ? 'en' : 'nl');
 // The width the page is laid out in, without a scrollbar that takes room.
 const viewWidth = () => document.documentElement.clientWidth || window.innerWidth;
 // A touch screen taps: a hint that says "click" has a version for it.
-const touch = () => window.matchMedia('(hover: none)').matches
-  || window.matchMedia('(pointer: coarse)').matches;
+const touch = touchScreen;
 const textOf = id => {
   const words = DEMO_TEXT[lang()] || {};
   return (touch() && words[`${id}Touch`]) || words[id] || '';
 };
-const narrow = () => document.documentElement.clientWidth < 700 || window.matchMedia('(hover: none)').matches;
+// Laid out as on a phone, or without hover: the hints go below their target.
+const narrow = () => phoneLayout() || !canHover();
 
 function hintAt(node, x, y) {
   const legend = legendHit(node, x, y);

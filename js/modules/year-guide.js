@@ -9,18 +9,28 @@
 // only; never on a phone, where the editor's points cannot be dragged. Its x is
 // the year's in the timeline frame (timeline-frame.js), where the chart draws
 // the year and the editor its point; positions() gives the plot's top.
+//
+// Drawn when a year is taken or let go, when the page says the chart or the
+// editor may have moved (redraw: the timeline frame's onLayout, js/main.js),
+// and on every frame while a point is dragged, which moves under the pointer.
+// A year held by a field with the keyboard costs nothing while nothing moves.
+
+import { canHover } from './layout.js';
 
 export function initYearGuide({ editor, positions }) {
   const root = document.getElementById('hv-guide');
   const frame = root && root.parentElement;
-  if (!root || !frame || !editor) return { hold() {} };
+  if (!root || !frame || !editor) return { hold() {}, redraw() {} };
   const line = root.querySelector('.hv-guide-line');
   const label = root.querySelector('.hv-guide-year');
   const border = document.querySelector('.tv-editor');
-  const touch = () => window.matchMedia && window.matchMedia('(hover: none)').matches;
 
   let year = null;
   let raf = 0;
+
+  function schedule() {
+    if (!raf) raf = requestAnimationFrame(draw);
+  }
 
   function hide() {
     root.hidden = true;
@@ -29,7 +39,7 @@ export function initYearGuide({ editor, positions }) {
   function draw() {
     raf = 0;
     if (year === null) { hide(); return; }
-    const shown = !editor.phone && !(touch() && !editor.drag);
+    const shown = !editor.phone && !(!canHover() && !editor.drag);
     const from = shown ? editor.pointAt(year) : null;
     // The line ends at the plot's top.
     const plot = shown ? positions() : null;
@@ -51,9 +61,8 @@ export function initYearGuide({ editor, positions }) {
       label.style.top = `${(border ? border.getBoundingClientRect().top : from.y) - box.top}px`;
       root.hidden = false;
     }
-    // The editor point and the plot can move without the pointer moving, so
-    // the guide is drawn again every frame while a year is held.
-    raf = requestAnimationFrame(draw);
+    // A dragged point moves with the pointer: drawn again next frame
+    if (editor.drag) schedule();
   }
 
   return {
@@ -63,9 +72,13 @@ export function initYearGuide({ editor, positions }) {
         if (raf) cancelAnimationFrame(raf);
         raf = 0;
         hide();
-      } else if (!raf) {
-        raf = requestAnimationFrame(draw);
+      } else {
+        schedule();
       }
+    },
+    // The chart or the editor may have moved: drawn again while a year is held
+    redraw() {
+      if (year !== null) schedule();
     },
   };
 }
