@@ -7,12 +7,10 @@
 // With the explanations on or off alike. Only a picture over the page: it takes
 // no pointer and changes no figure. On a touch screen it shows during a drag
 // only; never on a phone, where the editor's points cannot be dragged. Its x is
-// the chart's own for the year, which the editor's point has too (yearPositions
-// in chart.js).
+// the year's in the timeline frame (timeline-frame.js), where the chart draws
+// the year and the editor its point; positions() gives the plot's top.
 
-const ALIGNED = 2;   // px: further apart, the two years do not line up
-
-export function initYearGuide({ editor, irrPointAt, yearPositions }) {
+export function initYearGuide({ editor, positions }) {
   const root = document.getElementById('hv-guide');
   const frame = root && root.parentElement;
   if (!root || !frame || !editor) return { hold() {} };
@@ -33,12 +31,10 @@ export function initYearGuide({ editor, irrPointAt, yearPositions }) {
     if (year === null) { hide(); return; }
     const shown = !editor.phone && !(touch() && !editor.drag);
     const from = shown ? editor.pointAt(year) : null;
-    // Only the x of the chart's point is read, where there is one: whether the
-    // editor's year stands under the chart's. The line ends at the plot's top.
-    const at = shown ? irrPointAt(year) : null;
-    const plot = shown ? yearPositions() : null;
+    // The line ends at the plot's top.
+    const plot = shown ? positions() : null;
     const to = plot && Number.isFinite(plot.top) ? { y: plot.top } : null;
-    if (!from || !to || (at && Math.abs(from.x - at.x) > ALIGNED) || from.y <= to.y) {
+    if (!from || !to || from.y <= to.y) {
       hide();
     } else {
       // The guide is placed inside the frame's border, which is measured from

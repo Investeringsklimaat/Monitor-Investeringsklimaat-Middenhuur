@@ -195,8 +195,8 @@ export class CurveEditor {
     this.draw();
   }
 
-  // getPositions() gives the chart's year positions: { xs } in the window's
-  // x, one per year (yearPositions in chart.js). The editor has no positions
+  // getPositions() gives the years' positions: { xs } in the window's x, one
+  // per year (the timeline frame's, timeline-frame.js). The editor has no positions
   // of its own; it takes these on every resize or redraw of either.
   alignTo(getPositions) {
     this.getPositions = getPositions;

@@ -16,7 +16,8 @@
 // told.
 
 import { initializeChart, render as renderChart, setView, setYearListener,
-         yearPositions, irrPointAt, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
+         timelineState, liftYear, onPlotChange, legendItemAt } from './modules/chart.js';
+import { createTimelineFrame } from './modules/timeline-frame.js';
 import { initYearGuide } from './modules/year-guide.js';
 import * as R from './modules/results.js';
 import { readouts } from './modules/sensitivity.js';
@@ -80,6 +81,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const first = chartFigures(results);
     initializeChart(chartContainer, results.years, first.irr, first.norm, first.reference, first.cloud);
   }
+  // The frame the chart, the editor and the guide share: told whenever the
+  // chart draws, its plot moves or it changes width
+  timeline = createTimelineFrame(chartContainer);
+  onPlotChange(() => timeline.drawn(timelineState()));
+  timeline.drawn(timelineState());
 
   // The four cards above the chart
   initCards({ activeType, typeValues: () => R.typeValues(), defaults: type => R.reference(type), focus });
@@ -145,7 +151,7 @@ const EDITOR_REST = 120;
 const READOUT_REST = 150;
 
 let moveTimer = null;
-let frame = null;
+let pendingFrame = null;
 let readoutTimer = null;
 
 function inputsChanged(change) {
@@ -161,9 +167,9 @@ function inputsChanged(change) {
     publish('now');
     return;
   }
-  if (frame !== null) return;
-  frame = requestAnimationFrame(() => {
-    frame = null;
+  if (pendingFrame !== null) return;
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = null;
     publish('rest');
   });
 }
@@ -179,7 +185,7 @@ function flushEdits() {
 // The results as they stand handed to everything that shows them; the
 // readouts at once ('now') or once the hand rests ('rest').
 function publish(readoutTiming) {
-  if (frame !== null) { cancelAnimationFrame(frame); frame = null; }
+  if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; }
   renderChart(chartFigures(R.current()));
   updateTypeSummary();
   updateResetButtons();
@@ -304,17 +310,18 @@ function initializeLanguageSwitcher() {
   });
 }
 
-// The curve editor under the chart: its years at the chart's own year
-// positions, read again after every drawing or change of size of the chart,
-// the year the page shows marked in both, and a guide from the point held in
-// the editor up to the top of the chart's plot area. The chart tells the year
+// The curve editor under the chart: its years where the timeline frame puts
+// the chart's, again after every drawing or change of size of the chart, the
+// year the page shows marked in both, and a guide from the point held in the
+// editor up to the top of the chart's plot area. The chart tells the year
 // focus where the pointer is and what was pinned.
+let timeline = null;
 let yearGuide = null;
 function joinEditorToChart() {
   const editor = marketEditor();
   if (!editor) return;
-  editor.alignTo(yearPositions);
-  onPlotChange(() => editor.align());
+  editor.alignTo(timeline.positions);
+  timeline.onLayout(() => editor.align());
   // Market opened: on a phone the editor had no width while it was closed and
   // drew nothing, so it draws once now from what it holds
   onGroupOpen(name => { if (name === 'market') editor.refresh(); });
@@ -325,7 +332,7 @@ function joinEditorToChart() {
     marked = snap.year;
     editor.setCurrentYear(marked);
   });
-  yearGuide = initYearGuide({ editor, irrPointAt, yearPositions });
+  yearGuide = initYearGuide({ editor, positions: timeline.positions });
   setYearListener({
     hover: year => focus.hover(year),
     leave: () => focus.leave(),

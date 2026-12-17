@@ -1,10 +1,11 @@
 // editor-fit.js - Where the curve editor's years stand, and how its value
 // fields fit between them.
 //
-// The chart alone decides where each year stands (yearPositions in chart.js).
-// The editor has the chart's width and takes those positions as they are, only
-// moved from the window's x into its own box, so the two cannot drift apart
-// whatever a width, a label or an inset does. What is left to decide here is
+// The timeline frame decides where each year stands (timeline-frame.js), for
+// the chart and the editor alike. The editor has the chart's width and takes
+// those positions as they are, only moved from the window's x into its own
+// box, so the two cannot drift apart whatever a width, a label or an inset
+// does. What is left to decide here is
 // what fits at the spacing the chart gives: on a phone the years stand too
 // close to drag a point or to type under each one, so the editor takes a tap
 // on a year and one field for it; from a tablet up every year has its field

@@ -11,6 +11,7 @@ import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
 import { watchSize, formatNumber } from './utils.js';
 import { shownStanding, shownDiffers } from './shown.js';
+import { timelineLayout, yLabel, Y_LABEL_SIZE } from './timeline-frame.js';
 
 // Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
 // toggle above the chart.
@@ -331,9 +332,7 @@ export function normStanding(yearList, irr, capm, index) {
 }
 
 function periodSeries() {
-  const width = chart ? chart.getWidth() : 0;
-  const grid = buildGridRight();
-  const band = years.length ? Math.max(0, width - plotLeft - grid) / years.length : 0;
+  const { band } = currentLayout();
   const data = periodsOf(irrValues, capmValues).map(p => {
     const text = i18n.t(PERIOD_LABEL[p.kind]);
     // About 6.1 px a character at 10 px mono, and a little air either side.
@@ -364,38 +363,17 @@ function periodSeries() {
   };
 }
 
-const buildGridRight = () => (view === 'boxplot' ? 58 : 62);
 // Room under the plot for the year labels, and no more: the curve editor's
 // years follow right under them.
 const GRID_BOTTOM = 24;
 
-// The left: the widest of the axis's figures starts at the chart's left edge,
-// which is the left edge of the cards above it, and the plot starts after it.
-// Never nearer the edge than PLOT_LEFT_MIN: the curve editor's years stand
-// at this plot's, and its own figures need that room left of the first.
-const PLOT_LEFT_MIN = 36;
-const Y_LABEL_GAP = 8;
-const Y_LABEL_SIZE = 11;
-const yLabel = v => `${formatNumber(v, 0, i18n.getCurrentLanguage(), { maxDecimals: 2 })}%`;
-let measureCtx = null;
-function textWidth(text) {
-  if (measureCtx === null) {
-    try { measureCtx = document.createElement('canvas').getContext('2d') || false; } catch (e) { measureCtx = false; }
-  }
-  // Without a canvas to measure in: a monospace figure is 0.6 of its size
-  if (!measureCtx) return text.length * Y_LABEL_SIZE * 0.6;
-  measureCtx.font = `${Y_LABEL_SIZE}px ${MONO}`;
-  return measureCtx.measureText(text).width;
-}
-// Where the plot starts, and the gap the figures keep from it, for the axis
-// from min to max in steps of 2.
-let plotLeft = PLOT_LEFT_MIN;
-function yAxisLeft(min, max) {
-  let widest = 0;
-  for (let v = min; v <= max + 1e-9; v += 2) widest = Math.max(widest, textWidth(yLabel(v)));
-  widest = Math.ceil(widest);
-  const left = Math.max(PLOT_LEFT_MIN, widest + Y_LABEL_GAP);
-  return { left, margin: left - widest };
+// The plot's left and right insets, and so where each year stands, are the
+// timeline frame's (timeline-frame.js): the left from the y axis's widest
+// figure, which starts at the chart's left edge (the left edge of the cards
+// above it), the right from the view. The range of the y axis drawn last:
+let axisRange = { yMin: 0, yMax: 0 };
+function currentLayout() {
+  return timelineLayout({ width: chart ? chart.getWidth() : 0, count: years.length, view, ...axisRange });
 }
 
 // Over the chart's top lies the title row (css/cards.css). The legend is drawn
@@ -697,8 +675,8 @@ function buildOption() {
     : axisFloor([...samples.flat(), ...irrValues, ...capmValues,
       ...(referenceShown() ? originalIRRData || [] : [])]);
   const yTop = yMax();
-  const axisLeft = yAxisLeft(yMin, yTop);
-  plotLeft = axisLeft.left;
+  axisRange = { yMin, yMax: yTop };
+  const layout = currentLayout();
 
   const series = [periodSeries(), ...(isBox ? boxSeries(samples)
     : [...cloudSeries(samples), ...lineSeries()]), pinSeries()];
@@ -727,7 +705,7 @@ function buildOption() {
     animation: false,
     textStyle: { fontFamily: MONO },
     // Room on the right for the end labels
-    grid: { left: plotLeft, right: buildGridRight(), top: gridTop(), bottom: GRID_BOTTOM },
+    grid: { left: layout.left, right: layout.right, top: gridTop(), bottom: GRID_BOTTOM },
     legend: {
       top: legendTop,
       padding: LEGEND_PAD,
@@ -791,7 +769,7 @@ function buildOption() {
       axisTick: { show: false },
       // Right-aligned against the plot, the widest one from the chart's left edge
       axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: Y_LABEL_SIZE,
-        margin: axisLeft.margin, formatter: yLabel },
+        margin: layout.margin, formatter: yLabel },
       splitLine: { lineStyle: { color: 'rgba(0, 0, 0, 0.06)' } }
     },
     series
@@ -990,42 +968,12 @@ export function setYearMarks(shown, pinned) {
   });
 }
 
-// Where each year stands, in the window's pixels: the one source for the
-// curve editor's years and its guide line (js/modules/curve-editor.js), read
-// from the x axis as drawn, so the editor never works out a position itself.
-// top: the top of the plot area as drawn, where the guide line ends.
-export function yearPositions() {
+// What the chart has drawn, for the timeline frame (timeline-frame.js) to
+// place the years by: the number of years, the view, the y axis's range and
+// the plot's top in the chart's own pixels. Null before the first drawing.
+export function timelineState() {
   if (!chart || !years.length) return null;
-  const box = chart.getDom().getBoundingClientRect();
-  if (!box.width) return null;
-  let xs;
-  let top = gridTop();
-  try {
-    xs = years.map((_, i) => box.left + chart.convertToPixel({ xAxisIndex: 0 }, i));
-    const rect = chart.getModel().getComponent('grid', 0).coordinateSystem.getRect();
-    if (rect && Number.isFinite(rect.y)) top = rect.y;
-  } catch (e) {
-    return null;
-  }
-  if (!xs.every(Number.isFinite)) return null;
-  return { xs, top: box.top + top };
-}
-
-// The IRR point of a year, in the window's pixels, where it is drawn now.
-export function irrPointAt(year) {
-  if (!chart) return null;
-  const i = years.findIndex(y => String(y) === String(year));
-  if (i < 0 || !Number.isFinite(irrValues[i])) return null;
-  const box = chart.getDom().getBoundingClientRect();
-  let x = null;
-  let y = null;
-  try {
-    const series = chart.getModel().getSeries().find(m => m.id === 'irr');
-    const el = series && series.getData().getItemGraphicEl(i);
-    if (el && Number.isFinite(el.x) && Number.isFinite(el.y)) { x = el.x; y = el.y; }
-  } catch (e) { /* drawn by ECharts' own rules; the figures below are where it ends */ }
-  if (x === null) [x, y] = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [i, irrValues[i]]);
-  return { x: box.left + x, y: box.top + y };
+  return { count: years.length, view: renderedView || view, ...axisRange, top: gridTop() };
 }
 
 // The year held in the curve editor: its IRR point lifted, as under the
