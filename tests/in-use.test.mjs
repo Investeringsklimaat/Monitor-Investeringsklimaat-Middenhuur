@@ -118,8 +118,7 @@ test('V1: the y axis goes below 0 to the next even figure where a line or a dot 
   const { inputs: frame, values } = api.irrCurve(settingsFor('private'), 'private');
   const capm = frame.years.map(y => D.marketData()[y].required_return);
   drawn.length = 0;
-  chart.setCloudBases(null, false);
-  chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, frame.years, values, capm);
+  chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, frame.years, { irr: values, norm: capm });
   const option = [...drawn].reverse().find(o => o.yAxis);
   const dots = drawn.flatMap(o => (o.series || []).filter(s => String(s.id).startsWith('cloud-')))
     .flatMap(s => s.data.map(d => d.value[1]));

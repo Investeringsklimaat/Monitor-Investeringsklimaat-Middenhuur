@@ -107,50 +107,9 @@
     pointer-events: none;
 }
 .hv-main .chart-head > * { pointer-events: auto; }
-.hv-main .chart-head > .box-readout { pointer-events: none; }
-/* In the box view the readout has a room of one width whatever the year's
-   figures: that of its widest year, measured by js/modules/chart.js
-   (--readout-room). The row wraps it onto a line of its own, or not, by that
-   room and not by its text, and the chart keeps the legend clear of it (it
-   reads this max-width, js/modules/chart.js). Hovering another year moves
-   nothing. In the line view it takes no room at all. */
-.chart-head .box-readout {
-    flex: 0 1 var(--readout-room, 420px);
-    min-width: 0;
-    max-width: var(--readout-room, 420px);
-    margin-left: auto;
-    text-align: right;
-    font-size: 11px;
-    color: #6b7280;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.chart-head .box-readout[hidden] { display: none; }
-.chart-head .box-readout.holds-room[hidden] { display: block; visibility: hidden; }
 
-/* The title, and beside it on its baseline the view switch as plain small
-   text: the view shown a little darker. Each word is a button with room
-   around it for a finger, which takes no room in the row. */
+/* The title, on the row's baseline */
 .chart-title { display: inline-flex; align-items: baseline; gap: 10px; min-height: 24px; align-self: center; line-height: 24px; }
-.chart-view { display: inline-flex; align-items: baseline; font-size: 11px; line-height: 14px; color: #b0b4ba; }
-.view-btn {
-    margin: -9px -2px;
-    padding: 9px 4px;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    font: inherit;
-    line-height: 14px;
-    color: #a3a8af;
-    cursor: pointer;
-}
-.view-btn:hover { color: #6b7280; }
-.view-btn.active, .view-btn[aria-pressed="true"] { color: #6b7280; cursor: default; }
-.view-btn:focus { outline: none; }
-.view-btn:focus-visible { outline: 2px solid #2a78d6; outline-offset: -4px; }
-.view-sep { margin: 0 3px; color: #d1d5db; }
 
 /* The pinned year in the chart's title row; the row keeps its height without.
    Its box has one width, with a chip or without, so the legend the chart
@@ -159,7 +118,7 @@
 .chart-head .chart-pin { display: inline-flex; align-items: center; min-height: 24px; flex: none; width: 58px; margin-right: auto; }
 .chart-head .chart-pin .hv-year-chip { font-size: 12px; padding: 1px 7px; }
 
-/* What the dots or the boxes are: over the plot, under the title row and the
+/* What the dots are: over the plot, under the title row and the
    legend, from the block's left edge, as the cards and the axis's figures
    (the chart sets its top and leaves room for it, js/modules/chart.js) */
 .chart-plot { position: relative; }
@@ -434,15 +393,6 @@ button.hv-year-chip:focus-visible { outline: 2px solid #2a78d6; outline-offset: 
     .hv-lens-sub { margin-top: 6px; }
     .hv-main .chart-container #returnChart { height: 466px; min-height: 466px; }
     .chart-plot .chart-note { left: 0; right: 0; }
-    .chart-head .box-readout {
-        order: 3; flex-basis: 100%; text-align: left;
-        /* two lines held, so the whole readout shows and nothing shifts */
-        white-space: normal; line-height: 1.4; height: 2.8em;
-        max-width: none;
-    }
-    /* its row only while there is a readout: no empty room over the legend */
-    .chart-head .box-readout[hidden],
-    .chart-head .box-readout.holds-room[hidden] { display: none; }
 
     .hv-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .hv-card { height: 132px; padding: 6px 8px; }

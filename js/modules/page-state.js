@@ -3,7 +3,6 @@
 // None of it changes a figure: the model inputs (inputs.js) do that. These are
 // the choices of what is shown:
 //   type       the investor type in force: 'average' or one of the three
-//   view       the chart's view: 'line' or 'boxplot'
 //   parameter  the per-year series the editor shows
 //   group      the open group under the chart: 'market', 'investor', 'model'
 //   pageTab    the page tab: 'main-analysis' or 'data-sources'
@@ -17,7 +16,6 @@ import { OPENING_TYPE } from './dataset.js';
 
 const state = {
   type: OPENING_TYPE,
-  view: 'line',
   parameter: 'mortgage_rate',
   group: 'market',
   pageTab: 'main-analysis',

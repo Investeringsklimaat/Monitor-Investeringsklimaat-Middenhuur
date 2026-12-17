@@ -17,7 +17,7 @@ function drawType(type) {
   TYPES.forEach(t => { typeLines[t] = results.lines[t].values; });
   drawn.length = 0;
   chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, results.years,
-    results.lines[type].values, results.norm);
+    { irr: results.lines[type].values, norm: results.norm });
   const focus = createYearState();
   focus.setYears(results.years);
   cards.initCards({ activeType: () => type, results: () => R.current(),

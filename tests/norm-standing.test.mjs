@@ -78,7 +78,7 @@ for (const type of ['average', ...TYPES]) {
     const norm = inputs.years.map(y => market[y]?.required_return ?? null);
     const reference = defaultLine(type);
     drawn.length = 0;
-    chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, values, norm, reference);
+    chart.initializeChart({ clientWidth: 1000, clientHeight: 500 }, inputs.years, { irr: values, norm, reference });
     assert.ok(lastOption(), 'drawn');
     assert.equal(chart.referenceDeparts(values, reference), false, 'no reference at the defaults');
     assert.equal(refSeries().lineStyle.opacity, 0, 'the dashed line is hidden');
@@ -86,7 +86,7 @@ for (const type of ['average', ...TYPES]) {
 
     // One edit: higher operating costs.
     const edited = irrCurve({ ...settingsFor(type), opCost: 0.30 }, type).values;
-    chart.updateChart(edited, norm, reference);
+    chart.render({ irr: edited, norm, reference });
     assert.equal(chart.referenceDeparts(edited, reference), true, 'the edit moved the line');
     assert.deepEqual(refSeries().data, reference, 'the reference is this tab\'s default line');
     assert.ok(refSeries().lineStyle.opacity > 0, 'the dashed line shows');

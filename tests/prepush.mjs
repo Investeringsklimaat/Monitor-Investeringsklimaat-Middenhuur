@@ -415,21 +415,19 @@ const SEQUENCES = [
   },
   {
     n: 5, tag: 'V6', widths: ['desktop'],
-    name: 'hover every year, pin and unpin, at widths from 701 to 1440 px, line and box view',
+    name: 'hover every year, pin and unpin, at widths from 701 to 1440 px',
     // Whether the legend stands in the title row once depended on how wide
-    // the pinned year's chip and the box view's readout were at the moment,
-    // and once moved down it stayed down; it happened only at the widths where
-    // the legend just fitted, which differ by language and view. So every
-    // width from a tablet's up is tried, in both views, with every year
-    // hovered (the readout follows it) and a year pinned and let go.
+    // the pinned year's chip was at the moment, and once moved down it stayed
+    // down; it happened only at the widths where the legend just fitted, which
+    // differ by language. So every width from a tablet's up is tried, with
+    // every year hovered and a year pinned and let go.
     async run(s) {
       const widths = Array.from({ length: 24 }, (_, k) => 701 + 32 * k).concat([1440]);
       const tops = async () => {
         const st = await readPage(s.page);
         return { plot: st.plotTop, editor: st.editorTop };
       };
-      for (const view of ['line', 'boxplot']) {
-        if (view === 'boxplot') await tap(s, '#boxplot-btn');
+      {
         const moved = [];
         for (const width of widths) {
           await s.page.setViewportSize({ width, height: 1000 });
@@ -442,12 +440,10 @@ const SEQUENCES = [
           const box = await s.page.locator('#returnChart').boundingBox();
           const y = box.y + box.height * 0.6;
           const seen = [];
-          if (view === 'boxplot') {
-            for (const x of at) {
-              await s.page.mouse.move(x, y);
-              await s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-              seen.push(await tops());
-            }
+          for (const x of at) {
+            await s.page.mouse.move(x, y);
+            await s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+            seen.push(await tops());
           }
           await s.page.mouse.click(at[8], y);
           await settle(s.page, 150);
@@ -459,7 +455,7 @@ const SEQUENCES = [
           const off = Math.max(...seen.map(t => Math.max(Math.abs(t.plot - a.plot), Math.abs(t.editor - a.editor))));
           if (off >= 1) moved.push(`${width}: ${off.toFixed(0)} px`);
         }
-        check(this.tag, `${view} view, ${widths.length} widths 701-1440: plot and editor tops unchanged by hover, pin and unpin`,
+        check(this.tag, `${widths.length} widths 701-1440: plot and editor tops unchanged by hover, pin and unpin`,
           moved.length === 0, moved.join(', '));
       }
       await s.page.setViewportSize(WIDTHS.desktop.viewport);
@@ -502,14 +498,11 @@ const SEQUENCES = [
   },
   {
     n: 7, tag: 'B3', widths: ['phone'],
-    name: 'switch type, view and language with the editor shown and hidden',
+    name: 'switch type and language with the editor shown and hidden',
     async run(s) {
       const steps = async where => {
         await tap(s, '.investor-preset-btn[data-preset="private"]');
         if (where === 'shown') await editorChecks(this.tag, s, s.page, `${where}: type`);
-        await tap(s, '#boxplot-btn');
-        await tap(s, '#line-chart-btn');
-        if (where === 'shown') await editorChecks(this.tag, s, s.page, `${where}: view`);
         await tap(s, '.lang-btn[data-lang="nl"]');
         await tap(s, '.lang-btn[data-lang="en"]');
         if (where === 'shown') await editorChecks(this.tag, s, s.page, `${where}: language`);

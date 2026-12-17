@@ -7,9 +7,8 @@ import './helpers.mjs';
 
 const page = await import('../js/modules/page-state.js');
 
-test('the page opens on the average, the line view, the mortgage rate and the Market group', () => {
+test('the page opens on the average, the mortgage rate and the Market group', () => {
   assert.equal(page.get('type'), 'average');
-  assert.equal(page.get('view'), 'line');
   assert.equal(page.get('parameter'), 'mortgage_rate');
   assert.equal(page.get('group'), 'market');
   assert.equal(page.get('pageTab'), 'main-analysis');
@@ -23,13 +22,13 @@ test('a change is told once, to those listening for its key; the same value is n
   const offType = page.onChange('type', (value, was) => types.push([value, was]));
   assert.equal(page.set('type', 'private'), true);
   assert.equal(page.set('type', 'private'), false);
-  page.set('view', 'boxplot');
+  page.set('group', 'model');
   offAll();
   offType();
   page.set('type', 'average');
-  page.set('view', 'line');
+  page.set('group', 'market');
   assert.deepEqual(types, [['private', 'average']]);
-  assert.deepEqual(all.map(c => c.key), ['type', 'view']);
+  assert.deepEqual(all.map(c => c.key), ['type', 'group']);
 });
 
 test('an unknown choice is refused', () => {

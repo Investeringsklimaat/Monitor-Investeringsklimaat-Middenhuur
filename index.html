@@ -112,23 +112,19 @@
 
         <!-- IRR & CAPM Norm Chart -->
         <div class="chart-container">
-            <!-- One row over the plot: the title with the view switch beside it,
-                 the pinned year, and in the box view the box in figures. The
+            <!-- One row over the plot: the title and the pinned year. The
                  chart draws its legend into the same row, centred over the plot,
                  or under the row where there is no room (js/modules/chart.js). -->
             <div class="chart-head">
                 <div class="chart-title">
                     <h4 data-i18n="IRR Analysis">IRR-analyse</h4>
-                    <span class="chart-view" role="group" aria-label="Chart view"><button type="button" class="view-btn active" data-chart-type="line" id="line-chart-btn" aria-pressed="true" data-i18n="Line Chart">Lijn</button><span class="view-sep" aria-hidden="true">|</span><button type="button" class="view-btn" data-chart-type="boxplot" id="boxplot-btn" aria-pressed="false" data-i18n="Box Plot">Boxplot</button></span>
                 </div>
                 <!-- The pinned year, with its ×; nothing while no year is pinned
                      (js/modules/chart.js) -->
                 <span class="chart-pin" id="chart-pin"></span>
-                <!-- In the box view: the shown year's box in figures (js/modules/chart.js) -->
-                <span class="box-readout" id="box-readout" hidden></span>
             </div>
-            <!-- ECharts renders into a div, not a canvas. What the dots or the
-                 boxes are stands over the plot, under the title row (or the
+            <!-- ECharts renders into a div, not a canvas. What the dots are
+                 stands over the plot, under the title row (or the
                  legend under it); the chart leaves room for it (js/modules/chart.js). -->
             <div class="chart-plot">
                 <p class="chart-note" id="chart-note" data-i18n="Cloud note">De blauwe lijn is de schatting van de Monitor op basis van actuele data en het model; het rendement van individuele beleggers varieert daaromheen. De stippen illustreren deze spreiding en zijn geen werkelijke data.</p>

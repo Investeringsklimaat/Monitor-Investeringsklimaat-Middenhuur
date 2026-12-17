@@ -5,11 +5,10 @@ const translations = {
     // Main UI
     'Main analysis': 'Monitor',
     'Average': 'Average',
-    // The page's title block, the main block and the box view's note
+    // The page's title block and the main block
     'Page title': 'Mid-Market Rental Investment Climate Monitor',
     'Page subtitle': 'This monitor compares the expected return on an investment in Dutch mid-market rental housing with the return investors require, for every year since 2010. When the expected return is higher, the investment climate is favourable on average.',
     'Compare investor types': 'Compare investor types (Data) \u2192',
-    'Box note': 'The boxes show the minimum, first quartile, median, third quartile and maximum of the illustrated returns; these are not actual data. The orange line is the CAPM Norm.',
     'Average note': '* Average of the institutional, private and corporate investor types; a weighted average will follow.',
     // The curve editor's head
     'Adjust the inputs': 'Adjust the inputs',
@@ -45,12 +44,9 @@ const translations = {
     // The chart's legend and its periods
     'Expected IRR': 'Expected IRR',
     'Reference IRR': 'Reference IRR',
-    'IRR Distribution': 'IRR Distribution',
     'IRR above CAPM norm': 'IRR above CAPM norm',
     'IRR below CAPM norm': 'IRR below CAPM norm',
     // The view buttons
-    'Line Chart': 'Line',
-    'Box Plot': 'Box plot',
     // The Model and Investor groups
     'Rent growth = CPB + spread': 'Rent growth = CPB + spread',
     'For years beyond 2026': 'For years beyond 2026',
@@ -88,11 +84,10 @@ const translations = {
     // Main UI
     'Main analysis': 'Monitor',
     'Average': 'Gemiddeld',
-    // The page's title block, the main block and the box view's note
+    // The page's title block and the main block
     'Page title': 'Monitor Investeringsklimaat Middenhuur',
     'Page subtitle': 'Deze monitor vergelijkt jaarlijks het verwachte rendement op een investering in middenhuurwoningen met het rendement dat investeerders vereisen. Is het verwachte rendement hoger, dan is het investeringsklimaat gemiddeld gezien gunstig.',
     'Compare investor types': 'Vergelijk beleggerstypen (Data) \u2192',
-    'Box note': 'De boxen tonen minimum, eerste kwartiel, mediaan, derde kwartiel en maximum van de geïllustreerde rendementen; dit zijn geen werkelijke data. De oranje lijn is de CAPM-norm.',
     'Average note': '* Gemiddelde van de beleggerstypen Institutioneel, Particulier en Bedrijfsmatig; een gewogen gemiddelde volgt.',
     // The curve editor's head
     'Adjust the inputs': 'Gegevens aanpassen',
@@ -127,12 +122,9 @@ const translations = {
     // The chart's legend and its periods
     'Expected IRR': 'IRR verwachting',
     'Reference IRR': 'Referentie-IRR',
-    'IRR Distribution': 'IRR Verdeling',
     'IRR above CAPM norm': 'IRR boven CAPM-norm',
     'IRR below CAPM norm': 'IRR onder CAPM-norm',
     // The view buttons
-    'Line Chart': 'Lijn',
-    'Box Plot': 'Boxplot',
     // The Model and Investor groups
     'Rent growth = CPB + spread': 'Huurgroei = CPB + opslag',
     'For years beyond 2026': 'Voor jaren na 2026',
@@ -308,7 +300,6 @@ export const CARDS_TEXT = {
     types: 'IRR per beleggerstype',
     vsDefault: 't.o.v. standaard',
     pp: '%-punt',
-    box: { min: 'min', med: 'mediaan', max: 'max' },
     short: { irr: 'IRR', capm: 'CAPM', diff: 'Verschil' },
     typeNames: { institutional: 'Institutioneel', private: 'Particulier', foreign: 'Bedrijfsmatig' },
     typeShort: { institutional: 'Inst.', private: 'Part.', foreign: 'Bedr.' },
@@ -327,7 +318,6 @@ export const CARDS_TEXT = {
     types: 'IRR by investor type',
     vsDefault: 'vs default',
     pp: 'pp',
-    box: { min: 'min', med: 'median', max: 'max' },
     short: { irr: 'IRR', capm: 'CAPM', diff: 'Difference' },
     typeNames: { institutional: 'Institutional', private: 'Private', foreign: 'Corporate' },
     typeShort: { institutional: 'Inst.', private: 'Priv.', foreign: 'Corp.' },

@@ -15,7 +15,7 @@
 // that offers a choice writes it there, and each part that shows by it is
 // told.
 
-import { initializeChart, render as renderChart, setView, setYearListener, setYearMarks,
+import { initializeChart, render as renderChart, setYearListener, setYearMarks,
          timelineState, liftYear, onPlotChange, legendItemAt, yearAxisBand } from './modules/chart.js';
 import { createTimelineFrame } from './modules/timeline-frame.js';
 import { initYearGuide } from './modules/year-guide.js';
@@ -73,8 +73,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   focus.setYears(results.years);
   const chartContainer = document.getElementById('returnChart');
   if (chartContainer && results.years.length) {
-    const first = chartFigures(results);
-    initializeChart(chartContainer, results.years, first.irr, first.norm, first.reference, first.cloud);
+    initializeChart(chartContainer, results.years, chartFigures(results));
   }
   // The frame the chart, the editor and the guide share: told whenever the
   // chart draws, its plot moves or it changes width
@@ -111,7 +110,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   initInputGroups();
   inputs.onChange(inputsChanged);
 
-  initializeChartTypeToggle();
   // The type bar
   initializeInvestorPresets({ focus });
 
@@ -202,37 +200,6 @@ function updateReadouts() {
   const readout = readouts(R.current(), activeType(), shownParam());
   showReadout(readout.editor);
   updateGroupSensitivities(readout);
-}
-
-// The line and box view buttons above the chart.
-function initializeChartTypeToggle() {
-  const lineChartBtn = document.getElementById('line-chart-btn');
-  const boxplotBtn = document.getElementById('boxplot-btn');
-
-  if (!lineChartBtn || !boxplotBtn) return;
-
-  lineChartBtn.addEventListener('click', () => pageState.set('view', 'line'));
-  boxplotBtn.addEventListener('click', () => pageState.set('view', 'boxplot'));
-  pageState.onChange('view', view => {
-    const box = view === 'boxplot';
-    const [on, off] = box ? [boxplotBtn, lineChartBtn] : [lineChartBtn, boxplotBtn];
-    setView(view);
-    on.classList.add('active');
-    off.classList.remove('active');
-    on.setAttribute('aria-pressed', 'true');
-    off.setAttribute('aria-pressed', 'false');
-    setChartNote(box ? 'Box note' : 'Cloud note');
-    renderChart(chartFigures(R.current()));
-  });
-}
-
-// The note under the chart says what the view draws: the dots or the boxes. The
-// key is kept on the element, so a language switch keeps the right one.
-function setChartNote(key) {
-  const note = document.getElementById('chart-note');
-  if (!note) return;
-  note.setAttribute('data-i18n', key);
-  note.textContent = i18n.t(key);
 }
 
 function initializeLanguageSwitcher() {

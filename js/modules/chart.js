@@ -1,33 +1,21 @@
 // chart.js - Main IRR chart, drawn with ECharts.
 //
 // The blue IRR line with its points, the red CAPM norm, the grey dashed
-// reference, the legend, the line/box toggle and the dot cloud.
+// reference, the legend and the dot cloud.
 //
 // The average has one thing of its own here and nothing else: on its tab the
 // cloud is drawn around the three types' lines rather than around the one line
-// in force, which setCloudBases below is the whole of.
+// in force (render's cloud).
 
-import i18n, { CARDS_TEXT } from '../i18n.js';
+import i18n from '../i18n.js';
 import { COLORS, MONO } from './theme.js';
 import { watchSize, formatNumber } from './utils.js';
 import { shownStanding, shownDiffers } from './shown.js';
 import { timelineLayout, yLabel, Y_LABEL_SIZE } from './timeline-frame.js';
 import { pinChip } from './year-chip.js';
 
-// Which view the chart draws: 'line' or 'boxplot'. The page sets it with the
-// toggle above the chart.
-let view = 'line';
-
 // Stops watching the chart's container for size changes.
 let stopWatchingSize = null;
-
-export function setView(value) {
-  view = value;
-}
-
-export function getView() {
-  return view;
-}
 
 // The cloud is drawn from a fixed seed so it keeps its shape between renders
 // instead of being reshuffled on every update.
@@ -48,14 +36,11 @@ let years = [];
 let irrValues = [];
 let capmValues = [];
 let originalIRRData = null;
-// What the dot cloud is drawn around. Empty, or not in use, it is the line in
-// force; on the average's tab the page hands over the three types' own lines,
+// What the dot cloud is drawn around. Empty, it is the line in force; on the average's tab the page hands over the three types' own lines,
 // and each gets a cloud of its own, so the tab shows the three types' dots
 // together.
 let cloudBases = [];
-let cloudBasesInUse = false;
 let layers = null;
-let renderedView = null;
 let highlightedYear = null;
 
 function mulberry32(seed) {
@@ -98,7 +83,7 @@ function buildLayers(yearCount, seed = CLOUD_SEED, count = CLOUD_LAYERS) {
 // The lines the cloud is drawn around: the three types' own on the average's
 // tab, the line in force anywhere else.
 function cloudLines() {
-  return cloudBasesInUse && cloudBases.length ? cloudBases : [irrValues];
+  return cloudBases.length ? cloudBases : [irrValues];
 }
 
 // How a year's fifty dots are shared out between the lines: all fifty to one
@@ -139,27 +124,6 @@ function cloudSamples() {
     return lines.flatMap((values, b) => sets[b].map(layer =>
       (whole ? values[y] + CLOUD_SCALE * layer.offsets[y] : NaN)));
   });
-}
-
-function quantile(sorted, p) {
-  const pos = (sorted.length - 1) * p;
-  const lo = Math.floor(pos);
-  const hi = Math.ceil(pos);
-  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
-}
-
-// Box statistics come from the same 50 cloud points, so the boxes describe the
-// dots the user just saw instead of a second, unrelated random draw.
-function stats(values) {
-  const s = values.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!s.length) return { min: null, q1: null, med: null, q3: null, max: null };
-  return {
-    min: s[0],
-    q1: quantile(s, 0.25),
-    med: quantile(s, 0.5),
-    q3: quantile(s, 0.75),
-    max: s[s.length - 1]
-  };
 }
 
 // The dashed reference is the line of the tab in force at its default settings
@@ -216,16 +180,9 @@ function figureLayer() {
   return figLayer;
 }
 
-// The figures at a year: the IRR (in the box view the median) and the CAPM
-// norm, and the reference where its line is shown.
+// The figures at a year: the IRR and the CAPM norm, and the reference where
+// its line is shown.
 function figuresAt(index) {
-  if (view === 'boxplot') {
-    const samples = cloudSamples()[index];
-    return [
-      { value: samples && samples.length ? stats(samples).med : NaN, color: COLORS.irr, key: 'irr' },
-      { value: capmValues[index], color: COLORS.capm, key: 'capm' }
-    ];
-  }
   return [
     { value: irrValues[index], color: COLORS.irr, key: 'irr' },
     { value: capmValues[index], color: COLORS.capm, key: 'capm' },
@@ -258,9 +215,9 @@ function drawFigures() {
     else if (k === figs.length - 1 && figs.length > 1) f.top = f.y + FIG_GAP_Y;
     else f.top = figs.length > 1 ? f.y - f.h / 2 : f.y - FIG_GAP_Y - f.h;
     const level = figs.length > 2 && k > 0 && k < figs.length - 1;
-    // To the right of the point, or to the left where the plot ends; in the
-    // box view clear of the box's edge; level with a point, clear of its dot.
-    const gap = level ? FIG_GAP_LEVEL : (view === 'boxplot' ? FIG_GAP_X + 5 : FIG_GAP_X);
+    // To the right of the point, or to the left where the plot ends; level
+    // with a point, clear of its dot.
+    const gap = level ? FIG_GAP_LEVEL : FIG_GAP_X;
     f.left = f.x + gap + f.w > plot.x + plot.width ? f.x - gap - f.w : f.x + gap;
   });
   // Never one over another: a figure that would touch the one above it moves
@@ -371,23 +328,23 @@ const GRID_BOTTOM = 24;
 // The plot's left and right insets, and so where each year stands, are the
 // timeline frame's (timeline-frame.js): the left from the y axis's widest
 // figure, which starts at the chart's left edge (the left edge of the cards
-// above it), the right from the view. The range of the y axis drawn last:
+// above it), the right a fixed room for the end labels. The range of the y
+// axis drawn last:
 let axisRange = { yMin: 0, yMax: 0 };
 function currentLayout() {
-  return timelineLayout({ width: chart ? chart.getWidth() : 0, count: years.length, view, ...axisRange });
+  return timelineLayout({ width: chart ? chart.getWidth() : 0, count: years.length, ...axisRange });
 }
 
 // Over the chart's top lies the title row (css/cards.css). The legend is drawn
 // into that row, centred over the chart, where it clears
 // what is in the row; where it does not, it goes under the row. The note on
-// what the dots or the boxes are comes next, and the plot starts under it.
+// what the dots are comes next, and the plot starts under it.
 //
 // What comes and goes in the row is given fixed room there (css/cards.css):
-// the pinned year a box of one width with a chip or without, and in the box
-// view the box readout its most, whatever its figures. The choice is made
-// against that room and not against what the row holds at the moment, so it
-// depends on the width, the language and the view alone: pinning a year,
-// letting it go or hovering another never moves the legend or the plot.
+// the pinned year a box of one width with a chip or without. The choice is
+// made against that room and not against what the row holds at the moment, so
+// it depends on the width and the language alone: pinning a year, letting it
+// go or hovering another never moves the legend or the plot.
 const noteEl = () => document.getElementById('chart-note');
 const headEl = () => document.querySelector('.chart-container .chart-head');
 const ROW_H = 24;
@@ -418,8 +375,8 @@ function legendRect() {
 }
 
 // Where the legend, the note and the plot stand, worked out again after every
-// drawing and every change of size: the same answer for the same width,
-// language and view, whatever year is pinned or hovered.
+// drawing and every change of size: the same answer for the same width and
+// language, whatever year is pinned or hovered.
 function placeTop() {
   if (!chart) return;
   const head = headEl();
@@ -428,23 +385,17 @@ function placeTop() {
   if (!box || !box.width) return;
   let headH = ROW_H;
   let leftEnd = 0;
-  let rightStart = box.width;
+  const rightStart = box.width;
   if (head && head.offsetParent) {
     const hb = head.getBoundingClientRect();
     headH = Math.max(ROW_H, hb.height);
     for (const el of head.children) {
       if (el.hidden || !el.getClientRects().length) continue;
       const r = el.getBoundingClientRect();
-      // Only what stands in the first row; on a phone the readout has a row of its own
+      // Only what stands in the first row
       if (r.top - hb.top > ROW_H / 2) continue;
-      if (el.classList.contains('box-readout')) {
-        // The readout's room, not its text: it is never wider than this
-        const room = parseFloat(getComputedStyle(el).maxWidth);
-        rightStart = Math.min(rightStart, hb.right - box.left - (Number.isFinite(room) ? room : r.width));
-      } else if (r.width) {
-        // The title and the pinned year's box, each of a fixed width
-        leftEnd = Math.max(leftEnd, r.right - box.left);
-      }
+      // The title and the pinned year's box, each of a fixed width
+      if (r.width) leftEnd = Math.max(leftEnd, r.right - box.left);
     }
   }
   const rect = legendRect();
@@ -478,8 +429,8 @@ function watchNote() {
   noteWatcher.observe(note);
 }
 
-// The title row's height changes with what wraps in it (a language, a width,
-// the box readout's own row on a phone): watched, so the legend and the plot
+// The title row's height changes with what wraps in it (a language, a width):
+// watched, so the legend and the plot
 // follow. What comes and goes in the row has fixed room there, so a pinned or
 // hovered year changes nothing that is read here.
 let headWatcher = null;
@@ -500,7 +451,7 @@ function watchHead() {
 const xInterval = () => (chart && chart.getWidth() >= 640 ? 0 : 'auto');
 
 // The year the cards show, in bold under the axis, and the year pinned, as a
-// thin line through the chart (js/modules/cards.js sets both).
+// thin line through the chart (js/main.js sets both, from the year focus).
 let shownYear = null;
 let pinnedYear = null;
 
@@ -528,7 +479,7 @@ function pinSeries() {
 }
 
 // One scatter series per year, so a year's column of dots can be lifted on its
-// own. A switch to the box view replaces them: the dots do not morph into boxes.
+// own.
 function cloudSeries(samples) {
   // The layers in the order the samples were taken, so a dot's place in the
   // year finds the layer that drew it whatever each line's share is.
@@ -628,36 +579,6 @@ function lineSeries() {
   ];
 }
 
-function boxSeries(samples) {
-  return [
-    {
-      id: 'box',
-      name: i18n.t('IRR Distribution'),
-      type: 'boxplot',
-      z: 2,
-      boxWidth: [10, 22],
-      itemStyle: { color: 'rgba(29, 63, 114, 0.10)', borderColor: COLORS.irr, borderWidth: 1.5 },
-      emphasis: { itemStyle: { color: 'rgba(29, 63, 114, 0.22)', borderWidth: 2 } },
-      data: years.map((year, y) => {
-        const s = stats(samples[y]);
-        return { value: [s.min, s.q1, s.med, s.q3, s.max] };
-      })
-    },
-    {
-      id: 'capm',
-      name: i18n.t('CAPM Norm'),
-      type: 'line',
-      z: 4,
-      data: capmValues,
-      symbol: 'circle',
-      symbolSize: 7,
-      itemStyle: { color: COLORS.capm, borderColor: '#fff', borderWidth: 1.5, shadowBlur: 4, shadowColor: 'rgba(20, 30, 50, 0.18)' },
-      lineStyle: { width: 2.5, color: COLORS.capm, shadowBlur: 8, shadowColor: 'rgba(196, 98, 58, 0.22)' },
-      endLabel: endLabel(COLORS.capm)
-    }
-  ];
-}
-
 // The foot of the y axis: 0, or the next even figure under the lowest value
 // drawn where one is below zero (−0.3 gives −2, −2.5 gives −4).
 export function axisFloor(values) {
@@ -667,35 +588,27 @@ export function axisFloor(values) {
 }
 
 function buildOption() {
-  const isBox = view === 'boxplot';
   const samples = cloudSamples();
 
-  // The axis starts at 0%, or lower, at the next even figure, where a box's
-  // whisker, a line or a dot runs below it. A year without dots has no say.
-  const yMin = isBox ? axisFloor(samples.flat())
-    : axisFloor([...samples.flat(), ...irrValues, ...capmValues,
-      ...(referenceShown() ? originalIRRData || [] : [])]);
+  // The axis starts at 0%, or lower, at the next even figure, where a line or
+  // a dot runs below it. A year without dots has no say.
+  const yMin = axisFloor([...samples.flat(), ...irrValues, ...capmValues,
+    ...(referenceShown() ? originalIRRData || [] : [])]);
   const yTop = yMax();
   axisRange = { yMin, yMax: yTop };
   const layout = currentLayout();
 
-  const series = [periodSeries(), ...(isBox ? boxSeries(samples)
-    : [...cloudSeries(samples), ...lineSeries()]), pinSeries()];
+  const series = [periodSeries(), ...cloudSeries(samples), ...lineSeries(), pinSeries()];
 
-  const legendData = isBox
-    ? [
-        { name: i18n.t('IRR Distribution'), icon: 'roundRect' },
-        { name: i18n.t('CAPM Norm'), icon: 'circle' }
-      ]
-    : [
-        { name: i18n.t('Expected IRR'), icon: 'circle' },
-        { name: i18n.t('CAPM Norm'), icon: 'circle' },
-        // A stroke-only path draws nothing in the legend, so the dashed icon is
-        // three filled segments instead.
-        ...(referenceShown()
-          ? [{ name: i18n.t('Reference IRR'), icon: 'path://M0,3h7v2h-7z M10,3h7v2h-7z M20,3h7v2h-7z' }]
-          : [])
-      ];
+  const legendData = [
+    { name: i18n.t('Expected IRR'), icon: 'circle' },
+    { name: i18n.t('CAPM Norm'), icon: 'circle' },
+    // A stroke-only path draws nothing in the legend, so the dashed icon is
+    // three filled segments instead.
+    ...(referenceShown()
+      ? [{ name: i18n.t('Reference IRR'), icon: 'path://M0,3h7v2h-7z M10,3h7v2h-7z M20,3h7v2h-7z' }]
+      : [])
+  ];
 
   // Which term each item names: the IRR lines and the CAPM norm's.
   legendTerms = legendData.map(item => (/CAPM/.test(item.name) ? 'capm' : 'irr'));
@@ -744,7 +657,7 @@ function buildOption() {
       axisLine: { lineStyle: { color: '#d1d5db' } },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280', fontFamily: MONO, fontSize: 11, margin: 8,
-        // Every year where there is room for it, in both views
+        // Every year where there is room for it
         interval: xInterval(),
         formatter: xLabelFormatter,
         rich: { b: { color: '#111827', fontWeight: 700, fontFamily: MONO, fontSize: 11 } } },
@@ -801,7 +714,6 @@ function bindAxisPointer() {
       if (year !== null && year !== undefined) yearListener.hover(year);
       else yearListener.leave();
     }
-    if (view === 'boxplot') return;
     if (String(year) === String(highlightedYear)) return;
     if (highlightedYear !== null) {
       chart.dispatchAction({ type: 'downplay', seriesId: `cloud-${highlightedYear}` });
@@ -843,7 +755,7 @@ function moveKeyYear(index) {
   if (!chart || !years.length) return;
   keyIndex = Math.max(0, Math.min(years.length - 1, index));
   const x = chart.convertToPixel({ xAxisIndex: 0 }, keyIndex);
-  const value = view === 'boxplot' ? null : irrValues[keyIndex];
+  const value = irrValues[keyIndex];
   const y = Number.isFinite(value) ? chart.convertToPixel({ yAxisIndex: 0 }, value)
     : (chart.getHeight() - GRID_BOTTOM + gridTop()) / 2;
   chart.dispatchAction({ type: 'showTip', x, y });
@@ -934,16 +846,10 @@ export function legendItemAt(x, y) {
   }
 }
 
-// The box of a year, as the box view draws it.
-export function boxStatsAt(index) {
-  const samples = cloudSamples()[index];
-  return samples ? stats(samples) : null;
-}
-
-// After every drawing with new figures or a new view.
+// After every drawing with new figures.
 function changed() {
   if (editorYear !== null) applyEditorYear();
-  renderHead();
+  renderPin();
   if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();
@@ -959,9 +865,8 @@ function plotMoved() {
   plotListeners.forEach(fn => fn());
 }
 
-// The year the page shows (bold under the axis, and its box in figures in the
-// head row) and the year pinned (a line, and its chip in the head row), from
-// the page's year focus (js/main.js).
+// The year the page shows (bold under the axis) and the year pinned (a line,
+// and its chip in the head row), from the page's year focus (js/main.js).
 export function setYearMarks(shown, pinned) {
   shownYear = shown;
   pinnedYear = pinned;
@@ -970,21 +875,12 @@ export function setYearMarks(shown, pinned) {
     xAxis: { axisLabel: { formatter: xLabelFormatter } },
     series: [pinSeries()]
   });
-  renderHead();
+  renderPin();
 }
 
 // ---------------------------------------------------------------------------
 // The head row over the chart (index.html .chart-head): beside the title, the
-// year pinned with its ×, which lets it go, and in the box view the shown
-// year's box in figures.
-
-const headText = () => CARDS_TEXT[i18n.getCurrentLanguage() === 'nl' ? 'nl' : 'en'];
-const headNum = v => formatNumber(v, 2, i18n.getCurrentLanguage());
-
-function renderHead() {
-  renderPin();
-  renderBoxReadout();
-}
+// year pinned with its ×, which lets it go.
 
 // The pinned year with its ×, nothing while none is. A click from the
 // keyboard (detail 0) takes the chip away with the focus on it: the focus
@@ -1006,65 +902,12 @@ function renderPin() {
   }
 }
 
-// The box readout for year index i, as it is shown.
-function boxReadoutText(i, year) {
-  const b = boxStatsAt(i);
-  const t = headText();
-  return b && Number.isFinite(b.med)
-    ? `${year} · ${t.box.min} ${headNum(b.min)} · Q1 ${headNum(b.q1)} · ${t.box.med} ${headNum(b.med)} · Q3 ${headNum(b.q3)} · ${t.box.max} ${headNum(b.max)}`
-    : `${year}`;
-}
-
-// The readout's room in the title row is that of its widest year, in the
-// language and with the figures in force (css/cards.css reads it as
-// --readout-room): hovering another year changes nothing in the row, and the
-// legend beside it stands as close as the real readout lets it. Measured
-// again only when those texts change, and not while the row has no width (a
-// hidden tab), which would measure nothing, nor on a phone, where the readout
-// wraps in a row of its own and takes no room beside the legend.
-let roomFor = '';
-function holdReadoutRoom(box) {
-  const texts = years.map((year, i) => boxReadoutText(i, year));
-  const key = texts.join('\n');
-  if (key === roomFor || !box.getClientRects().length) return;
-  if (getComputedStyle(box).whiteSpace !== 'nowrap') return;
-  const shown = box.textContent;
-  const range = document.createRange();
-  let widest = 0;
-  for (const line of texts) {
-    box.textContent = line;
-    range.selectNodeContents(box);
-    widest = Math.max(widest, range.getBoundingClientRect().width);
-  }
-  box.textContent = shown;
-  if (!(widest > 0)) return;
-  roomFor = key;
-  box.style.setProperty('--readout-room', `${Math.ceil(widest) + 1}px`);
-}
-
-function renderBoxReadout() {
-  const box = document.getElementById('box-readout');
-  if (!box) return;
-  const index = years.findIndex(y => String(y) === String(shownYear));
-  // The room is the box view's alone: in the line view the readout takes none
-  box.classList.toggle('holds-room', view === 'boxplot');
-  if (view !== 'boxplot' || index < 0) {
-    box.textContent = '';
-    box.hidden = true;
-    if (view === 'boxplot') holdReadoutRoom(box);
-    return;
-  }
-  box.hidden = false;
-  holdReadoutRoom(box);
-  box.textContent = boxReadoutText(index, shownYear);
-}
-
 // What the chart has drawn, for the timeline frame (timeline-frame.js) to
-// place the years by: the number of years, the view, the y axis's range and
-// the plot's top in the chart's own pixels. Null before the first drawing.
+// place the years by: the number of years, the y axis's range and the plot's
+// top in the chart's own pixels. Null before the first drawing.
 export function timelineState() {
   if (!chart || !years.length) return null;
-  return { count: years.length, view: renderedView || view, ...axisRange, top: gridTop() };
+  return { count: years.length, ...axisRange, top: gridTop() };
 }
 
 // The year held in the curve editor: its IRR point lifted, as under the
@@ -1077,7 +920,7 @@ function applyEditorYear() {
   if (liftedIndex >= 0 && liftedIndex !== i) {
     chart.dispatchAction({ type: 'downplay', seriesId: 'irr', dataIndex: liftedIndex });
   }
-  if (i >= 0 && view === 'line') chart.dispatchAction({ type: 'highlight', seriesId: 'irr', dataIndex: i });
+  if (i >= 0) chart.dispatchAction({ type: 'highlight', seriesId: 'irr', dataIndex: i });
   liftedIndex = i;
 }
 export function liftYear(year) {
@@ -1094,41 +937,35 @@ function handleResize() {
     xAxis: { axisLabel: { interval: xInterval() } },
     series: [periodSeries()]
   });
-  // A phone's width measures no room for the box readout: from a wider one it is
-  if (view === 'boxplot') { const box = document.getElementById('box-readout'); if (box) holdReadoutRoom(box); }
   if (figIndex >= 0) drawFigures();
   plotMoved();
   placeTop();
 }
 
-export function destroyChart() {
-  if (chart) {
-    chart.dispose();
-    chart = null;
-  }
-  renderedView = null;
+// Takes the figures to draw (render below), and whether that is another number
+// of cloud lines than before: one set of cloud series more or fewer, so those
+// are replaced rather than merged and the layers are drawn again.
+function take({ irr, norm, reference = null, cloud = null }) {
+  const linesBefore = cloudLines().length;
+  irrValues = [...irr];
+  if (norm) capmValues = [...norm];
+  if (reference && reference.length) originalIRRData = [...reference];
+  cloudBases = cloud ? cloud.map(line => [...line]) : [];
+  const countChanged = cloudLines().length !== linesBefore;
+  if (countChanged) layers = null;
   highlightedYear = null;
-  if (figLayer) figLayer.remove();
-  figLayer = null;
-  figIndex = -1;
-  keyIndex = -1;
-  if (stopWatchingSize) stopWatchingSize();
-  stopWatchingSize = null;
+  return countChanged;
 }
 
-// A new chart. referenceData is the dashed reference (the line of the tab
-// in force at its defaults); without it the initial IRR line is used. cloud,
-// when given, is the lines the dot cloud is drawn around (render below).
-export function initializeChart(chartContainer, yearsData, irrData, requiredReturnData, referenceData = null,
-  cloud = null) {
+// A new chart over the years given, with the figures to draw (render below).
+// Without a reference the initial IRR line is used.
+export function initializeChart(chartContainer, yearsData, figures) {
   if (!chartContainer) return null;
 
   years = [...yearsData];
-  irrValues = [...irrData];
-  capmValues = [...(requiredReturnData || [])];
-  originalIRRData = [...(referenceData && referenceData.length ? referenceData : irrData)];
-  if (cloud) cloudBases = cloud.map(line => [...line]);
-  cloudBasesInUse = Boolean(cloud);
+  originalIRRData = null;
+  take(figures);
+  if (!originalIRRData) originalIRRData = [...irrValues];
   layers = null;
 
   // The container may still hold a disposed instance after a reset.
@@ -1144,90 +981,24 @@ export function initializeChart(chartContainer, yearsData, irrData, requiredRetu
   watchNote();
   watchHead();
   chart.setOption(buildOption(), true);
-  renderedView = view;
   changed();
   return chart;
-}
-
-// New figures, merged into the chart: the same figures give the same drawing
-// however often they are handed over. referenceData, when given, is the dashed
-// reference for the line handed over: the two always arrive together, so a type
-// switch never reads the new tab's reference against the old tab's line.
-export function updateChart(newIRRValues, newRequiredReturnValues, referenceData = null) {
-  if (!chart) return;
-
-  irrValues = [...newIRRValues];
-  if (newRequiredReturnValues) capmValues = [...newRequiredReturnValues];
-  if (referenceData && referenceData.length) originalIRRData = [...referenceData];
-
-  const viewChanged = renderedView !== view;
-  highlightedYear = null;
-
-  // A view switch replaces the series, so no dot is left among the boxes; a
-  // data change keeps the same series ids and is merged.
-  chart.setOption(buildOption(), viewChanged);
-  renderedView = view;
-  changed();
-}
-
-/**
- * The lines the dot cloud is drawn around.
- *
- * values null keeps the ones already held, for a caller that is only turning
- * them on or off; inUse false keeps them and draws the cloud around the line in
- * force, which is what every tab but the average's does.
- */
-export function setCloudBases(values, inUse = true) {
-  const next = Array.isArray(values) && values.length
-    ? values.map(line => [...line])
-    : null;
-  // What is drawn, not what is held: while the lines are not in use the cloud
-  // belongs to the line in force whatever they are, so taking in a fresh set
-  // for the average's tab changes no dot and must not redraw. A redraw here
-  // would be a rebuild, which undoes the merge the chart has just made, and a
-  // type's tab takes in a fresh set on every recalculation.
-  const drawn = () => (cloudBasesInUse ? JSON.stringify(cloudBases) : 'the line in force');
-  const before = drawn();
-  const linesBefore = cloudLines().length;
-  if (next) cloudBases = next;
-  cloudBasesInUse = Boolean(inUse);
-  if (before === drawn()) return;
-  // One line more or fewer is one set of cloud series more or fewer, so those
-  // are replaced rather than merged and the layers are drawn again for the new
-  // number. The same number of lines with new values is merged, as every
-  // other change of the figures is.
-  const rebuild = cloudLines().length !== linesBefore;
-  if (rebuild) {
-    layers = null;
-    highlightedYear = null;
-  }
-  if (!chart) return;
-  chart.setOption(buildOption(), rebuild);
-  renderedView = view;
-  changed();
 }
 
 /**
  * The results to draw, in one drawing: the line in force (irr), the norm, the
  * dashed reference for that line, and the lines the dot cloud is drawn around
  * (cloud: the three types' lines on the average's tab; null on a type's tab,
- * where the cloud belongs to the line in force). The same figures give the
- * same drawing however often they are handed over: they are merged, and only
- * a new view or another number of cloud lines replaces the series.
+ * where the cloud belongs to the line in force). The line and its reference
+ * always arrive together, so a type switch never reads the new tab's reference
+ * against the old tab's line. The same figures give the same drawing however
+ * often they are handed over: they are merged, and only another number of
+ * cloud lines replaces the series.
  */
-export function render({ irr, norm, reference = null, cloud = null }) {
-  const linesBefore = cloudLines().length;
-  irrValues = [...irr];
-  if (norm) capmValues = [...norm];
-  if (reference && reference.length) originalIRRData = [...reference];
-  if (cloud) cloudBases = cloud.map(line => [...line]);
-  cloudBasesInUse = Boolean(cloud);
-  const countChanged = cloudLines().length !== linesBefore;
-  if (countChanged) layers = null;
-  highlightedYear = null;
+export function render(figures) {
+  const countChanged = take(figures);
   if (!chart) return;
-  chart.setOption(buildOption(), renderedView !== view || countChanged);
-  renderedView = view;
+  chart.setOption(buildOption(), countChanged);
   changed();
 }
 
@@ -1237,8 +1008,7 @@ document.addEventListener('languageChanged', () => {
   if (!chart) return;
   highlightedYear = null;
   chart.setOption(buildOption(), true);
-  renderedView = view;
-  renderHead();
+  renderPin();
   placeTop();
   plotMoved();
 });

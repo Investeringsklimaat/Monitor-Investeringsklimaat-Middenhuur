@@ -123,7 +123,7 @@ body {
     min-height: 620px;
 }
 
-/* Title, view switch, pinned year and box readout in one row; it lies over
+/* Title and pinned year in one row; it lies over
    the top of the chart, whose legend is drawn into the same row
    (css/cards.css, js/modules/chart.js) */
 .chart-head {
@@ -131,7 +131,7 @@ body {
     gap: 12px; flex-wrap: wrap; margin-bottom: 2px;
 }
 .chart-head h4 { margin: 0; font-size: 13px; font-weight: 700; }
-/* What the dots or the boxes are; placed over the plot in css/cards.css */
+/* What the dots are; placed over the plot in css/cards.css */
 .chart-note { margin: -14px 2px 18px; font-size: 10.5px; line-height: 1.4; color: #8a8a8a; }
 /* The one footer under both tabs, in the same small grey type as the notes */
 .hv-footer { margin: 4px 2px 18px; font-size: 10.5px; line-height: 1.5; color: #8a8a8a; }
