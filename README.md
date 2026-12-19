@@ -121,12 +121,10 @@ vendor/             ECharts and JetBrains Mono, served from here
 
 ## Licences
 
-The code is under the MIT licence; see [LICENSE](LICENSE).
-
-The documentation and the data descriptions are under
-[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/);
-see [LICENSE-docs](LICENSE-docs). The underlying figures are published by the
-bodies named above and carry their own terms.
+The code, the documentation and the data descriptions are under the
+MIT + NO CLAUDE License (`LicenseRef-MITNC-1.0`); see [LICENSE](LICENSE).
+The underlying figures are published by the bodies named above and carry
+their own terms.
 
 Third-party files in `vendor/`, each under its own licence:
 
